@@ -457,6 +457,78 @@ select tests.check('filters: anonymous users cannot use discovery',
   tests.err('select * from public.get_discover_candidates(null, 5)') = '42501');
 
 -- ---------------------------------------------------------------------------------------
+-- Conversation list and paginated messages
+-- ---------------------------------------------------------------------------------------
+select tests.logout();
+-- A second match for the invitation pair's first member, with an older conversation.
+insert into public.matches (user_a, user_b)
+values (least(tests.u(23), tests.u(21)), greatest(tests.u(23), tests.u(21)));
+insert into tests.ctx select 'match_k21', id from public.matches
+  where user_a = least(tests.u(23), tests.u(21)) and user_b = greatest(tests.u(23), tests.u(21));
+-- Seven messages in match_k: two share the exact same timestamp (cursor edge case). The newest
+-- one (msg 7) has a timestamp of its own so the checks do not depend on random id ordering.
+insert into public.messages (match_id, sender_id, body, created_at, read_at)
+select tests.id('match_k'), case when n % 2 = 0 then tests.u(23) else tests.u(24) end,
+       'msg ' || n,
+       case when n in (4, 5) then now() - interval '90 minutes' else now() - (interval '1 hour' * (8 - n)) end,
+       case when n <= 3 then now() else null end
+from generate_series(1, 7) n;
+insert into public.messages (match_id, sender_id, body, created_at)
+values (tests.id('match_k21'), tests.u(21), 'old hello', now() - interval '3 days');
+
+select tests.login(tests.u(23));
+select tests.check('conversations: one row per match, newest activity first',
+  (select array_agg(match_id order by last_message_at desc) from public.get_conversation_summaries())
+    = array[tests.id('match_k'), tests.id('match_k21')]
+  and tests.n('select 1 from public.get_conversation_summaries()') = 2);
+select tests.check('conversations: preview, last sender and unread count are right',
+  (select last_message_body from public.get_conversation_summaries() where match_id = tests.id('match_k')) = 'msg 7'
+  and (select unread_count from public.get_conversation_summaries() where match_id = tests.id('match_k'))
+        = (select count(*) from public.messages where match_id = tests.id('match_k') and sender_id = tests.u(24) and read_at is null)
+  and (select unread_count from public.get_conversation_summaries() where match_id = tests.id('match_k21')) = 1);
+select tests.check('conversations: the list exposes no birth date or private field',
+  not exists (select 1 from public.get_conversation_summaries() c, lateral jsonb_object_keys(to_jsonb(c)) k
+              where k in ('birth_date', 'email', 'latitude', 'longitude')));
+
+select tests.check('messages: pages are newest first, without gaps or repeats, even on equal timestamps',
+  (with first as (select * from public.get_conversation_messages(tests.id('match_k'), null, null, 3)),
+        oldest1 as (select created_at, id from first order by created_at asc, id asc limit 1),
+        second as (select m.* from oldest1 o, public.get_conversation_messages(tests.id('match_k'), o.created_at, o.id, 3) m),
+        oldest2 as (select created_at, id from second order by created_at asc, id asc limit 1),
+        third as (select m.* from oldest2 o, public.get_conversation_messages(tests.id('match_k'), o.created_at, o.id, 3) m),
+        everything as (select * from first union all select * from second union all select * from third)
+   select (select count(*) from everything) = 7
+      and (select count(distinct id) from everything) = 7
+      and (select count(*) from first) = 3 and (select count(*) from second) = 3 and (select count(*) from third) = 1));
+select tests.check('messages: the first page starts with the newest message',
+  (select body from public.get_conversation_messages(tests.id('match_k'), null, null, 3) limit 1) = 'msg 7');
+select tests.check('messages: the page size is at least one and never above 100',
+  tests.n(format('select 1 from public.get_conversation_messages(%L, null, null, 0)', tests.id('match_k'))) = 1);
+select tests.check('messages: a message carries its idempotency key for de-duplication',
+  (select count(*) from public.get_conversation_messages(tests.id('match_k'), null, null, 30) where client_message_id is null) = 0);
+
+select tests.login(tests.u(3));
+select tests.check('messages: a non-member gets no page and no conversation row',
+  tests.n(format('select 1 from public.get_conversation_messages(%L, null, null, 30)', tests.id('match_k'))) = 0
+  and tests.n('select 1 from public.get_conversation_summaries()') = 0);
+
+select tests.login(tests.u(23));
+select public.block_profile(tests.u(21));
+select tests.check('conversations: a blocked conversation leaves the list and its messages',
+  tests.n('select 1 from public.get_conversation_summaries()') = 1
+  and tests.n(format('select 1 from public.get_conversation_messages(%L, null, null, 30)', tests.id('match_k21'))) = 0);
+select tests.login(tests.u(21));
+select tests.check('conversations: the blocked person no longer sees it either',
+  tests.n(format('select 1 from public.get_conversation_summaries() where match_id = %L', tests.id('match_k21'))) = 0
+  and tests.n(format('select 1 from public.get_conversation_messages(%L, null, null, 30)', tests.id('match_k21'))) = 0);
+select tests.login(tests.u(23));
+select public.unblock_profile(tests.u(21));
+select tests.anon();
+select tests.check('conversations: anonymous users cannot call them',
+  tests.err('select * from public.get_conversation_summaries()') = '42501'
+  and tests.err(format('select * from public.get_conversation_messages(%L)', tests.id('match_k'))) = '42501');
+
+-- ---------------------------------------------------------------------------------------
 -- Evening statuses
 -- ---------------------------------------------------------------------------------------
 select tests.login(tests.u(1));

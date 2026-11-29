@@ -2,7 +2,7 @@
 
 > **État au moment de l'écriture** : le projet Supabase `bzijrulrqhnwycgmhcti` est volontairement
 > **en pause**. Aucune migration n'a été appliquée à distance, aucun seed n'a été lancé, aucune
-> fonction edge n'a été déployée. Les migrations `0012` et `0013` sont écrites et testées **localement
+> fonction edge n'a été déployée. Les migrations `0012`, `0013` et `0014` sont écrites et testées **localement
 > seulement** (base PostgreSQL jetable, voir « Tests locaux »). Ce document liste ce qu'il faut
 > faire, dans l'ordre, le jour où tu réactives le projet.
 
@@ -26,10 +26,11 @@ préférence d'abord sur une branche Supabase ou un projet de test) :
 | 11  | `0011_profile_photos_storage.sql`                | bucket photos **public** (remplacé par 0012)               | à vérifier                 |
 | 12  | **`0012_safety_invitations_private_photos.sql`** | **nouveau, jamais appliqué**                               | non                        |
 | 13  | **`0013_discovery_filters_quota.sql`**           | **nouveau, jamais appliqué** (à appliquer après 0012)      | non                        |
+| 14  | **`0014_conversation_summaries_pages.sql`**      | **nouveau, jamais appliqué** (à appliquer après 0013)      | non                        |
 
 Avant de commencer : `select version from supabase_migrations.schema_migrations order by 1;`
 (si les migrations passent par la CLI) pour savoir où en est le projet, puis ne rejouer que ce
-qui manque. Fais une sauvegarde (Dashboard → Database → Backups) avant `0012`. Applique `0012` puis `0013`, jamais l'inverse.
+qui manque. Fais une sauvegarde (Dashboard → Database → Backups) avant `0012`. Applique `0012`, puis `0013`, puis `0014`, jamais dans un autre ordre.
 
 ### Ce que fait 0012 (résumé)
 
@@ -62,6 +63,17 @@ qui manque. Fais une sauvegarde (Dashboard → Database → Backups) avant `0012
   24 h et quand une place se libère. La limite reste appliquée par `record_swipe`.
 - Les positions privées sont **arrondies à environ 1 km à l'écriture**, quel que soit l'auteur
   de l'écriture, et les lignes existantes sont arrondies aussi.
+
+### Ce que fait 0014 (résumé)
+
+- `get_conversation_summaries()` : la liste des conversations en une seule requête (profil du
+  partenaire, aperçu du dernier message, nombre de messages non lus), de la plus récente à la plus
+  ancienne, sans les conversations bloquées. Remplace le téléchargement de tous les messages de
+  tous les matchs.
+- `get_conversation_messages()` : une page de messages (30 par défaut), du plus récent au plus
+  ancien, avec un curseur `(created_at, id)` stable : deux messages au même instant ne sont ni
+  sautés ni répétés. Elle s'exécute avec les droits de l'appelant, donc la RLS (appartenance au
+  match, blocages) décide de ce qui est renvoyé.
 
 ## 2. Actions manuelles liées à 0012
 
@@ -127,6 +139,10 @@ where latitude <> round(latitude, 2) or longitude <> round(longitude, 2);
 select pronargs from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public' and p.proname = 'get_discover_candidates';
 
+-- 3.8d Fonctions de conversation présentes (attendu : 2 lignes)
+select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and proname in ('get_conversation_summaries', 'get_conversation_messages');
+
 -- 3.8 Zones et seuils
 select slug, name, is_open, waitlist_threshold from public.launch_areas order by slug;
 ```
@@ -146,6 +162,11 @@ seulement si tu l'as réellement fait.
 - [ ] Découvrir : filtres d'âge et de distance (la distance exige d'avoir partagé une position
       approximative), compteur de likes restants juste, message clair quand les 25 likes sont
       utilisés, état « tu as fait le tour » utile.
+- [ ] Chat : messages paginés (faire défiler vers le haut charge les plus anciens), message
+      reçu en direct, « Lu » après lecture par l'autre compte, reconnexion réseau sans message
+      manquant ni doublon, composeur visible avec le clavier ouvert.
+- [ ] Invitation reçue : carte dans la conversation, accepter / refuser / « autre chose »,
+      mise à jour visible chez les deux comptes, invitation expirée non répondable.
 - [ ] Chat : message envoyé ; coupure réseau puis retry → un seul message ; badge de non-lus juste.
 - [ ] Blocage : l'autre personne disparaît de Découvrir, des matchs, des messages et des photos.
 - [ ] Signalement : visible seulement du signalant.

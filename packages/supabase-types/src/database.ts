@@ -247,6 +247,11 @@ export type Database = {
         Returns: Json;
       };
       get_like_quota: { Args: Record<string, never>; Returns: Json };
+      get_conversation_summaries: { Args: Record<string, never>; Returns: Json };
+      get_conversation_messages: {
+        Args: { p_match_id: string; p_before_at?: string; p_before_id?: string; p_limit?: number };
+        Returns: Json;
+      };
       get_match_profiles: { Args: { p_match_ids: string[] }; Returns: Json };
       send_chat_message: {
         Args: { p_match_id: string; p_body: string; p_client_message_id: string };

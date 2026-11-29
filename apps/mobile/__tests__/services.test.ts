@@ -1,3 +1,5 @@
+export {};
+
 type Mocks = {
   rpc: jest.Mock;
   invoke: jest.Mock;

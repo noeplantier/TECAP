@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
   Alert,
@@ -102,36 +102,24 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
 
   const loadBackendProfile = useCallback(async () => {
     if (!isBackendEnabled) return;
-    let active = true;
-    (async () => {
-      try {
-        const { data: auth, error: authError } = await supabase.auth.getUser();
-        if (authError || !auth.user) throw authError ?? new Error('Session absente.');
-        const { data, error } = await supabase
-          .from('profiles')
-          .select(
-            'first_name, city, bio, seeking, discover_visible, birth_date, gender, avatar_path',
-          )
-          .eq('id', auth.user.id)
-          .single();
-        if (error) throw error;
-        if (active) {
-          setProfile(data as Profile);
-          setDiscoverVisible(data.discover_visible);
-        }
-      } catch (error) {
-        if (active)
-          Alert.alert(
-            'Profil indisponible',
-            error instanceof Error ? error.message : 'Réessaie plus tard.',
-          );
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || !auth.user) throw authError ?? new Error('Session absente.');
+      const { data, error } = await supabase
+        .from('profiles')
+        .select(PROFILE_SELECT)
+        .eq('id', auth.user.id)
+        .single();
+      if (error) throw error;
+      setProfile(data as Profile);
+      setDiscoverVisible(data.discover_visible);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Réessaie plus tard.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {

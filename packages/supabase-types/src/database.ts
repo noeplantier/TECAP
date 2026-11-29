@@ -202,11 +202,9 @@ export type Database = {
     Tables: {
       profiles: TableContract<
         Profile,
-        Omit<Profile, 'created_at' | 'updated_at'> & {
-          id: string;
-          created_at?: string;
-          updated_at?: string;
-        }
+        // Everything except these four columns has a database default or is nullable.
+        Pick<Profile, 'id' | 'first_name' | 'birth_date' | 'city'> &
+          Partial<Omit<Profile, 'id' | 'first_name' | 'birth_date' | 'city'>>
       >;
       launch_areas: TableContract<LaunchArea, Omit<LaunchArea, 'created_at'>>;
       preinscriptions: TableContract<Preinscription, InsertOf<Preinscription>>;

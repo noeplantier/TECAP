@@ -2,7 +2,7 @@
 
 > **État au moment de l'écriture** : le projet Supabase `bzijrulrqhnwycgmhcti` est volontairement
 > **en pause**. Aucune migration n'a été appliquée à distance, aucun seed n'a été lancé, aucune
-> fonction edge n'a été déployée. La migration `0012` est écrite et testée **localement
+> fonction edge n'a été déployée. Les migrations `0012` et `0013` sont écrites et testées **localement
 > seulement** (base PostgreSQL jetable, voir « Tests locaux »). Ce document liste ce qu'il faut
 > faire, dans l'ordre, le jour où tu réactives le projet.
 
@@ -25,10 +25,11 @@ préférence d'abord sur une branche Supabase ou un projet de test) :
 | 10  | `0010_discovery_rpc_acl.sql`                     | droits de la découverte                                    | à vérifier                 |
 | 11  | `0011_profile_photos_storage.sql`                | bucket photos **public** (remplacé par 0012)               | à vérifier                 |
 | 12  | **`0012_safety_invitations_private_photos.sql`** | **nouveau, jamais appliqué**                               | non                        |
+| 13  | **`0013_discovery_filters_quota.sql`**           | **nouveau, jamais appliqué** (à appliquer après 0012)      | non                        |
 
 Avant de commencer : `select version from supabase_migrations.schema_migrations order by 1;`
 (si les migrations passent par la CLI) pour savoir où en est le projet, puis ne rejouer que ce
-qui manque. Fais une sauvegarde (Dashboard → Database → Backups) avant `0012`.
+qui manque. Fais une sauvegarde (Dashboard → Database → Backups) avant `0012`. Applique `0012` puis `0013`, jamais l'inverse.
 
 ### Ce que fait 0012 (résumé)
 
@@ -48,6 +49,19 @@ qui manque. Fais une sauvegarde (Dashboard → Database → Backups) avant `0012
 - `delete_own_account`, table de quota en lecture seule, plus aucun accès anonyme aux RPC privées.
 - Seule modification de données : les anciennes invitations `pending` en double sont marquées
   `expired` (nécessaire à l'index « une invitation en attente par match »).
+
+### Ce que fait 0013 (résumé)
+
+- `get_discover_candidates` accepte des filtres optionnels d'âge et de distance approximative
+  (`p_min_age`, `p_max_age`, `p_max_distance_km`) et renvoie une **tranche de distance**
+  (« moins de 5 km », « moins de 10 km »…), jamais de coordonnées. L'ancienne signature à trois
+  arguments est supprimée (deux versions avec valeurs par défaut seraient ambiguës pour
+  PostgREST) ; les appels par nom d'argument continuent de fonctionner.
+- Corrige les positions enregistrées sans date d'expiration, ignorées depuis `0010`.
+- `get_like_quota()` indique combien des 25 likes gratuits restent sur la fenêtre glissante de
+  24 h et quand une place se libère. La limite reste appliquée par `record_swipe`.
+- Les positions privées sont **arrondies à environ 1 km à l'écriture**, quel que soit l'auteur
+  de l'écriture, et les lignes existantes sont arrondies aussi.
 
 ## 2. Actions manuelles liées à 0012
 
@@ -105,6 +119,14 @@ select tablename from pg_publication_tables where pubname = 'supabase_realtime' 
 -- 3.7 Politiques des statuts (attendu : statuses_read, _insert_own, _update_own, _delete_own, _staff_all)
 select policyname, cmd from pg_policies where schemaname = 'public' and tablename = 'evening_statuses';
 
+-- 3.8b Positions arrondies à 2 décimales (attendu : 0 ligne)
+select user_id from public.user_location_private
+where latitude <> round(latitude, 2) or longitude <> round(longitude, 2);
+
+-- 3.8c Une seule signature de la découverte (attendu : 1 ligne, 6 arguments)
+select pronargs from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname = 'get_discover_candidates';
+
 -- 3.8 Zones et seuils
 select slug, name, is_open, waitlist_threshold from public.launch_areas order by slug;
 ```
@@ -121,6 +143,9 @@ seulement si tu l'as réellement fait.
 - [ ] Premier compte : écran « Crée ton profil » ; une date de naissance de mineur est refusée.
 - [ ] Découvrir : un like ne plante pas ; le 26e like en 24 h est refusé côté serveur ; un
       dislike reste possible ; un like réciproque crée **un seul** match.
+- [ ] Découvrir : filtres d'âge et de distance (la distance exige d'avoir partagé une position
+      approximative), compteur de likes restants juste, message clair quand les 25 likes sont
+      utilisés, état « tu as fait le tour » utile.
 - [ ] Chat : message envoyé ; coupure réseau puis retry → un seul message ; badge de non-lus juste.
 - [ ] Blocage : l'autre personne disparaît de Découvrir, des matchs, des messages et des photos.
 - [ ] Signalement : visible seulement du signalant.

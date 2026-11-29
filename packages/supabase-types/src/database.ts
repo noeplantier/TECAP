@@ -236,9 +236,17 @@ export type Database = {
       validate_pass: { Args: { pass_id: string; scan_source?: string }; Returns: Json };
       record_swipe: { Args: { target_id: string; direction: string }; Returns: Json };
       get_discover_candidates: {
-        Args: { p_city_slug?: string; p_limit?: number; p_cursor?: string };
+        Args: {
+          p_city_slug?: string;
+          p_limit?: number;
+          p_cursor?: string;
+          p_min_age?: number;
+          p_max_age?: number;
+          p_max_distance_km?: number;
+        };
         Returns: Json;
       };
+      get_like_quota: { Args: Record<string, never>; Returns: Json };
       get_match_profiles: { Args: { p_match_ids: string[] }; Returns: Json };
       send_chat_message: {
         Args: { p_match_id: string; p_body: string; p_client_message_id: string };

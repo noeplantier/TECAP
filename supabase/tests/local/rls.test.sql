@@ -183,7 +183,8 @@ select tests.check('discovery: no birth date, coordinates or email in the result
   not exists (
     select 1 from public.get_discover_candidates(null, 5) c,
          lateral jsonb_object_keys(to_jsonb(c)) k
-    where k in ('birth_date', 'latitude', 'longitude', 'email', 'lat', 'lng')));
+    where k in ('birth_date', 'latitude', 'longitude', 'email', 'lat', 'lng', 'km',
+                'viewer_has_location')));
 select tests.check('match profiles: the partner is returned without a birth date',
   tests.n(format('select 1 from public.get_match_profiles(array[%L]::uuid[])', tests.id('match_ab'))) = 1
   and not exists (
@@ -246,6 +247,20 @@ begin
   end loop;
   perform tests.check('quota: a premium account is not limited to 25', allowed_count = 26);
 end $$;
+select tests.check('quota: a premium account is reported as unlimited',
+  (public.get_like_quota() ->> 'premium')::boolean and public.get_like_quota() -> 'remaining' = 'null'::jsonb);
+select tests.login(tests.u(30));
+select tests.check('quota: the counter shows 25 used, none left, and when a slot frees up',
+  (public.get_like_quota() ->> 'used')::int = 25
+  and (public.get_like_quota() ->> 'remaining')::int = 0
+  and (public.get_like_quota() ->> 'resetsAt') is not null
+  and (public.get_like_quota() ->> 'premium')::boolean = false);
+select tests.login(tests.u(3));
+select tests.check('quota: a fresh account has all 25 likes',
+  (public.get_like_quota() ->> 'remaining')::int = 25 and (public.get_like_quota() ->> 'resetsAt') is null);
+select tests.anon();
+select tests.check('quota: anonymous users cannot read it',
+  tests.err('select public.get_like_quota()') = '42501');
 
 -- ---------------------------------------------------------------------------------------
 -- Blocking (Eve blocks Finn, who are matched and have an unread message and a pending invitation)
@@ -390,6 +405,56 @@ select tests.check('invitation: clients cannot run the expiry job',
 select tests.service();
 select tests.check('invitation: the service role can run the expiry job',
   tests.err('select public.expire_catch_requests()') is null);
+
+-- ---------------------------------------------------------------------------------------
+-- Discovery filters and coarse locations
+-- ---------------------------------------------------------------------------------------
+select tests.logout();
+update public.profiles set birth_date = (current_date - interval '19 years 6 months')::date where id = tests.u(101);
+update public.profiles set birth_date = (current_date - interval '40 years 1 month')::date where id = tests.u(102);
+insert into public.user_location_private (user_id, latitude, longitude, consented_at)
+values (tests.u(101), 48.5200, -2.7700, now()),  -- about 1 km from Alice
+       (tests.u(102), 48.5900, -2.7700, now());  -- about 9 km from Alice
+
+select tests.check('location: stored positions are rounded to about 1 km, even when written by the service',
+  (select latitude from public.user_location_private where user_id = tests.u(1)) = 48.51
+  and (select longitude from public.user_location_private where user_id = tests.u(1)) = -2.77);
+select tests.login(tests.u(1));
+update public.user_location_private set latitude = 48.123456, longitude = -2.987654, accuracy_m = 5
+ where user_id = tests.u(1);
+select tests.logout();
+select tests.check('location: a client cannot store a precise position or a precise accuracy',
+  (select latitude from public.user_location_private where user_id = tests.u(1)) = 48.12
+  and (select accuracy_m from public.user_location_private where user_id = tests.u(1)) >= 1000);
+-- Put Alice back near Saint-Brieuc for the distance checks.
+update public.user_location_private set latitude = 48.5142, longitude = -2.7658 where user_id = tests.u(1);
+
+select tests.login(tests.u(1));
+select tests.check('filters: the age range keeps only matching ages',
+  (select array_agg(profile_id order by profile_id)
+     from public.get_discover_candidates(null, 50, null, 18, 20, null)) = array[tests.u(101)]
+  and (select array_agg(profile_id order by profile_id)
+     from public.get_discover_candidates(null, 50, null, 35, null, null)) = array[tests.u(102)]);
+select tests.check('filters: nobody under 18 can be requested',
+  (select count(*) from public.get_discover_candidates(null, 50, null, 5, 17, null)) = 0);
+select tests.check('filters: the distance filter keeps people within range and drops the rest',
+  (select array_agg(profile_id order by profile_id)
+     from public.get_discover_candidates(null, 50, null, null, null, 5)) = array[tests.u(101)]
+  and (select array_agg(profile_id) from public.get_discover_candidates(null, 50, null, null, null, 12))
+        @> array[tests.u(101), tests.u(102)]
+  and not coalesce((select array_agg(profile_id)
+        from public.get_discover_candidates(null, 50, null, null, null, 12)) @> array[tests.u(103)], false));
+select tests.check('filters: only a coarse distance band is returned, never coordinates',
+  (select distance_band from public.get_discover_candidates(null, 50) where profile_id = tests.u(101)) = 'moins de 5 km'
+  and (select distance_band from public.get_discover_candidates(null, 50) where profile_id = tests.u(102)) = 'moins de 10 km'
+  and (select distance_band from public.get_discover_candidates(null, 50) where profile_id = tests.u(103)) is null);
+select tests.login(tests.u(3));
+select tests.check('filters: without a shared position the distance filter is ignored and no band is returned',
+  (select count(*) from public.get_discover_candidates(null, 50, null, null, null, 5)) > 5
+  and (select count(*) from public.get_discover_candidates(null, 50) where distance_band is not null) = 0);
+select tests.anon();
+select tests.check('filters: anonymous users cannot use discovery',
+  tests.err('select * from public.get_discover_candidates(null, 5)') = '42501');
 
 -- ---------------------------------------------------------------------------------------
 -- Evening statuses

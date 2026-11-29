@@ -529,6 +529,30 @@ select tests.check('conversations: anonymous users cannot call them',
   and tests.err(format('select * from public.get_conversation_messages(%L)', tests.id('match_k'))) = '42501');
 
 -- ---------------------------------------------------------------------------------------
+-- Blocked people list (so a block can be undone)
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(23));
+select public.block_profile(tests.u(21));
+select tests.check('blocked list: the blocker sees who they blocked, with a first name and a date only',
+  (select count(*) from public.get_blocked_profiles()) = 1
+  and (select first_name from public.get_blocked_profiles()) = 'P21'
+  and not exists (select 1 from public.get_blocked_profiles() c, lateral jsonb_object_keys(to_jsonb(c)) k
+                  where k in ('birth_date', 'city', 'avatar_path', 'bio', 'email')));
+select tests.login(tests.u(21));
+select tests.check('blocked list: the blocked person sees nothing about it',
+  tests.n('select 1 from public.get_blocked_profiles()') = 0);
+select tests.login(tests.u(3));
+select tests.check('blocked list: someone else sees an empty list',
+  tests.n('select 1 from public.get_blocked_profiles()') = 0);
+select tests.login(tests.u(23));
+select public.unblock_profile(tests.u(21));
+select tests.check('blocked list: unblocking removes the person from the list',
+  tests.n('select 1 from public.get_blocked_profiles()') = 0);
+select tests.anon();
+select tests.check('blocked list: anonymous users cannot call it',
+  tests.err('select * from public.get_blocked_profiles()') = '42501');
+
+-- ---------------------------------------------------------------------------------------
 -- Evening statuses
 -- ---------------------------------------------------------------------------------------
 select tests.login(tests.u(1));

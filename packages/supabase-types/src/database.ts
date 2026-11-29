@@ -38,6 +38,13 @@ type Profile = Base & {
   location_consent: boolean;
   updated_at: string;
 };
+type ProfilePhoto = {
+  id: string;
+  user_id: string;
+  object_path: string;
+  sort_order: number;
+  created_at: string;
+};
 type LaunchArea = {
   slug: string;
   name: string;
@@ -208,6 +215,10 @@ export type Database = {
         Pick<Profile, 'id' | 'first_name' | 'birth_date' | 'city'> &
           Partial<Omit<Profile, 'id' | 'first_name' | 'birth_date' | 'city'>>
       >;
+      profile_photos: TableContract<
+        ProfilePhoto,
+        Pick<ProfilePhoto, 'user_id' | 'object_path'> & Partial<Pick<ProfilePhoto, 'id' | 'sort_order'>>
+      >;
       launch_areas: TableContract<LaunchArea, Omit<LaunchArea, 'created_at'>>;
       preinscriptions: TableContract<Preinscription, InsertOf<Preinscription>>;
       events: TableContract<Event, InsertOf<Event>>;
@@ -247,6 +258,7 @@ export type Database = {
         Returns: Json;
       };
       get_like_quota: { Args: Record<string, never>; Returns: Json };
+      get_blocked_profiles: { Args: Record<string, never>; Returns: Json };
       get_conversation_summaries: { Args: Record<string, never>; Returns: Json };
       get_conversation_messages: {
         Args: { p_match_id: string; p_before_at?: string; p_before_id?: string; p_limit?: number };

@@ -1,29 +1,45 @@
+import type { ReactElement } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render } from '@testing-library/react-native';
 import { FriendsScreen, CrewScreen, VenueDetailScreen } from '../src/screens/CommunityScreens';
 
 const navigation = { navigate: jest.fn(), goBack: jest.fn() };
 
+const clients: QueryClient[] = [];
+
+function renderWithQueryClient(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  clients.push(client);
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
 describe('TÉCAP community flows', () => {
   beforeEach(() => jest.clearAllMocks());
-
-  it('accepts a friend request without exposing precise location', () => {
-    const screen = render(<FriendsScreen navigation={navigation} />);
-    fireEvent.press(screen.getByText('Demandes  2'));
-    expect(screen.getByText('Camille, 23')).toBeTruthy();
-    fireEvent.press(screen.getAllByText('Accepter')[0]!);
-    expect(screen.getByText('Ajouté ✓')).toBeTruthy();
+  afterEach(() => {
+    // Clear timers held by TanStack Query so Jest can exit.
+    for (const client of clients.splice(0)) client.clear();
   });
 
-  it('creates a crew outing from a short title', () => {
+  it('announces friends as coming soon instead of showing fake requests', () => {
+    const screen = render(<FriendsScreen navigation={navigation} />);
+    expect(screen.getByText('BIENTÔT DISPONIBLE')).toBeTruthy();
+    expect(screen.queryByText('Accepter')).toBeNull();
+    expect(screen.queryByText('Camille, 23')).toBeNull();
+  });
+
+  it('announces crews as coming soon and links to the evening map', () => {
     const screen = render(<CrewScreen navigation={navigation} />);
-    fireEvent.press(screen.getByText('＋'));
-    fireEvent.changeText(screen.getByPlaceholderText('Ex. Apéro entre Rennais·es'), 'Apéro Rennes');
-    fireEvent.press(screen.getByText('Créer'));
-    expect(screen.getByText('Apéro Rennes')).toBeTruthy();
+    expect(screen.getByText('BIENTÔT DISPONIBLE')).toBeTruthy();
+    expect(screen.queryByPlaceholderText('Ex. Apéro entre Rennais·es')).toBeNull();
+    fireEvent.press(screen.getByText('Ouvrir la carte du soir'));
+    expect(navigation.navigate).toHaveBeenCalledWith('MainTabs', {
+      screen: 'OutingsTab',
+      params: { screen: 'Map' },
+    });
   });
 
   it('opens the status composer with the venue prefilled from the place card', () => {
-    const screen = render(
+    const screen = renderWithQueryClient(
       <VenueDetailScreen
         navigation={navigation}
         route={{ params: { venue: 'L’Apsara', count: 124 } }}

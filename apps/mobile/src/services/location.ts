@@ -19,7 +19,8 @@ export async function savePrivateLocation(input: {
         accuracy_m: input.accuracyM ?? null,
         consented_at: now,
         updated_at: now,
-        expires_at: input.expiresAt ?? null,
+        // A shared position is temporary by default: it stops counting after 24 hours.
+        expires_at: input.expiresAt ?? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       },
       { onConflict: 'user_id' },
     );

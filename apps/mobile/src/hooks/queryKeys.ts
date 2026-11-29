@@ -3,7 +3,10 @@ export const queryKeys = {
   ownProfile: ['own-profile'] as const,
   selfSummary: ['self-summary'] as const,
   photoUrl: (path: string | null | undefined) => ['photo-url', path] as const,
+  /** Prefix of every discovery list, whatever its filters (used for invalidation). */
   discover: ['discover-profiles'] as const,
+  discoverList: (filters: object) => ['discover-profiles', filters] as const,
+  likeQuota: ['like-quota'] as const,
   matches: ['backend-matches'] as const,
   conversation: (matchId: string | undefined) => ['backend-conversation', matchId] as const,
   unreadMessages: ['backend-unread-message-count'] as const,

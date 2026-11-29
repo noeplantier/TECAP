@@ -1,6 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import {
+  DEFAULT_DISCOVER_FILTERS,
+  normalizeFilters,
+  type DiscoverFilters,
+} from '../lib/discoveryFilters';
 import { isBackendEnabled } from '../lib/runtime';
 
 export type SubscriptionTier = 'free' | 'premium';
@@ -132,6 +137,9 @@ type AppState = {
   locationConsent: LocationConsent;
   mapVisible: boolean;
   approximateLocation?: ApproximateLocation;
+  discoverFilters: DiscoverFilters;
+  setDiscoverFilters: (filters: DiscoverFilters) => void;
+  resetDiscoverFilters: () => void;
   setCity: (city: string) => void;
   updateDemoProfile: (
     profile: Partial<
@@ -202,6 +210,7 @@ const initialState = {
   locationConsent: 'unknown' as LocationConsent,
   mapVisible: false,
   approximateLocation: undefined as ApproximateLocation | undefined,
+  discoverFilters: DEFAULT_DISCOVER_FILTERS,
 };
 
 export const useAppStore = create<AppState>()(
@@ -209,6 +218,8 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       ...initialState,
       setCity: (city) => set({ city }),
+      setDiscoverFilters: (filters) => set({ discoverFilters: normalizeFilters(filters) }),
+      resetDiscoverFilters: () => set({ discoverFilters: DEFAULT_DISCOVER_FILTERS }),
       updateDemoProfile: (profile) => set(profile),
       setAuthenticated: (isAuthenticated) => set({ isAuthenticated }),
       setAccepted18Plus: (hasAccepted18Plus) => set({ hasAccepted18Plus }),

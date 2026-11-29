@@ -5,14 +5,12 @@ import {
   joinRennesWaitlist,
   markNotificationsRead,
   publishStatus,
-  recordSwipe,
   removeStatus,
   savePrivateLocation,
   sendMessage,
   updateOwnProfile,
   uploadProfilePhoto,
   type OwnProfileUpdate,
-  type SwipeDirection,
 } from '../services';
 import { queryKeys } from './queryKeys';
 
@@ -21,17 +19,6 @@ import { queryKeys } from './queryKeys';
  * caller can never show a success for something that was not saved. Cache invalidation lives
  * here, once, instead of being repeated in every screen.
  */
-
-export function useRecordSwipe() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { profileId: string; direction: SwipeDirection }) =>
-      recordSwipe(input.profileId, input.direction),
-    onSuccess: (result) => {
-      if (result.matched) void queryClient.invalidateQueries({ queryKey: queryKeys.matches });
-    },
-  });
-}
 
 export function useSendMessage(matchId: string | undefined) {
   const queryClient = useQueryClient();

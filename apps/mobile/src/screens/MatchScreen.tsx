@@ -4,9 +4,9 @@ import Animated, {
   cancelAnimation,
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
-  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
@@ -63,14 +63,19 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
   const pulse = useSharedValue(0.86);
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
 
+  const reduceMotion = useReducedMotion();
+  // One short pulse when the screen opens, then still: no permanent animation.
   useEffect(() => {
-    pulse.value = withRepeat(
-      withSequence(withTiming(1.12, { duration: 700 }), withTiming(0.92, { duration: 700 })),
-      -1,
-      true,
+    if (reduceMotion) {
+      pulse.value = 1;
+      return;
+    }
+    pulse.value = withSequence(
+      withTiming(1.12, { duration: 320 }),
+      withTiming(1, { duration: 320 }),
     );
     return () => cancelAnimation(pulse);
-  }, [pulse]);
+  }, [pulse, reduceMotion]);
 
   const openChat = () => {
     if (matchId) {
@@ -83,17 +88,24 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.navigate('DiscoverHome')} accessibilityRole='button'>
-          <NeonIcon name='arrow-back' size={24} tone='gold' />
+        <Pressable
+          onPress={() => navigation.navigate('DiscoverHome')}
+          accessibilityRole='button'
+          accessibilityLabel='Retour'
+          style={styles.back}
+        >
+          <NeonIcon name='arrow-back' size={24} tone='none' color={colors.text} />
         </Pressable>
         <BrandLogo size='small' />
         <NeonIcon name='heart' size={22} tone='pink' />
       </View>
       <View style={styles.content}>
         <View style={styles.celebrationStage}>
-          {celebration.map((particle, index) => (
-            <MatchSpark key={`${particle.icon}-${index}`} {...particle} index={index} />
-          ))}
+          {reduceMotion
+            ? null
+            : celebration.map((particle, index) => (
+                <MatchSpark key={`${particle.icon}-${index}`} {...particle} index={index} />
+              ))}
           <View style={styles.faces}>
             {selfPhoto ? (
               <Image source={{ uri: selfPhoto }} style={[styles.faceImage, styles.faceOne]} />
@@ -130,10 +142,10 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
         </View>
         <Pressable
           onPress={openChat}
-          style={({ pressed }) => [styles.primary, glow.gold, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.primary, glow.pink, pressed && styles.pressed]}
           accessibilityRole='button'
         >
-          <NeonIcon name='chatbubble-ellipses' size={19} tone='none' color={colors.ivoryText} />
+          <NeonIcon name='chatbubble-ellipses' size={19} tone='none' color={colors.text} />
           <Text style={styles.primaryText}>Envoyer un message</Text>
         </Pressable>
         <Pressable
@@ -191,6 +203,7 @@ function MatchSpark({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.canvas, padding: spacing.lg, paddingTop: 28 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 50 },
   celebrationStage: { width: '100%', height: 205, alignItems: 'center', justifyContent: 'center' },
   faces: {
@@ -235,8 +248,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     marginBottom: 15,
   },
-  congrats: { color: colors.goldLight, fontSize: 11, fontWeight: '900' },
-  kicker: { color: colors.pinkLight, fontSize: 9, letterSpacing: 1.7, marginBottom: 10 },
+  congrats: { color: colors.goldLight, fontSize: 13, fontWeight: '900' },
+  kicker: { color: colors.pinkLight, fontSize: 11, letterSpacing: 1.7, marginBottom: 10 },
   title: {
     color: colors.text,
     fontSize: 31,
@@ -244,7 +257,7 @@ const styles = StyleSheet.create({
     textShadowColor: colors.pinkGlow,
     textShadowRadius: 14,
   },
-  subtitle: { color: colors.mutedStrong, fontSize: 13, marginTop: 9, textAlign: 'center' },
+  subtitle: { color: colors.mutedStrong, fontSize: 15, marginTop: 9, textAlign: 'center' },
   planRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -253,26 +266,28 @@ const styles = StyleSheet.create({
     marginTop: 16,
     marginBottom: 20,
   },
-  plan: { color: colors.goldLight, fontSize: 11, fontWeight: '700', textAlign: 'center' },
+  plan: { color: colors.text, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   primary: {
     width: '100%',
     borderRadius: radius.pill,
-    backgroundColor: colors.gold,
+    backgroundColor: colors.pink,
+    minHeight: 52,
     padding: 16,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 9,
   },
-  primaryText: { color: colors.ivoryText, fontWeight: '900' },
+  primaryText: { color: colors.text, fontWeight: '900', fontSize: 16 },
   secondary: {
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 8,
+    minHeight: 48,
     padding: 16,
   },
-  secondaryText: { color: colors.text, fontSize: 12, fontWeight: '700' },
+  secondaryText: { color: colors.text, fontSize: 14, fontWeight: '700' },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
 });

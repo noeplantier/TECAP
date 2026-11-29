@@ -1,10 +1,12 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
+import { toServerFilters, type DiscoverFilters } from '../lib/discoveryFilters';
 import { isBackendEnabled } from '../lib/runtime';
 import {
   fetchConversation,
   fetchDiscoverProfiles,
   fetchEntitlements,
   fetchEvents,
+  fetchLikeQuota,
   fetchHotspots,
   fetchLaunchAreas,
   fetchMatches,
@@ -37,8 +39,14 @@ export const useOwnProfile = () => useBackendQuery(queryKeys.ownProfile, fetchOw
 export const useSelfSummary = () =>
   useBackendQuery(queryKeys.selfSummary, fetchSelfSummary, { staleTime: 5 * 60_000 });
 
-export const useDiscoverProfiles = () =>
-  useBackendQuery(queryKeys.discover, () => fetchDiscoverProfiles());
+/** Without filters this is the plain list (Home, Sorties); Découvrir passes the person's filters. */
+export function useDiscoverProfiles(filters?: DiscoverFilters) {
+  const server = filters ? toServerFilters(filters) : {};
+  return useBackendQuery(queryKeys.discoverList(server), () => fetchDiscoverProfiles(server));
+}
+
+export const useLikeQuota = () =>
+  useBackendQuery(queryKeys.likeQuota, fetchLikeQuota, { staleTime: 15_000 });
 
 export const useMatches = () => useBackendQuery(queryKeys.matches, fetchMatches);
 

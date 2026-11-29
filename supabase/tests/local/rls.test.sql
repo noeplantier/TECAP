@@ -1,0 +1,533 @@
+-- Row-level-security and RPC behaviour tests. Runs on the LOCAL scratch database built by
+-- run.sh (stand-in auth/storage schemas), inside one transaction that is rolled back.
+-- Each check is recorded in tests.results; the script fails at the end if any check failed.
+
+begin;
+
+create schema tests;
+create table tests.results (n serial primary key, name text not null, ok boolean not null, detail text);
+create table tests.ctx (key text primary key, val uuid not null);
+grant usage on schema tests to public;
+grant all on tests.results, tests.ctx to public;
+grant usage on sequence tests.results_n_seq to public;
+
+create function tests.check(p_name text, p_ok boolean, p_detail text default null)
+returns void language sql as $$
+  insert into tests.results (name, ok, detail) values (p_name, coalesce(p_ok, false), p_detail)
+$$;
+create function tests.u(p int) returns uuid language sql immutable as $$
+  select ('00000000-0000-0000-0000-' || lpad(p::text, 12, '0'))::uuid
+$$;
+create function tests.id(p_key text) returns uuid language sql stable as $$
+  select val from tests.ctx where key = p_key
+$$;
+-- SQLSTATE of the statement, or null when it succeeded.
+create function tests.err(p_sql text) returns text language plpgsql as $$
+begin execute p_sql; return null; exception when others then return sqlstate; end $$;
+-- Number of rows the query returns under the current role.
+create function tests.n(p_sql text) returns bigint language plpgsql as $$
+declare v bigint; begin execute 'select count(*) from (' || p_sql || ') q' into v; return v; end $$;
+create function tests.logout() returns void language plpgsql as $$
+begin
+  reset role;
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('request.jwt.claim.role', '', true);
+end $$;
+create function tests.login(p_user uuid) returns void language plpgsql as $$
+begin
+  perform tests.logout();
+  perform set_config('request.jwt.claim.sub', p_user::text, true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  set local role authenticated;
+end $$;
+create function tests.anon() returns void language plpgsql as $$
+begin
+  perform tests.logout();
+  perform set_config('request.jwt.claim.role', 'anon', true);
+  set local role anon;
+end $$;
+create function tests.service() returns void language plpgsql as $$
+begin
+  perform tests.logout();
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  set local role service_role;
+end $$;
+
+-- ---------------------------------------------------------------------------------------
+-- Seed (as the superuser, like the service role)
+--   1 Alice, 2 Bob, 3 Carol (Saint-Brieuc)  4 Dave (Guingamp)  5 Eve, 6 Finn (matched, block test)
+--   7, 8 signed-up people without a profile  21/22 mutual-like pair  23/24 invitation pair
+--   30 liker  31 premium liker  40/41 account deletion pair  101..130 swipe targets
+-- ---------------------------------------------------------------------------------------
+insert into auth.users (id, email)
+select tests.u(n), 'user' || n || '@example.test'
+from unnest(array[1,2,3,4,5,6,7,8,21,22,23,24,30,31,40,41]) n
+union all select tests.u(100 + n), 'target' || n || '@example.test' from generate_series(1, 30) n;
+
+insert into public.profiles (id, first_name, birth_date, city, city_slug, bio, discover_visible,
+                             is_18_plus_verified)
+select tests.u(n), 'P' || n, date '1995-05-05',
+       case when n = 4 then 'Guingamp' else 'Saint-Brieuc' end,
+       case when n = 4 then 'guingamp' else 'saint-brieuc' end,
+       'bio', true, true
+from unnest(array[1,2,3,4,5,6,21,22,23,24,30,31,40,41]) n
+union all
+select tests.u(100 + n), 'T' || n, date '1995-05-05', 'Saint-Brieuc', 'saint-brieuc', 'bio', true, true
+from generate_series(1, 30) n;
+
+insert into public.matches (user_a, user_b)
+select least(a, b), greatest(a, b)
+from (values (tests.u(1), tests.u(2)), (tests.u(5), tests.u(6)),
+             (tests.u(23), tests.u(24)), (tests.u(40), tests.u(41))) v(a, b);
+insert into tests.ctx
+select k, m.id from (values ('match_ab', tests.u(1), tests.u(2)), ('match_ef', tests.u(5), tests.u(6)),
+                            ('match_k', tests.u(23), tests.u(24)), ('match_zy', tests.u(40), tests.u(41))) v(k, a, b)
+join public.matches m on m.user_a = least(v.a, v.b) and m.user_b = greatest(v.a, v.b);
+
+insert into public.messages (match_id, sender_id, body)
+values (tests.id('match_ab'), tests.u(1), 'salut Bob'),
+       (tests.id('match_ef'), tests.u(5), 'salut Finn'),
+       (tests.id('match_zy'), tests.u(41), 'salut Zoe');
+insert into public.user_location_private (user_id, latitude, longitude, consented_at)
+values (tests.u(1), 48.51420, -2.76580, now());
+insert into public.purchases (user_id, product_id, purchase_type, status)
+values (tests.u(31), 'premium-1', 'subscription', 'active');
+-- A pending invitation from Eve to Finn, to check that a block expires it.
+insert into public.catch_tonight_requests (match_id, sender_id, receiver_id, intent)
+values (tests.id('match_ef'), tests.u(5), tests.u(6), 'verre');
+
+-- ---------------------------------------------------------------------------------------
+-- Structure
+-- ---------------------------------------------------------------------------------------
+select tests.check('structure: every public table has row-level security',
+  (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity) = 0,
+  (select string_agg(c.relname, ', ') from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity));
+select tests.check('structure: every SECURITY DEFINER function pins its search_path',
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prosecdef
+     and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')) = 0,
+  (select string_agg(p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prosecdef
+     and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')));
+select tests.check('structure: anonymous users can run no SECURITY DEFINER function except the waitlist',
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prosecdef
+     and p.proname not in ('get_rennes_waitlist_status', 'join_rennes_waitlist',
+                           'get_zone_waitlist_status', 'join_zone_waitlist')
+     and has_function_privilege('anon', p.oid, 'execute')) = 0,
+  (select string_agg(p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prosecdef
+     and p.proname not in ('get_rennes_waitlist_status', 'join_rennes_waitlist',
+                           'get_zone_waitlist_status', 'join_zone_waitlist')
+     and has_function_privilege('anon', p.oid, 'execute')));
+select tests.check('structure: signed-in clients have no direct write on server-owned tables',
+  not has_table_privilege('authenticated', 'public.messages', 'insert')
+  and not has_table_privilege('authenticated', 'public.swipes', 'insert')
+  and not has_table_privilege('authenticated', 'public.blocks', 'insert')
+  and not has_table_privilege('authenticated', 'public.reports', 'insert')
+  and not has_table_privilege('authenticated', 'public.catch_tonight_requests', 'insert')
+  and not has_table_privilege('authenticated', 'public.catch_tonight_requests', 'update')
+  and not has_table_privilege('authenticated', 'public.likes_usage', 'update'));
+select tests.check('photos: both buckets are private',
+  (select count(*) from storage.buckets where id in ('profile-photos', 'tecap-profile-photos') and public) = 0
+  and (select count(*) from storage.buckets where id in ('profile-photos', 'tecap-profile-photos')) = 2);
+
+-- ---------------------------------------------------------------------------------------
+-- Isolation: own data only
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(1));
+select tests.check('profiles: a member reads only their own row', tests.n('select 1 from public.profiles') = 1);
+select tests.check('matches: a member sees only their own matches', tests.n('select 1 from public.matches') = 1);
+select tests.check('private location: the owner reads their own position',
+  tests.n('select 1 from public.user_location_private') = 1);
+select tests.check('messages: direct insert is refused (RPC only)',
+  tests.err(format('insert into public.messages (match_id, sender_id, body) values (%L, %L, %L)',
+                   tests.id('match_ab'), tests.u(1), 'x')) = '42501');
+select tests.check('swipes: direct insert is refused, so the quota cannot be bypassed',
+  tests.err(format('insert into public.swipes (actor_id, target_id, direction) values (%L, %L, %L)',
+                   tests.u(1), tests.u(3), 'like')) = '42501');
+select tests.check('purchases: a client cannot grant itself an entitlement',
+  tests.err(format('insert into public.purchases (user_id, product_id, purchase_type) values (%L, %L, %L)',
+                   tests.u(1), 'premium-1', 'subscription')) = '42501');
+select tests.check('quota table: a client cannot reset its counter',
+  tests.err(format('insert into public.likes_usage (user_id, likes_used) values (%L, 0)', tests.u(1))) = '42501');
+
+select tests.login(tests.u(2));
+select tests.check('messages: the other member reads the conversation',
+  tests.n(format('select 1 from public.messages where match_id = %L', tests.id('match_ab'))) = 1);
+select tests.check('private location: another member cannot read it',
+  tests.n('select 1 from public.user_location_private') = 0);
+select tests.check('notifications: a member cannot read someone else''s',
+  tests.n(format('select 1 from public.notifications where user_id = %L', tests.u(1))) = 0);
+
+select tests.login(tests.u(3));
+select tests.check('matches: someone outside the match sees nothing', tests.n('select 1 from public.matches') = 0);
+select tests.check('messages: someone outside the match reads nothing', tests.n('select 1 from public.messages') = 0);
+select tests.check('chat: a non-member cannot send into a conversation',
+  tests.err(format('select public.send_chat_message(%L, %L, gen_random_uuid())', tests.id('match_ab'), 'hello')) = '42501');
+select tests.check('chat: a non-member cannot mark a conversation read',
+  tests.err(format('select public.mark_conversation_read(%L)', tests.id('match_ab'))) = '42501');
+select tests.check('match profiles: a non-member gets no rows',
+  tests.n(format('select 1 from public.get_match_profiles(array[%L]::uuid[])', tests.id('match_ab'))) = 0);
+
+-- ---------------------------------------------------------------------------------------
+-- Discovery never leaks private fields and respects visibility
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(1));
+select tests.check('discovery: returns people of the zone, never the viewer, never a closed zone',
+  (select array_agg(profile_id) from public.get_discover_candidates(null, 50)) @> array[tests.u(3)]
+  and not ((select array_agg(profile_id) from public.get_discover_candidates(null, 50)) && array[tests.u(1), tests.u(4)]));
+select tests.check('discovery: no birth date, coordinates or email in the result',
+  not exists (
+    select 1 from public.get_discover_candidates(null, 5) c,
+         lateral jsonb_object_keys(to_jsonb(c)) k
+    where k in ('birth_date', 'latitude', 'longitude', 'email', 'lat', 'lng')));
+select tests.check('match profiles: the partner is returned without a birth date',
+  tests.n(format('select 1 from public.get_match_profiles(array[%L]::uuid[])', tests.id('match_ab'))) = 1
+  and not exists (
+    select 1 from public.get_match_profiles(array[tests.id('match_ab')]) c,
+         lateral jsonb_object_keys(to_jsonb(c)) k where k = 'birth_date'));
+
+-- ---------------------------------------------------------------------------------------
+-- Chat: idempotency and unread
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(1));
+select public.send_chat_message(tests.id('match_ab'), 'idempotent', tests.u(9001));
+select public.send_chat_message(tests.id('match_ab'), 'idempotent', tests.u(9001));
+select tests.check('chat: retrying with the same client id stores one message',
+  tests.n(format('select 1 from public.messages where client_message_id = %L', tests.u(9001))) = 1);
+select tests.check('chat: reusing a client id with other content is refused',
+  tests.err(format('select public.send_chat_message(%L, %L, %L)', tests.id('match_ab'), 'other', tests.u(9001))) = '22023');
+select tests.login(tests.u(2));
+select tests.check('chat: unread counter counts the other person''s messages',
+  public.get_unread_message_count() = 2);
+select public.mark_conversation_read(tests.id('match_ab'));
+select tests.check('chat: opening the conversation clears the counter', public.get_unread_message_count() = 0);
+
+-- ---------------------------------------------------------------------------------------
+-- Matching and quota
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(21));
+select tests.check('swipe: a one-sided like does not match',
+  (public.record_swipe(tests.u(22), 'like') ->> 'matched')::boolean = false);
+select tests.login(tests.u(22));
+select tests.check('swipe: a mutual like creates a match with its id',
+  (public.record_swipe(tests.u(21), 'like') ->> 'matched')::boolean
+  and (public.record_swipe(tests.u(21), 'like') ->> 'reason') = 'already_recorded');
+select tests.logout();
+select tests.check('swipe: a mutual like creates exactly one match',
+  (select count(*) from public.matches where user_a = least(tests.u(21), tests.u(22))
+                                         and user_b = greatest(tests.u(21), tests.u(22))) = 1);
+
+select tests.login(tests.u(30));
+do $$
+declare r jsonb; i int; allowed_count int := 0;
+begin
+  for i in 1..25 loop
+    r := public.record_swipe(tests.u(100 + i), 'like');
+    if (r ->> 'allowed')::boolean then allowed_count := allowed_count + 1; end if;
+  end loop;
+  perform tests.check('quota: 25 likes are allowed in 24 hours', allowed_count = 25);
+  r := public.record_swipe(tests.u(126), 'like');
+  perform tests.check('quota: the 26th like is refused with daily_limit',
+    (r ->> 'allowed')::boolean = false and r ->> 'reason' = 'daily_limit', r::text);
+  r := public.record_swipe(tests.u(127), 'pass');
+  perform tests.check('quota: a dislike stays free after the limit', (r ->> 'allowed')::boolean, r::text);
+end $$;
+select tests.login(tests.u(31));
+do $$
+declare r jsonb; i int; allowed_count int := 0;
+begin
+  for i in 1..26 loop
+    r := public.record_swipe(tests.u(100 + i), 'like');
+    if (r ->> 'allowed')::boolean then allowed_count := allowed_count + 1; end if;
+  end loop;
+  perform tests.check('quota: a premium account is not limited to 25', allowed_count = 26);
+end $$;
+
+-- ---------------------------------------------------------------------------------------
+-- Blocking (Eve blocks Finn, who are matched and have an unread message and a pending invitation)
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(6));
+select tests.check('block: before blocking, the recipient has an unread message', public.get_unread_message_count() = 1);
+select tests.check('block: before blocking, the conversation is readable',
+  tests.n(format('select 1 from public.messages where match_id = %L', tests.id('match_ef'))) = 1);
+select tests.login(tests.u(5));
+select tests.check('block: a client cannot write the blocks table directly',
+  tests.err(format('insert into public.blocks (blocker_id, blocked_id) values (%L, %L)', tests.u(5), tests.u(3))) = '42501');
+select tests.check('block: cannot block yourself', tests.err(format('select public.block_profile(%L)', tests.u(5))) = '22023');
+select public.block_profile(tests.u(6));
+select tests.check('block: the blocker sees their own block', tests.n('select 1 from public.blocks') = 1);
+select tests.check('block: the blocker no longer gets the match profile',
+  tests.n(format('select 1 from public.get_match_profiles(array[%L]::uuid[])', tests.id('match_ef'))) = 0);
+select tests.check('block: the blocker no longer reads the conversation',
+  tests.n(format('select 1 from public.messages where match_id = %L', tests.id('match_ef'))) = 0);
+select tests.check('block: the match disappears from the blocker''s list',
+  tests.n(format('select 1 from public.matches where id = %L', tests.id('match_ef'))) = 0);
+select tests.check('block: the blocked person is hidden from discovery',
+  not coalesce((select array_agg(profile_id) from public.get_discover_candidates(null, 50)) @> array[tests.u(6)], false));
+select tests.check('block: swiping the blocked person is refused',
+  (public.record_swipe(tests.u(6), 'like') ->> 'reason') = 'blocked');
+select tests.check('block: the blocker cannot send a message anymore',
+  tests.err(format('select public.send_chat_message(%L, %L, gen_random_uuid())', tests.id('match_ef'), 'hi')) = '42501');
+select tests.login(tests.u(6));
+select tests.check('block: the blocked person cannot see who blocked them', tests.n('select 1 from public.blocks') = 0);
+select tests.check('block: the blocked person no longer reads the conversation',
+  tests.n(format('select 1 from public.messages where match_id = %L', tests.id('match_ef'))) = 0);
+select tests.check('block: the blocked person''s unread counter ignores the blocker', public.get_unread_message_count() = 0);
+select tests.check('block: the blocked person cannot send either',
+  tests.err(format('select public.send_chat_message(%L, %L, gen_random_uuid())', tests.id('match_ef'), 'hi')) = '42501');
+select tests.check('block: the blocked person no longer sees the blocker in discovery',
+  not coalesce((select array_agg(profile_id) from public.get_discover_candidates(null, 50)) @> array[tests.u(5)], false));
+select tests.logout();
+select tests.check('block: a pending invitation between them is expired',
+  (select status from public.catch_tonight_requests where sender_id = tests.u(5) and receiver_id = tests.u(6)) = 'expired');
+
+-- Status and photo visibility under a block
+select tests.login(tests.u(5));
+insert into public.evening_statuses (user_id, city, status_type, venue, expires_at)
+values (tests.u(5), 'Saint-Brieuc', 'bar', 'Le Chai', now() + interval '2 hours');
+insert into storage.objects (bucket_id, name, owner)
+values ('profile-photos', tests.u(5)::text || '/avatar.jpg', tests.u(5));
+select tests.login(tests.u(6));
+select tests.check('block: a blocked person cannot see the blocker''s status',
+  tests.n(format('select 1 from public.evening_statuses where user_id = %L', tests.u(5))) = 0);
+select tests.check('block: a blocked person cannot see the blocker''s photos',
+  tests.n(format('select 1 from storage.objects where bucket_id = %L and name like %L', 'profile-photos', tests.u(5)::text || '/%')) = 0);
+select tests.login(tests.u(5));
+select public.unblock_profile(tests.u(6));
+select tests.check('block: unblocking restores the conversation',
+  tests.n(format('select 1 from public.get_match_profiles(array[%L]::uuid[])', tests.id('match_ef'))) = 1);
+select tests.login(tests.u(6));
+select tests.check('block: after unblocking the status is visible again',
+  tests.n(format('select 1 from public.evening_statuses where user_id = %L', tests.u(5))) = 1);
+
+-- ---------------------------------------------------------------------------------------
+-- Reports
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(1));
+select tests.check('report: a valid report is stored and returns its id',
+  public.report_profile(tests.u(3), 'harassment', 'détails') is not null);
+select tests.check('report: an unknown reason is refused',
+  tests.err(format('select public.report_profile(%L, %L)', tests.u(3), 'because')) = '22023');
+select tests.check('report: cannot report yourself',
+  tests.err(format('select public.report_profile(%L, %L)', tests.u(1), 'spam')) = '22023');
+select tests.check('report: a client cannot insert reports directly',
+  tests.err(format('insert into public.reports (reporter_id, reported_user_id, reason) values (%L, %L, %L)', tests.u(1), tests.u(3), 'spam')) = '42501');
+select tests.check('report: the reporter can read their own report', tests.n('select 1 from public.reports') = 1);
+select tests.login(tests.u(3));
+select tests.check('report: the reported person cannot read it', tests.n('select 1 from public.reports') = 0);
+
+-- ---------------------------------------------------------------------------------------
+-- Invitations "On se capte ce soir ?"
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(1));
+select public.send_catch_request(tests.id('match_ab'), 'verre', 'Le Chai', 'ce soir', 'On y va ?', tests.u(7001));
+select tests.check('invitation: send stores one pending invitation addressed to the other member',
+  (select count(*) from public.catch_tonight_requests where sender_id = tests.u(1) and receiver_id = tests.u(2) and status = 'pending') = 1);
+select tests.check('invitation: the same key returns the same invitation, not a second one',
+  (public.send_catch_request(tests.id('match_ab'), 'verre', 'Le Chai', 'ce soir', 'On y va ?', tests.u(7001))).id
+    = (select id from public.catch_tonight_requests where client_request_id = tests.u(7001)));
+select tests.check('invitation: a second pending invitation for the same match is refused',
+  tests.err(format('select public.send_catch_request(%L, %L, null, null, null, gen_random_uuid())', tests.id('match_ab'), 'manger')) = '23505');
+select tests.check('invitation: the sender cannot answer their own invitation',
+  tests.err(format('select public.respond_to_catch_request(%L, %L)',
+    (select id from public.catch_tonight_requests where client_request_id = tests.u(7001)), 'accepted')) = '42501');
+select tests.check('invitation: a client cannot insert or update invitations directly',
+  tests.err(format('update public.catch_tonight_requests set status = %L', 'accepted')) = '42501');
+select tests.login(tests.u(3));
+select tests.check('invitation: a non-member cannot send into the match',
+  tests.err(format('select public.send_catch_request(%L, %L)', tests.id('match_ab'), 'verre')) = '42501');
+select tests.check('invitation: a non-member sees no invitation', tests.n('select 1 from public.list_catch_requests()') = 0);
+select tests.login(tests.u(2));
+select tests.check('invitation: the receiver is notified',
+  tests.n(format('select 1 from public.notifications where user_id = %L and type = %L', tests.u(2), 'catch')) >= 1);
+select tests.check('invitation: the receiver accepts',
+  (public.respond_to_catch_request((select id from public.catch_tonight_requests where client_request_id = tests.u(7001)), 'accepted')).status = 'accepted');
+select tests.check('invitation: answering the same way again is a safe retry',
+  (public.respond_to_catch_request((select id from public.catch_tonight_requests where client_request_id = tests.u(7001)), 'accepted')).status = 'accepted');
+select tests.check('invitation: an answered invitation cannot be changed',
+  tests.err(format('select public.respond_to_catch_request(%L, %L)',
+    (select id from public.catch_tonight_requests where client_request_id = tests.u(7001)), 'declined')) = '22023');
+select tests.login(tests.u(1));
+select tests.check('invitation: the sender sees the answer',
+  (select status from public.list_catch_requests(tests.id('match_ab')) limit 1) = 'accepted');
+select tests.check('invitation: the sender is notified of the answer',
+  tests.n(format('select 1 from public.notifications where user_id = %L and type = %L', tests.u(1), 'catch')) >= 1);
+
+-- Alternative proposal, expiry, auto-expiry on resend
+select tests.login(tests.u(23));
+select public.send_catch_request(tests.id('match_k'), 'concert', null, null, null, tests.u(7002));
+select tests.login(tests.u(24));
+select tests.check('invitation: proposing something else needs a message',
+  tests.err(format('select public.respond_to_catch_request(%L, %L)',
+    (select id from public.catch_tonight_requests where client_request_id = tests.u(7002)), 'alternative')) = '22023');
+select tests.check('invitation: propose something else with a message',
+  (public.respond_to_catch_request((select id from public.catch_tonight_requests where client_request_id = tests.u(7002)), 'alternative', 'Plutôt un verre ?')).alternative_message_optional = 'Plutôt un verre ?');
+select tests.login(tests.u(23));
+select tests.check('invitation: the sender sees the alternative',
+  (select status from public.list_catch_requests(tests.id('match_k')) limit 1) = 'alternative');
+select public.send_catch_request(tests.id('match_k'), 'club', null, null, null, tests.u(7003));
+select tests.logout();
+update public.catch_tonight_requests set expires_at = now() - interval '1 hour' where client_request_id = tests.u(7003);
+select tests.login(tests.u(23));
+select tests.check('invitation: an expired invitation is shown as expired before any cleanup',
+  (select status from public.list_catch_requests(tests.id('match_k')) where id = (select id from public.catch_tonight_requests where client_request_id = tests.u(7003))) = 'expired');
+select tests.login(tests.u(24));
+select tests.check('invitation: answering an expired invitation does not accept it',
+  (public.respond_to_catch_request((select id from public.catch_tonight_requests where client_request_id = tests.u(7003)), 'accepted')).status = 'expired');
+select tests.login(tests.u(23));
+select public.send_catch_request(tests.id('match_k'), 'verre', null, null, null, tests.u(7004));
+select tests.logout();
+update public.catch_tonight_requests set expires_at = now() - interval '1 hour' where client_request_id = tests.u(7004);
+select tests.login(tests.u(23));
+select tests.check('invitation: a stale pending invitation does not block a new one',
+  tests.err(format('select public.send_catch_request(%L, %L, null, null, null, %L)', tests.id('match_k'), 'verre', tests.u(7005))) is null);
+select tests.check('invitation: clients cannot run the expiry job',
+  tests.err('select public.expire_catch_requests()') = '42501');
+select tests.service();
+select tests.check('invitation: the service role can run the expiry job',
+  tests.err('select public.expire_catch_requests()') is null);
+
+-- ---------------------------------------------------------------------------------------
+-- Evening statuses
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(1));
+insert into public.evening_statuses (user_id, city, status_type, venue, expires_at)
+values (tests.u(1), 'Saint-Brieuc', 'bar', 'Le Chai', now() + interval '2 hours');
+select tests.check('status: a status cannot last more than 12 hours',
+  tests.err(format('update public.evening_statuses set expires_at = now() + interval %L where user_id = %L', '24 hours', tests.u(1))) = '42501');
+select tests.check('status: a status cannot be created in the past',
+  tests.err(format('insert into public.evening_statuses (user_id, city, status_type, expires_at) values (%L, %L, %L, now() - interval %L)', tests.u(3), 'Saint-Brieuc', 'bar', '1 hour')) = '42501');
+select tests.login(tests.u(3));
+select tests.check('status: someone cannot publish a status for another person',
+  tests.err(format('insert into public.evening_statuses (user_id, city, status_type, expires_at) values (%L, %L, %L, now() + interval %L)', tests.u(1), 'Saint-Brieuc', 'bar', '1 hour')) = '42501');
+select tests.check('status: same-city people see a volunteered status',
+  tests.n(format('select 1 from public.evening_statuses where user_id = %L', tests.u(1))) = 1);
+select tests.login(tests.u(4));
+select tests.check('status: people of another city do not see it',
+  tests.n(format('select 1 from public.evening_statuses where user_id = %L', tests.u(1))) = 0);
+select tests.login(tests.u(1));
+update public.profiles set discover_visible = false where id = tests.u(1);
+select tests.login(tests.u(3));
+select tests.check('status: hiding the profile hides the status',
+  tests.n(format('select 1 from public.evening_statuses where user_id = %L', tests.u(1))) = 0);
+select tests.login(tests.u(1));
+select tests.check('status: the owner still sees their own status',
+  tests.n(format('select 1 from public.evening_statuses where user_id = %L', tests.u(1))) = 1);
+delete from public.evening_statuses where user_id = tests.u(1);
+select tests.check('status: the owner can delete it',
+  tests.n(format('select 1 from public.evening_statuses where user_id = %L', tests.u(1))) = 0);
+
+-- ---------------------------------------------------------------------------------------
+-- Photos
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(1));
+insert into storage.objects (bucket_id, name, owner)
+values ('profile-photos', tests.u(1)::text || '/avatar.jpg', tests.u(1));
+select tests.check('photos: a member cannot upload into someone else''s folder',
+  tests.err(format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'profile-photos', tests.u(2)::text || '/x.jpg')) = '42501');
+select tests.check('photos: nobody uploads to the retired public bucket',
+  tests.err(format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'tecap-profile-photos', tests.u(1)::text || '/x.jpg')) = '42501');
+select tests.login(tests.u(2));
+select tests.check('photos: a matched person sees the partner''s photo even when they are hidden',
+  tests.n(format('select 1 from storage.objects where name like %L', tests.u(1)::text || '/%')) = 1);
+select tests.login(tests.u(3));
+select tests.check('photos: a stranger cannot see a hidden profile''s photo',
+  tests.n(format('select 1 from storage.objects where name like %L', tests.u(1)::text || '/%')) = 0);
+select tests.login(tests.u(1));
+update public.profiles set discover_visible = true where id = tests.u(1);
+select tests.login(tests.u(3));
+select tests.check('photos: a visible same-zone profile''s photo is readable',
+  tests.n(format('select 1 from storage.objects where name like %L', tests.u(1)::text || '/%')) = 1);
+select tests.login(tests.u(4));
+select tests.check('photos: another zone cannot read it',
+  tests.n(format('select 1 from storage.objects where name like %L', tests.u(1)::text || '/%')) = 0);
+select tests.anon();
+select tests.check('photos: anonymous users read nothing', tests.n('select 1 from storage.objects') = 0);
+
+-- ---------------------------------------------------------------------------------------
+-- Profile integrity
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(1));
+select tests.check('profile: a member cannot make themselves admin',
+  tests.err(format('update public.profiles set role = %L where id = %L', 'admin', tests.u(1))) = '42501');
+select tests.check('profile: a member cannot set their own 18+ verification',
+  tests.err(format('update public.profiles set is_18_plus_verified = false where id = %L', tests.u(1))) = '42501');
+select tests.check('profile: a third-party image URL is refused as avatar',
+  tests.err(format('update public.profiles set avatar_path = %L where id = %L', 'https://tracker.example/p.png', tests.u(1))) = '22023');
+select tests.check('profile: a path into someone else''s folder is refused',
+  tests.err(format('update public.profiles set avatar_path = %L where id = %L', tests.u(2)::text || '/avatar.jpg', tests.u(1))) = '22023');
+select tests.check('profile: a path with .. is refused',
+  tests.err(format('update public.profiles set avatar_path = %L where id = %L', tests.u(1)::text || '/../x.jpg', tests.u(1))) = '22023');
+select tests.check('profile: a file in the member''s own folder is accepted',
+  tests.err(format('update public.profiles set avatar_path = %L where id = %L', tests.u(1)::text || '/avatar.jpg', tests.u(1))) is null);
+select tests.login(tests.u(7));
+select tests.check('profile: a new member can create a profile from what they typed',
+  tests.err(format('insert into public.profiles (id, first_name, birth_date, city, city_slug) values (%L, %L, %L, %L, %L)', tests.u(7), 'Nina', '2000-01-01', 'Saint-Brieuc', 'saint-brieuc')) is null);
+-- Separate statement: a statement cannot see rows inserted by a function it calls.
+select tests.check('profile: role and 18+ verification are set by the server',
+  (select role::text || is_18_plus_verified::text from public.profiles where id = tests.u(7)) = 'usertrue');
+select tests.login(tests.u(8));
+select tests.check('profile: a minor cannot create a profile',
+  tests.err(format('insert into public.profiles (id, first_name, birth_date, city) values (%L, %L, %L, %L)', tests.u(8), 'Kid', (current_date - interval '15 years')::date, 'Saint-Brieuc')) = '23514');
+select tests.check('profile: nobody creates a profile for someone else',
+  tests.err(format('insert into public.profiles (id, first_name, birth_date, city) values (%L, %L, %L, %L)', tests.u(30) , 'Eve', '2000-01-01', 'Saint-Brieuc')) = '42501');
+
+-- ---------------------------------------------------------------------------------------
+-- Zone waitlist (anonymous)
+-- ---------------------------------------------------------------------------------------
+select tests.anon();
+select tests.check('waitlist: an adult joins a zone and the counter moves',
+  (public.join_zone_waitlist('guingamp', 'Léa', 25::smallint, 'lea@example.test', true) ->> 'count')::int = 1);
+select tests.check('waitlist: the same email is not counted twice',
+  (public.join_zone_waitlist('guingamp', 'Léa', 25::smallint, 'LEA@example.test', true) ->> 'count')::int = 1);
+select tests.check('waitlist: another email is counted',
+  (public.join_zone_waitlist('guingamp', 'Tom', 30::smallint, 'tom@example.test', true) ->> 'count')::int = 2);
+select tests.check('waitlist: minors are refused',
+  tests.err('select public.join_zone_waitlist(''guingamp'', ''Kid'', 17::smallint, ''kid@example.test'', true)') = '22023');
+select tests.check('waitlist: consent is required',
+  tests.err('select public.join_zone_waitlist(''guingamp'', ''Léa'', 25::smallint, ''x@example.test'', false)') = '22023');
+select tests.check('waitlist: an unknown zone is refused',
+  tests.err('select public.join_zone_waitlist(''atlantis'', ''Léa'', 25::smallint, ''y@example.test'', true)') = '22023');
+select tests.check('waitlist: status shows the aggregate only',
+  (public.get_zone_waitlist_status('guingamp') ->> 'count')::int = 2
+  and (public.get_zone_waitlist_status('guingamp') ->> 'cityOpen')::boolean = false);
+select tests.check('waitlist: anonymous users cannot read the sign-ups',
+  tests.n('select 1 from public.preinscriptions') = 0);
+select tests.check('anonymous: private RPCs are not callable',
+  tests.err(format('select public.send_catch_request(%L, %L)', tests.id('match_ab'), 'verre')) = '42501'
+  and tests.err('select public.delete_own_account()') = '42501'
+  and tests.err(format('select public.block_profile(%L)', tests.u(1))) = '42501');
+
+-- ---------------------------------------------------------------------------------------
+-- Account deletion
+-- ---------------------------------------------------------------------------------------
+select tests.login(tests.u(40));
+select public.delete_own_account();
+select tests.logout();
+select tests.check('account deletion: the profile, matches and messages of the person are gone',
+  not exists (select 1 from public.profiles where id = tests.u(40))
+  and not exists (select 1 from auth.users where id = tests.u(40))
+  and not exists (select 1 from public.matches where id = tests.id('match_zy'))
+  and not exists (select 1 from public.messages where match_id = tests.id('match_zy')));
+select tests.check('account deletion: other people''s data is untouched',
+  exists (select 1 from public.profiles where id = tests.u(41))
+  and exists (select 1 from public.matches where id = tests.id('match_ab')));
+
+-- ---------------------------------------------------------------------------------------
+-- Result
+-- ---------------------------------------------------------------------------------------
+select tests.logout();
+select name as "FAILED", detail from tests.results where not ok order by n;
+select count(*) as checks, count(*) filter (where not ok) as failed from tests.results;
+do $$
+declare failed int;
+begin
+  select count(*) into failed from tests.results where not ok;
+  if failed > 0 then raise exception '% SQL check(s) failed', failed; end if;
+end $$;
+
+rollback;

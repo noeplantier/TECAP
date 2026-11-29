@@ -23,3 +23,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm --filter @tecap/mobile run export:web
+
+  # Applies every migration to a throwaway local PostgreSQL and runs the RLS tests.
+  # It never talks to a Supabase project.
+  sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: supabase/tests/local/run.sh

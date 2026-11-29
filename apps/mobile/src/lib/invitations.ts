@@ -23,3 +23,10 @@ export function formatClock(iso: string): string | null {
     ? null
     : date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
+
+/** Server default: an invitation is answerable for 8 hours. */
+export const INVITATION_VALIDITY_HOURS = 8;
+
+export const TIME_OPTIONS = ['Vers 20 h', 'Vers 21 h', 'Vers 22 h', 'Plus tard'] as const;
+
+export const INTENTS = Object.keys(INTENT_LABELS) as CatchIntent[];

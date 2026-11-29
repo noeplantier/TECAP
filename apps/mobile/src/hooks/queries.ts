@@ -15,7 +15,7 @@ import {
   fetchOwnProfile,
   fetchOwnStatus,
   fetchPointsOfInterest,
-  fetchRennesWaitlistStatus,
+  fetchZoneWaitlistStatus,
   fetchSelfSummary,
   fetchUnreadMessageCount,
 } from '../services';
@@ -91,5 +91,5 @@ export const useNotifications = () => useBackendQuery(queryKeys.notifications, f
 export const useEntitlements = () =>
   useBackendQuery(queryKeys.entitlements, fetchEntitlements, { staleTime: 60_000 });
 
-export const useWaitlistStatus = () =>
-  useBackendQuery(queryKeys.waitlist, fetchRennesWaitlistStatus);
+export const useWaitlistStatus = (citySlug: string) =>
+  useBackendQuery(queryKeys.waitlist(citySlug), () => fetchZoneWaitlistStatus(citySlug));

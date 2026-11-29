@@ -1,12 +1,26 @@
 import { goToDiscover, goToMessages } from '../navigation/routes';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { EmptyState } from '../components/StateViews';
 import { demoPhotos } from '../lib/demo';
+import { isBackendEnabled } from '../lib/runtime';
 import { colors, glow, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
 
 export function IncomingRequestScreen({ navigation }: { navigation: Navigation }) {
+  // Real invitations arrive inside the conversation; this sample page is for the demo only.
+  if (isBackendEnabled)
+    return (
+      <View style={styles.container}>
+        <EmptyState
+          icon='✦'
+          title='Tes invitations sont dans tes conversations'
+          body='Quand quelqu’un te propose de vous capter, la carte apparaît dans votre conversation, avec les boutons pour répondre.'
+          action={{ label: 'Voir mes messages', onPress: () => goToMessages(navigation) }}
+        />
+      </View>
+    );
   return (
     <View style={styles.container}>
       <View style={styles.header}>

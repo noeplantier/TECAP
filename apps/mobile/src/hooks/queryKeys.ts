@@ -22,5 +22,5 @@ export const queryKeys = {
   events: ['backend-events'] as const,
   notifications: ['backend-notifications'] as const,
   entitlements: ['backend-entitlements'] as const,
-  waitlist: ['rennes-waitlist'] as const,
+  waitlist: (citySlug: string) => ['zone-waitlist', citySlug] as const,
 };

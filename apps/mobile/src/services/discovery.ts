@@ -1,5 +1,6 @@
 import type { DemoProfile } from '../lib/demo';
 import type { ServerDiscoverFilters } from '../lib/discoveryFilters';
+import { statusTypeLabel } from '../lib/outings';
 import { db } from './client';
 import { attachSignedPhotos } from './photos';
 
@@ -37,9 +38,9 @@ export function candidateToProfile(candidate: DiscoveryCandidate): DemoProfile {
     seeking: candidate.seeking ?? 'rencontres respectueuses',
     bio: candidate.bio,
     interests: candidate.score_reason ? [candidate.score_reason] : [],
-    tags: candidate.status_type ? [candidate.status_type] : [],
+    tags: candidate.status_type ? [statusTypeLabel(candidate.status_type)] : [],
     status: candidate.status_type
-      ? `${candidate.status_type} · ${candidate.venue ?? 'lieu partagé'}`
+      ? `${statusTypeLabel(candidate.status_type)}${candidate.venue ? ` · ${candidate.venue}` : ''}`
       : undefined,
     venue: candidate.venue ?? undefined,
     distance:

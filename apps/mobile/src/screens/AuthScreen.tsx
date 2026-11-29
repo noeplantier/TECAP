@@ -136,9 +136,9 @@ export function AuthScreen({
       <Text style={styles.note}>
         Tu choisis toujours ce que tu partages. Aucun GPS automatique.
       </Text>
-      <Pressable onPress={() => navigation?.navigate('RennesWaitlist')} style={styles.waitlistLink}>
+      <Pressable onPress={() => navigation?.navigate('ZoneWaitlist')} style={styles.waitlistLink}>
         <Text style={styles.waitlistText}>
-          Rennes n’est pas encore ouverte ? Rejoins la liste ↗
+          Ta ville n’est pas encore ouverte ? Rejoins la liste ↗
         </Text>
       </Pressable>
     </View>

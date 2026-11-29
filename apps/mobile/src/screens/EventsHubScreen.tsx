@@ -1,13 +1,5 @@
-import { useMemo } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useMemo, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { demoPhotos, demoProfiles, demoVenues } from '../lib/demo';
 import { demoPois, SAINT_BRIEUC_CENTER, type TecapPoi } from '../lib/mapData';
@@ -18,11 +10,16 @@ import {
   useLaunchAreas,
   useOwnStatus,
   usePointsOfInterest,
+  useRemoveStatus,
 } from '../hooks';
+import { clockTime, statusTypeLabel } from '../lib/outings';
+import { DEFAULT_ZONE } from '../lib/zones';
+import { ErrorState, LoadingState } from '../components/StateViews';
+import { describeError } from '../services';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToDiscover, navigateToTab, TAB_ROUTES } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
-import { colors, radius, spacing } from '../theme';
+import { colors, glow, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
 import { NeonIcon } from '../components/NeonIcon';
 
@@ -36,7 +33,7 @@ function toCitySlug(name: string) {
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'saint-brieuc'
+      .replace(/^-|-$/g, '') || DEFAULT_ZONE.slug
   );
 }
 
@@ -44,6 +41,10 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
   const isFocused = useIsFocused();
   const city = useAppStore((state) => state.city);
   const outingStatus = useAppStore((state) => state.outingStatus);
+  const removeOutingStatus = useAppStore((state) => state.removeOutingStatus);
+  const removeRemote = useRemoveStatus();
+  const [removing, setRemoving] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const remoteStatus = useOwnStatus();
   const remoteProfiles = useDiscoverProfiles();
   const remoteEvents = useEvents();
@@ -87,17 +88,31 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
     [activeArea],
   );
 
-  const displayStatus = isBackendEnabled
-    ? remoteStatus.data && new Date(remoteStatus.data.expires_at).getTime() > Date.now()
-      ? remoteStatus.data
+  const statusExpiry = isBackendEnabled
+    ? remoteStatus.data
+      ? Date.parse(remoteStatus.data.expires_at)
       : null
-    : outingStatus && outingStatus.expiresAt > Date.now()
-      ? outingStatus
-      : null;
+    : (outingStatus?.expiresAt ?? null);
+  const displayStatus = statusExpiry !== null && statusExpiry > Date.now() ? statusExpiry : null;
   const displayStatusLabel = isBackendEnabled
-    ? remoteStatus.data?.status_type
+    ? remoteStatus.data
+      ? statusTypeLabel(remoteStatus.data.status_type)
+      : undefined
     : outingStatus?.activityType;
   const displayVenue = isBackendEnabled ? remoteStatus.data?.venue : outingStatus?.venue;
+  const removeStatus = async () => {
+    if (removing) return;
+    setRemoving(true);
+    setStatusError(null);
+    try {
+      if (isBackendEnabled) await removeRemote.mutateAsync();
+      else removeOutingStatus();
+    } catch (error) {
+      setStatusError(`${describeError(error).message} Ton statut est toujours visible.`);
+    } finally {
+      setRemoving(false);
+    }
+  };
   const peopleOutTonight = (isBackendEnabled ? (remoteProfiles.data ?? []) : demoProfiles).filter(
     (profile) => Boolean(profile.status),
   );
@@ -179,48 +194,88 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
         onPress={() => navigation.navigate('EveningStatus')}
         style={styles.statusCta}
         accessibilityRole='button'
+        accessibilityLabel={
+          displayStatus
+            ? 'T’as quoi de prévu ce soir ? Modifier mon plan'
+            : 'T’as quoi de prévu ce soir ?'
+        }
       >
-        <Text style={styles.statusCtaTitle} numberOfLines={1}>
-          T’as quoi de prévu ce soir ? ›
-        </Text>
+        <View style={styles.statusCtaCopy}>
+          <Text style={styles.statusCtaTitle}>T’as quoi de prévu ce soir ?</Text>
+          <Text style={styles.statusCtaSub}>
+            {displayStatus
+              ? 'Modifier mon plan'
+              : 'Partage ton plan en quelques secondes · tu gardes le contrôle'}
+          </Text>
+        </View>
+        <Text style={styles.statusCtaArrow}>›</Text>
       </Pressable>
-      {mapCard}
-      {displayStatus && (
-        <Pressable onPress={() => navigation.navigate('EveningStatus')} style={styles.myStatus}>
-          <Text style={styles.myStatusIcon}>●</Text>
-          <View style={styles.myStatusCopy}>
-            <Text style={styles.myStatusTitle}>Ton statut est visible</Text>
-            <Text style={styles.myStatusBody}>
-              {displayStatusLabel} · {displayVenue ?? 'lieu partagé'}
-            </Text>
+      {displayStatus ? (
+        <View style={styles.myStatus} testID='my-status'>
+          <View style={styles.myStatusMain}>
+            <Text style={styles.myStatusIcon}>●</Text>
+            <View style={styles.myStatusCopy}>
+              <Text style={styles.myStatusTitle}>Ton statut est visible</Text>
+              <Text style={styles.myStatusBody}>
+                {displayStatusLabel} · {displayVenue ?? 'sans lieu'} · jusqu’à{' '}
+                {clockTime(displayStatus)}
+              </Text>
+            </View>
           </View>
-          <Text style={styles.chevron}>›</Text>
-        </Pressable>
-      )}
+          <View style={styles.statusActions}>
+            <Pressable
+              onPress={() => navigation.navigate('EveningStatus')}
+              accessibilityRole='button'
+              accessibilityLabel='Modifier mon statut'
+              style={styles.statusAction}
+            >
+              <Text style={styles.statusActionText}>Modifier</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void removeStatus()}
+              disabled={removing}
+              accessibilityRole='button'
+              accessibilityLabel='Retirer mon statut'
+              style={[styles.statusAction, removing && { opacity: 0.5 }]}
+            >
+              <Text style={styles.statusActionText}>{removing ? '…' : 'Retirer'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+      {statusError ? (
+        <Text style={styles.statusError} accessibilityRole='alert'>
+          {statusError}
+        </Text>
+      ) : null}
+      {mapCard}
       <View style={styles.peopleHeader}>
         <Text style={styles.section}>Qui sort ce soir ?</Text>
         <Text style={styles.peopleCount}>{peopleOutTonight.length}</Text>
       </View>
       {isBackendEnabled && remoteProfiles.isLoading && !peopleOutTonight.length ? (
-        <View style={styles.statusState}>
-          <ActivityIndicator size='small' color={colors.pink} />
-          <Text style={styles.peopleEmpty}>Chargement des sorties dans {city}…</Text>
-        </View>
+        <LoadingState label={`Chargement des sorties dans ${city}…`} />
       ) : isBackendEnabled && remoteProfiles.isError && !peopleOutTonight.length ? (
-        <View style={styles.errorState} accessibilityRole='alert'>
-          <Text style={styles.errorTitle}>Sorties indisponibles pour le moment</Text>
-          <Pressable onPress={() => void remoteProfiles.refetch()} style={styles.retryButton}>
-            <Text style={styles.retryButtonText}>Réessayer</Text>
-          </Pressable>
-        </View>
+        <ErrorState
+          error={remoteProfiles.error}
+          title='Sorties indisponibles'
+          onRetry={() => void remoteProfiles.refetch()}
+        />
       ) : peopleOutTonight.length ? (
         peopleOutTonight.slice(0, 6).map((person) => (
           <Pressable
             key={person.id}
             style={styles.personRow}
+            accessibilityRole='button'
             onPress={() => goToDiscover(navigation, 'ProfileDetail', { profileId: person.id })}
           >
-            <Image source={{ uri: person.photo }} style={styles.personPhoto} />
+            {person.photo ? (
+              <Image source={{ uri: person.photo }} style={styles.personPhoto} />
+            ) : (
+              <View style={[styles.personPhoto, styles.personPhotoFallback]}>
+                <Text style={styles.personInitial}>{person.name.slice(0, 1).toUpperCase()}</Text>
+              </View>
+            )}
             <View style={styles.personCopy}>
               <Text style={styles.personName}>
                 {person.name}, {person.age}
@@ -324,25 +379,31 @@ const styles = StyleSheet.create({
     paddingBottom: 112,
   },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  location: { color: colors.muted, fontSize: 10, marginTop: 6 },
+  location: { color: colors.mutedStrong, fontSize: 12, marginTop: 6 },
   title: { color: colors.text, fontSize: 28, lineHeight: 34, fontWeight: '800', marginTop: 25 },
-  subtitle: { color: colors.mutedStrong, fontSize: 13, lineHeight: 19, marginTop: 9 },
+  subtitle: { color: colors.mutedStrong, fontSize: 15, lineHeight: 21, marginTop: 9 },
   statusCta: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-    borderColor: colors.pinkSoft,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
+    backgroundColor: colors.pink,
+    borderRadius: radius.lg,
+    paddingHorizontal: 18,
+    paddingVertical: 18,
+    minHeight: 76,
     marginTop: 16,
+    ...glow.pink,
   },
-  statusCtaTitle: { color: colors.pink, fontSize: 13, fontWeight: '800' },
+  statusCtaCopy: { flex: 1 },
+  statusCtaTitle: { color: colors.text, fontSize: 19, fontWeight: '900' },
+  statusCtaSub: { color: colors.text, fontSize: 13, marginTop: 4, opacity: 0.92 },
+  statusCtaArrow: { color: colors.text, fontSize: 30, marginLeft: 8 },
+  statusAction: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  statusActionText: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
+  statusError: { color: colors.danger, fontSize: 13, lineHeight: 18, marginTop: 8 },
+  personPhotoFallback: { alignItems: 'center', justifyContent: 'center' },
+  personInitial: { color: colors.mutedStrong, fontSize: 22, fontWeight: '900' },
   myStatus: {
-    flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: colors.surface,
     borderColor: colors.line,
     borderWidth: 1,
@@ -350,10 +411,12 @@ const styles = StyleSheet.create({
     padding: 12,
     marginTop: 13,
   },
+  myStatusMain: { flexDirection: 'row', alignItems: 'flex-start' },
+  statusActions: { flexDirection: 'row', gap: 4, marginTop: 4, marginLeft: 22 },
   myStatusIcon: { color: colors.pink, fontSize: 17, marginRight: 10 },
   myStatusCopy: { flex: 1 },
-  myStatusTitle: { color: colors.text, fontSize: 12, fontWeight: '700' },
-  myStatusBody: { color: colors.mutedStrong, fontSize: 10, marginTop: 3 },
+  myStatusTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
+  myStatusBody: { color: colors.mutedStrong, fontSize: 13, marginTop: 3 },
   peopleHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -361,7 +424,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
     marginBottom: 9,
   },
-  peopleCount: { color: colors.muted, fontSize: 11 },
+  peopleCount: { color: colors.mutedStrong, fontSize: 14 },
   statusState: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -404,22 +467,23 @@ const styles = StyleSheet.create({
   },
   personPhoto: { width: 52, height: 52, borderRadius: 14, backgroundColor: colors.surfaceStrong },
   personCopy: { flex: 1, marginLeft: 11, gap: 3 },
-  personName: { color: colors.text, fontSize: 12, fontWeight: '700' },
-  personPlan: { color: colors.pink, fontSize: 10 },
-  personCity: { color: colors.muted, fontSize: 9 },
+  personName: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  personPlan: { color: colors.pinkLight, fontSize: 13 },
+  personCity: { color: colors.mutedStrong, fontSize: 12 },
   peopleEmpty: {
-    color: colors.muted,
+    color: colors.mutedStrong,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     padding: 14,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
   },
   quickLinks: { flexDirection: 'row', gap: 7, marginTop: 10, marginBottom: 13 },
   quickLink: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 9,
+    justifyContent: 'center',
+    minHeight: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.line,
@@ -428,14 +492,15 @@ const styles = StyleSheet.create({
   quickLinkGold: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 9,
+    justifyContent: 'center',
+    minHeight: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.goldSoft,
     backgroundColor: colors.goldWash,
   },
-  quickLinkText: { color: colors.mutedStrong, fontSize: 9, fontWeight: '700' },
-  quickLinkTextGold: { color: colors.goldLight, fontSize: 9, fontWeight: '800' },
+  quickLinkText: { color: colors.mutedStrong, fontSize: 12, fontWeight: '700' },
+  quickLinkTextGold: { color: colors.goldLight, fontSize: 12, fontWeight: '800' },
   mapCard: {
     backgroundColor: colors.surfaceStrong,
     borderColor: colors.pinkSoft,
@@ -467,23 +532,24 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceStrong,
   },
   mapLabel: {
-    color: colors.pink,
-    fontSize: 9,
+    color: colors.pinkLight,
+    fontSize: 11,
     letterSpacing: 1,
     fontWeight: '900',
   },
   mapTitle: { color: colors.text, fontSize: 15, fontWeight: '900', marginTop: 4 },
-  mapSubtitle: { color: colors.muted, fontSize: 10, marginTop: 3 },
+  mapSubtitle: { color: colors.mutedStrong, fontSize: 12, marginTop: 3 },
   mapButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     backgroundColor: colors.pink,
     borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    minHeight: 44,
+    justifyContent: 'center',
   },
-  mapButtonText: { color: colors.ivoryText, fontSize: 10, fontWeight: '900' },
+  mapButtonText: { color: colors.text, fontSize: 13, fontWeight: '900' },
   mapFooter: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -491,7 +557,7 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingTop: 9,
   },
-  mapFooterText: { color: colors.muted, fontSize: 9 },
+  mapFooterText: { color: colors.mutedStrong, fontSize: 12 },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -500,7 +566,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   section: { color: colors.text, fontSize: 18, fontWeight: '900' },
-  link: { color: colors.mutedStrong, fontSize: 10 },
+  link: { color: colors.mutedStrong, fontSize: 13, minHeight: 44, textAlignVertical: 'center' },
   venue: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -521,8 +587,8 @@ const styles = StyleSheet.create({
   },
   venueIconText: { color: colors.pink, fontSize: 20 },
   venueCopy: { flex: 1, marginLeft: 11 },
-  venueName: { color: colors.text, fontSize: 12, fontWeight: '800' },
-  venueMeta: { color: colors.muted, fontSize: 10, marginTop: 4 },
+  venueName: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  venueMeta: { color: colors.mutedStrong, fontSize: 12, marginTop: 4 },
   chevron: { color: colors.mutedStrong, fontSize: 22 },
   event: {
     height: 142,
@@ -534,9 +600,9 @@ const styles = StyleSheet.create({
   eventImage: { width: '100%', height: '100%' },
   eventShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,5,11,.48)' },
   eventCopy: { position: 'absolute', left: 15, bottom: 15 },
-  eventEyebrow: { color: colors.pink, fontSize: 9, fontWeight: '700' },
+  eventEyebrow: { color: colors.pinkLight, fontSize: 11, fontWeight: '700' },
   eventTitle: { color: colors.text, fontSize: 20, fontWeight: '900', marginTop: 5 },
-  eventMeta: { color: colors.mutedStrong, fontSize: 10, marginTop: 4 },
+  eventMeta: { color: colors.text, fontSize: 12, marginTop: 4 },
   eventCta: {
     position: 'absolute',
     right: 13,
@@ -546,6 +612,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
-  eventCtaText: { color: colors.text, fontSize: 10, fontWeight: '700' },
-  note: { color: colors.muted, fontSize: 9, lineHeight: 14, textAlign: 'center', marginTop: 18 },
+  eventCtaText: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  note: {
+    color: colors.mutedStrong,
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: 'center',
+    marginTop: 18,
+  },
 });

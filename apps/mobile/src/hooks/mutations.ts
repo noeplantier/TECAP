@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createOwnProfile,
   deletePrivateLocation,
-  joinRennesWaitlist,
+  joinZoneWaitlist,
   markNotificationsRead,
   publishStatus,
   removeStatus,
@@ -93,8 +93,8 @@ export function useDeletePrivateLocation() {
 export function useJoinWaitlist() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: Parameters<typeof joinRennesWaitlist>[0]) => joinRennesWaitlist(input),
-    onSuccess: (status) => queryClient.setQueryData(queryKeys.waitlist, status),
+    mutationFn: (input: Parameters<typeof joinZoneWaitlist>[0]) => joinZoneWaitlist(input),
+    onSuccess: (status) => queryClient.setQueryData(queryKeys.waitlist(status.citySlug), status),
   });
 }
 

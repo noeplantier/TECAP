@@ -1,8 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatClock, INTENT_LABELS, STATUS_LABELS } from '../../lib/invitations';
 import type { CatchRequest } from '../../services/invitations';
 import { colors, radius, spacing } from '../../theme';
+
+/** Flips a pending invitation to "expired" at its expiry time, without waiting for a refetch. */
+function useIsExpired(request: CatchRequest): boolean {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (request.status !== 'pending') return;
+    const remaining = Date.parse(request.expiresAt) - Date.now();
+    if (remaining <= 0) {
+      setNow(Date.now());
+      return;
+    }
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(remaining + 50, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [request.expiresAt, request.status]);
+  return request.status === 'pending' && Date.parse(request.expiresAt) <= now;
+}
 
 export type InvitationAnswer = {
   status: 'accepted' | 'declined' | 'alternative';
@@ -15,7 +31,7 @@ export type InvitationAnswer = {
  * promises a meeting.
  */
 export function InvitationCard({
-  request,
+  request: rawRequest,
   userId,
   partnerName,
   onRespond,
@@ -29,6 +45,8 @@ export function InvitationCard({
   responding?: boolean;
   errorMessage?: string | null;
 }) {
+  const expired = useIsExpired(rawRequest);
+  const request: CatchRequest = expired ? { ...rawRequest, status: 'expired' } : rawRequest;
   const [proposing, setProposing] = useState(false);
   const [alternative, setAlternative] = useState('');
   const mine = request.senderId === userId;

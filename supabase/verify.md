@@ -83,7 +83,8 @@ qui manque. Fais une sauvegarde (Dashboard → Database → Backups) avant `0012
    écrites par le service role) continuent de s'afficher.
 2. **Fonction edge `expire-statuses`** : la redéployer (elle appelle maintenant aussi
    `expire_catch_requests`). Vérifier que le cron `0 * * * *` est actif.
-3. **Zones** : `launch_areas` est la source de vérité. Saint-Brieuc est ouverte ; Guingamp et
+3. **Zones** (l'app propose les zones de `EXPO_PUBLIC_PILOT_ZONES`, par défaut
+   `saint-brieuc,guingamp` ; le serveur reste la source de vérité de `is_open`) : `launch_areas` est la source de vérité. Saint-Brieuc est ouverte ; Guingamp et
    Rennes sont fermées. Pour ouvrir Guingamp (décision produit, à ne pas faire par défaut) :
    `update public.launch_areas set is_open = true where slug = 'guingamp';`
 4. **Types** : régénérer `packages/supabase-types` avec la CLI Supabase une fois le projet
@@ -174,7 +175,10 @@ seulement si tu l'as réellement fait.
 - [ ] Statut : durée maximale 12 h, modifiable, supprimable, invisible pour une autre ville.
 - [ ] Photo : envoi dans le bucket privé, affichage par URL signée, personne d'autre ne la voit
       sans être dans la même zone visible ou matché.
-- [ ] Liste d'attente : un seul comptage par email, mineurs refusés.
+- [ ] Liste d'attente : choix de la zone (Saint-Brieuc / Guingamp), un seul comptage par email,
+      mineurs refusés, aucun texte « Rennes ».
+- [ ] Invitation : envoi depuis la conversation, une seule en attente par match, nouvelle tentative
+      après coupure sans doublon.
 
 ## 5. Tests locaux (sans Supabase)
 

@@ -1,8 +1,10 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
 export function PassScreen({ navigation }: { navigation: Navigation }) {
+  const city = useAppStore((state) => state.city);
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
@@ -19,12 +21,12 @@ export function PassScreen({ navigation }: { navigation: Navigation }) {
       <Text style={styles.headline}>Manon, t’es sur la liste.</Text>
       <Text style={styles.subhead}>Présente ce pass à l’accueil de la soirée.</Text>
       <View style={styles.passCard}>
-        <Text style={styles.passKicker}>TÉCAP NIGHT · RENNES</Text>
+        <Text style={styles.passKicker}>TÉCAP NIGHT · {city.toLocaleUpperCase('fr-FR')}</Text>
         <View style={styles.qr}>
           <Text style={styles.qrText}>▦</Text>
         </View>
         <Text style={styles.passName}>Manon · DEMO–MANON–024</Text>
-        <Text style={styles.passMeta}>23 octobre · L’Apsara · événement démo</Text>
+        <Text style={styles.passMeta}>Date et lieu à confirmer · événement démo</Text>
       </View>
       <View style={styles.choiceCard}>
         <Text style={styles.choiceTitle}>Ton choix : ON VERRA</Text>

@@ -1,254 +1,300 @@
-import { goToDiscover, goToMessages, goToOutings, goToShop } from '../navigation/routes';
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { demoProfiles } from '../lib/demo';
-import { colors, glow, radius, spacing } from '../theme';
+import { useRef, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
+import { EmptyState } from '../components/StateViews';
+import { useSendCatchRequest } from '../hooks';
+import { demoProfiles } from '../lib/demo';
+import {
+  INTENT_LABELS,
+  INTENTS,
+  INVITATION_VALIDITY_HOURS,
+  TIME_OPTIONS,
+} from '../lib/invitations';
+import { isBackendEnabled } from '../lib/runtime';
+import { goToMessages } from '../navigation/routes';
+import { describeError, newClientMessageId, type CatchIntent } from '../services';
 import { useAppStore } from '../state/useAppStore';
+import { colors, radius, spacing } from '../theme';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
-export function InvitationFlowScreen({ navigation }: { navigation: Navigation }) {
-  const [step, setStep] = useState(0);
-  const profile = demoProfiles[2]!;
-  const likeProfile = useAppStore((state) => state.likeProfile);
-  const sendCatchRequest = useAppStore((state) => state.sendCatchRequest);
-  const acceptInvitation = () => {
-    const result = likeProfile(profile.id, profile.willMatchOnLike);
-    sendCatchRequest({
-      matchId: result.matched ? `match-${profile.id}` : `demo-request-${profile.id}`,
-      receiverProfileId: profile.id,
-      intent: 'verre',
-      venue: profile.venue,
-      timeOption: 'Vers 21 h',
-      message: 'On se capte ce soir ? ✨',
-    });
-    setStep(2);
+type Route = {
+  params?: {
+    matchId?: string;
+    profileId?: string;
+    profileName?: string;
+    profilePhoto?: string;
+    venue?: string;
   };
+};
+
+/**
+ * "On se capte ce soir ?" — an invitation to a person you matched with. Intent is required;
+ * place, time and a word are optional. The other person stays free to accept, decline or
+ * suggest something else, and nothing is ever guaranteed. The same idempotency key is reused
+ * if sending is retried, so one tap never creates two invitations.
+ */
+export function InvitationFlowScreen({
+  navigation,
+  route,
+}: {
+  navigation: Navigation;
+  route?: Route;
+}) {
+  const params = route?.params ?? {};
+  const demoPartner = isBackendEnabled
+    ? undefined
+    : (demoProfiles.find((profile) => profile.id === params.profileId) ?? demoProfiles[2]);
+  const matchId = params.matchId ?? (demoPartner ? `demo-request-${demoPartner.id}` : undefined);
+  const partnerName = params.profileName ?? demoPartner?.name ?? 'cette personne';
+  const partnerPhoto = params.profilePhoto ?? demoPartner?.photo;
+
+  const sendCatchRequestLocal = useAppStore((state) => state.sendCatchRequest);
+  const sendRemote = useSendCatchRequest(matchId);
+  const requestKey = useRef(newClientMessageId());
+  const [intent, setIntent] = useState<CatchIntent>('verre');
+  const [timeOption, setTimeOption] = useState<string | null>(null);
+  const [venue, setVenue] = useState(params.venue ?? '');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+
+  const leave = () =>
+    matchId ? goToMessages(navigation, 'Conversation', { matchId }) : navigation.goBack?.();
+
+  if (isBackendEnabled && !matchId)
+    return (
+      <View style={styles.container}>
+        <EmptyState
+          icon='✦'
+          title='Choisis d’abord une conversation'
+          body='Une invitation s’envoie à une personne avec qui tu as matché.'
+          action={{ label: 'Voir mes messages', onPress: () => goToMessages(navigation) }}
+        />
+      </View>
+    );
+
+  const send = async () => {
+    if (sending) return;
+    setSending(true);
+    setError(null);
+    const input = {
+      intent,
+      venue: venue.trim() || undefined,
+      timeOption: timeOption ?? undefined,
+      message: message.trim() || undefined,
+    };
+    try {
+      if (isBackendEnabled) {
+        await sendRemote.mutateAsync({
+          matchId: matchId!,
+          ...input,
+          clientRequestId: requestKey.current,
+        });
+        requestKey.current = newClientMessageId();
+      } else {
+        sendCatchRequestLocal({
+          matchId: matchId!,
+          receiverProfileId: demoPartner?.id ?? params.profileId ?? 'demo',
+          intent: input.intent,
+          venue: input.venue,
+          timeOption: input.timeOption,
+          message: input.message,
+        });
+      }
+      leave();
+    } catch (failure) {
+      const code = (failure as { code?: string } | null)?.code;
+      setError(
+        code === '23505'
+          ? 'Une invitation est déjà en attente pour cette conversation. Attends sa réponse ou son expiration.'
+          : `${describeError(failure).message} Ton invitation n’a pas été envoyée.`,
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps='handled'>
       <View style={styles.header}>
-        <Pressable onPress={() => goToShop(navigation)}>
+        <Pressable
+          onPress={leave}
+          accessibilityRole='button'
+          accessibilityLabel='Retour'
+          style={styles.iconButton}
+        >
           <Text style={styles.back}>‹</Text>
         </Pressable>
-        <View>
-          <BrandLogo size='small' showTagline />
-          <Text style={styles.tagline}>T’es où ? On se capte ?</Text>
-        </View>
-        <Text style={styles.info}>ⓘ</Text>
+        <BrandLogo size='small' />
+        <View style={styles.iconButton} />
       </View>
-      <View style={styles.progress}>
-        {[0, 1, 2].map((item) => (
-          <View key={item} style={[styles.progressDot, item <= step && styles.progressOn]} />
+      <View style={styles.partner}>
+        {partnerPhoto ? (
+          <Image source={{ uri: partnerPhoto }} style={styles.avatar} />
+        ) : (
+          <View style={[styles.avatar, styles.avatarFallback]}>
+            <Text style={styles.avatarInitial}>{partnerName.slice(0, 1).toUpperCase()}</Text>
+          </View>
+        )}
+        <View style={styles.partnerCopy}>
+          <Text style={styles.title}>On se capte ce soir ?</Text>
+          <Text style={styles.subtitle}>Invitation pour {partnerName}</Text>
+        </View>
+      </View>
+      {!isBackendEnabled ? (
+        <Text style={styles.demo}>Mode démo : l’invitation reste sur cet appareil.</Text>
+      ) : null}
+
+      <Text style={styles.section}>Une idée de sortie</Text>
+      <View style={styles.chips} accessibilityRole='radiogroup'>
+        {INTENTS.map((item) => (
+          <Pressable
+            key={item}
+            onPress={() => setIntent(item)}
+            accessibilityRole='radio'
+            accessibilityState={{ selected: intent === item }}
+            style={[styles.chip, intent === item && styles.chipOn]}
+          >
+            <Text style={[styles.chipText, intent === item && styles.chipTextOn]}>
+              {INTENT_LABELS[item]}
+            </Text>
+          </Pressable>
         ))}
       </View>
-      {step === 0 && (
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.kicker}>INVITATION SPÉCIALE</Text>
-          <Text style={styles.title}>On se capte{`\n`}ce soir ?</Text>
-          <Text style={styles.subtitle}>
-            Choisis une personne qui partage déjà son intention de sortie.
-          </Text>
-          <View style={styles.profileCard}>
-            <Image source={{ uri: profile.photo }} style={styles.profileImage} />
-            <View style={styles.profileShade} />
-            <View style={styles.profileCopy}>
-              <Text style={styles.status}>● EN LIGNE · SORT CE SOIR</Text>
-              <Text style={styles.name}>
-                {profile.name}, {profile.age}
-              </Text>
-              <Text style={styles.meta}>{profile.venue}</Text>
-            </View>
-          </View>
-          <View style={styles.messageCard}>
-            <Text style={styles.quote}>“ J’aimerais beaucoup qu’on se capte ce soir ✨ ”</Text>
-            <Text style={styles.messageNote}>Ton invitation sera mise en avant pendant 1h.</Text>
-          </View>
-          <Pressable onPress={() => setStep(1)} style={[styles.cta, glow.pink]}>
-            <Text style={styles.ctaText}>Voir la demande</Text>
+
+      <Text style={styles.section}>Moment (facultatif)</Text>
+      <View style={styles.chips}>
+        {TIME_OPTIONS.map((item) => (
+          <Pressable
+            key={item}
+            onPress={() => setTimeOption(timeOption === item ? null : item)}
+            accessibilityRole='radio'
+            accessibilityState={{ selected: timeOption === item }}
+            style={[styles.chip, timeOption === item && styles.chipOn]}
+          >
+            <Text style={[styles.chipText, timeOption === item && styles.chipTextOn]}>{item}</Text>
           </Pressable>
-          <Pressable onPress={() => goToDiscover(navigation)}>
-            <Text style={styles.later}>Plus tard</Text>
-          </Pressable>
-        </ScrollView>
-      )}
-      {step === 1 && (
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.kicker}>DÉTAIL DE LA DEMANDE</Text>
-          <View style={styles.avatarRing}>
-            <Image source={{ uri: profile.photo }} style={styles.avatar} />
-          </View>
-          <Text style={styles.title}>
-            {profile.name}, {profile.age}
-          </Text>
-          <Text style={styles.subtitle}>À 2 km · En ligne · disponible ce soir</Text>
-          <View style={styles.inviteBubble}>
-            <Text style={styles.inviteText}>“ On se capte ce soir ? ”</Text>
-          </View>
-          <View style={styles.explanation}>
-            <Text style={styles.explanationTitle}>Une invitation qui change tout</Text>
-            <Text style={styles.explanationBody}>
-              Ton message arrive avec une mise en avant spéciale. La personne reste libre d’accepter
-              ou de passer.
-            </Text>
-          </View>
-          <Pressable onPress={acceptInvitation} style={styles.cta}>
-            <Text style={styles.ctaText}>♡ Ça me tente !</Text>
-          </Pressable>
-          <Pressable onPress={() => setStep(0)} style={styles.secondary}>
-            <Text style={styles.secondaryText}>× Pas maintenant</Text>
-          </Pressable>
-        </ScrollView>
-      )}
-      {step === 2 && (
-        <View style={styles.success}>
-          <Text style={styles.successIcon}>♡</Text>
-          <Text style={styles.successTitle}>C’est un match !</Text>
-          <Text style={styles.successSubtitle}>Vous vous captez ce soir !</Text>
-          <View style={styles.matchFaces}>
-            <Image source={{ uri: profile.photo }} style={styles.matchImage} />
-            <View style={styles.matchImageAlt}>
-              <Text style={styles.matchLetter}>M</Text>
-            </View>
-          </View>
-          <Pressable onPress={() => goToMessages(navigation, 'Conversation')} style={styles.cta}>
-            <Text style={styles.ctaText}>▢ Envoyer un message</Text>
-          </Pressable>
-          <Pressable onPress={() => goToOutings(navigation, 'Night')} style={styles.secondary}>
-            <Text style={styles.secondaryText}>Partager un plan</Text>
-          </Pressable>
-        </View>
-      )}
-    </View>
+        ))}
+      </View>
+
+      <Text style={styles.section}>Lieu (facultatif)</Text>
+      <TextInput
+        value={venue}
+        onChangeText={setVenue}
+        placeholder='Un lieu, seulement si tu en as un en tête'
+        placeholderTextColor={colors.muted}
+        maxLength={120}
+        style={styles.input}
+        accessibilityLabel='Lieu facultatif'
+      />
+
+      <Text style={styles.section}>Un mot (facultatif)</Text>
+      <TextInput
+        value={message}
+        onChangeText={setMessage}
+        placeholder='Ex. On se retrouve pour un verre ?'
+        placeholderTextColor={colors.muted}
+        maxLength={280}
+        multiline
+        style={[styles.input, styles.multiline]}
+        accessibilityLabel='Message facultatif'
+      />
+
+      <View style={styles.info}>
+        <Text style={styles.infoText}>
+          Valable {INVITATION_VALIDITY_HOURS} h. {partnerName} reste libre d’accepter, de refuser ou
+          de proposer autre chose. Aucun rendez-vous n’est garanti.
+        </Text>
+      </View>
+
+      {error ? (
+        <Text style={styles.error} accessibilityRole='alert'>
+          {error}
+        </Text>
+      ) : null}
+
+      <Pressable
+        onPress={() => void send()}
+        disabled={sending}
+        accessibilityRole='button'
+        style={[styles.send, sending && styles.disabled]}
+      >
+        <Text style={styles.sendText}>{sending ? 'Envoi…' : 'Envoyer l’invitation'}</Text>
+      </Pressable>
+      <Pressable onPress={leave} accessibilityRole='button' style={styles.later}>
+        <Text style={styles.laterText}>Plus tard</Text>
+      </Pressable>
+    </ScrollView>
   );
 }
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas, padding: spacing.lg, paddingTop: 28 },
+  container: {
+    flexGrow: 1,
+    backgroundColor: colors.canvas,
+    padding: spacing.lg,
+    paddingTop: 28,
+    paddingBottom: 60,
+  },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   back: { color: colors.text, fontSize: 32 },
-  tagline: { color: colors.mutedStrong, fontSize: 9, marginTop: 2 },
-  info: { color: colors.text, fontSize: 21 },
-  progress: { flexDirection: 'row', gap: 5, marginTop: 20 },
-  progressDot: { height: 3, flex: 1, backgroundColor: colors.line, borderRadius: 2 },
-  progressOn: { backgroundColor: colors.pink },
-  content: { paddingVertical: 32 },
-  kicker: {
-    color: colors.pink,
-    fontSize: 10,
-    letterSpacing: 1.7,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  title: {
-    color: colors.text,
-    textAlign: 'center',
-    fontSize: 32,
-    lineHeight: 35,
-    fontWeight: '900',
-    marginTop: 12,
-  },
-  subtitle: {
-    color: colors.mutedStrong,
-    fontSize: 13,
-    lineHeight: 19,
-    textAlign: 'center',
-    marginTop: 10,
-  },
-  profileCard: {
-    height: 270,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    position: 'relative',
-    marginTop: 25,
-  },
-  profileImage: { width: '100%', height: '100%' },
-  profileShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,5,11,.34)' },
-  profileCopy: { position: 'absolute', left: 16, bottom: 17 },
-  status: { color: colors.gold, fontSize: 9, fontWeight: '800' },
-  name: { color: colors.text, fontSize: 25, fontWeight: '900', marginTop: 7 },
-  meta: { color: colors.mutedStrong, fontSize: 11, marginTop: 4 },
-  messageCard: {
-    backgroundColor: colors.surface,
-    borderColor: colors.pinkSoft,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 16,
-    marginTop: 10,
-  },
-  quote: { color: colors.text, textAlign: 'center', fontSize: 15, fontWeight: '700' },
-  messageNote: { color: colors.muted, textAlign: 'center', fontSize: 10, marginTop: 9 },
-  cta: {
-    backgroundColor: colors.pink,
-    borderRadius: radius.pill,
-    padding: 16,
-    alignItems: 'center',
-    marginTop: 17,
-  },
-  ctaText: { color: colors.ivoryText, fontSize: 15, fontWeight: '900' },
-  later: { color: colors.mutedStrong, textAlign: 'center', padding: 16, fontSize: 12 },
-  avatarRing: {
-    alignSelf: 'center',
-    borderColor: colors.pink,
-    borderWidth: 2,
-    padding: 5,
-    borderRadius: 70,
-    marginTop: 28,
-    ...glow.pink,
-  },
-  avatar: { width: 110, height: 110, borderRadius: 55 },
-  inviteBubble: {
-    borderColor: colors.pink,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    padding: 17,
-    marginTop: 25,
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,46,173,.1)',
-  },
-  inviteText: { color: colors.text, fontSize: 18, fontWeight: '800' },
-  explanation: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: 16,
-    marginTop: 12,
-  },
-  explanationTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
-  explanationBody: { color: colors.muted, lineHeight: 18, fontSize: 11, marginTop: 6 },
-  secondary: {
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    padding: 15,
-    alignItems: 'center',
-    marginTop: 9,
-  },
-  secondaryText: { color: colors.text, fontSize: 12, fontWeight: '700' },
-  success: { alignItems: 'center', justifyContent: 'center', flex: 1, paddingBottom: 60 },
-  successIcon: {
-    color: colors.pink,
-    fontSize: 72,
-    textShadowColor: colors.pink,
-    textShadowRadius: 22,
-  },
-  successTitle: { color: colors.text, fontSize: 31, fontWeight: '900', marginTop: 16 },
-  successSubtitle: { color: colors.mutedStrong, fontSize: 14, marginTop: 8 },
-  matchFaces: { flexDirection: 'row', alignItems: 'center', marginVertical: 28 },
-  matchImage: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderColor: colors.pink,
-    borderWidth: 3,
-  },
-  matchImageAlt: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderColor: colors.gold,
-    borderWidth: 3,
-    backgroundColor: colors.magenta,
+  partner: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
+  avatar: { width: 56, height: 56, borderRadius: 28, borderColor: colors.pink, borderWidth: 1 },
+  avatarFallback: {
+    backgroundColor: colors.surfaceStrong,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: -25,
   },
-  matchLetter: { color: colors.text, fontSize: 34, fontWeight: '900' },
+  avatarInitial: { color: colors.text, fontSize: 24, fontWeight: '900' },
+  partnerCopy: { flex: 1 },
+  title: { color: colors.text, fontSize: 24, fontWeight: '900' },
+  subtitle: { color: colors.mutedStrong, fontSize: 14, marginTop: 2 },
+  demo: { color: colors.goldLight, fontSize: 13, marginTop: 10 },
+  section: { color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 20 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  chip: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  chipOn: { borderColor: colors.pink, backgroundColor: colors.pinkWash },
+  chipText: { color: colors.mutedStrong, fontSize: 15 },
+  chipTextOn: { color: colors.text, fontWeight: '800' },
+  input: {
+    minHeight: 48,
+    marginTop: 10,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    color: colors.text,
+    paddingHorizontal: 14,
+    fontSize: 16,
+  },
+  multiline: { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' },
+  info: {
+    marginTop: 18,
+    padding: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  infoText: { color: colors.mutedStrong, fontSize: 14, lineHeight: 20 },
+  error: { color: colors.danger, fontSize: 14, lineHeight: 20, marginTop: 14 },
+  send: {
+    minHeight: 52,
+    marginTop: 18,
+    borderRadius: radius.pill,
+    backgroundColor: colors.pink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendText: { color: colors.text, fontWeight: '900', fontSize: 16 },
+  disabled: { opacity: 0.6 },
+  later: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  laterText: { color: colors.mutedStrong, fontSize: 15 },
 });

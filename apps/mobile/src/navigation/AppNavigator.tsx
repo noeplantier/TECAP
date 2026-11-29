@@ -33,7 +33,7 @@ import {
   VenueDetailScreen,
   CrewScreen,
   WhoLikedMeScreen,
-  RennesWaitlistScreen,
+  ZoneWaitlistScreen,
 } from '../screens/CommunityScreens';
 import { ErrorState, LoadingState } from '../components/StateViews';
 import { useOwnProfile } from '../hooks';
@@ -92,6 +92,15 @@ type OutingsParamList = {
 type MessagesParamList = {
   MessagesHome: undefined;
   Conversation: { matchId?: string } | undefined;
+  Invitation:
+    | {
+        matchId?: string;
+        profileId?: string;
+        profileName?: string;
+        profilePhoto?: string;
+        venue?: string;
+      }
+    | undefined;
   IncomingRequest: { requestId?: string } | undefined;
 };
 type ProfileParamList = {
@@ -109,7 +118,7 @@ type MainTabParamList = {
 };
 type RootParamList = {
   Auth: undefined;
-  RennesWaitlist: undefined;
+  ZoneWaitlist: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList>;
 };
 const navigationRef = createNavigationContainerRef<RootParamList>();
@@ -118,7 +127,7 @@ const linking: LinkingOptions<RootParamList> = {
   config: {
     screens: {
       Auth: 'auth',
-      RennesWaitlist: 'rennes-waitlist',
+      ZoneWaitlist: 'waitlist',
       MainTabs: {
         path: '',
         screens: {
@@ -147,6 +156,7 @@ const linking: LinkingOptions<RootParamList> = {
             screens: {
               MessagesHome: '',
               Conversation: 'conversation/:matchId',
+              Invitation: 'messages-invitation',
               IncomingRequest: 'request',
             },
           },
@@ -228,6 +238,7 @@ function MessagesStackScreen() {
     <MessagesStack.Navigator screenOptions={{ headerShown: false }}>
       <MessagesStack.Screen name='MessagesHome' component={ChatListScreen} />
       <MessagesStack.Screen name='Conversation' component={ChatScreen} />
+      <MessagesStack.Screen name='Invitation' component={InvitationFlowScreen} />
       <MessagesStack.Screen name='IncomingRequest' component={IncomingRequestScreen} />
     </MessagesStack.Navigator>
   );
@@ -338,7 +349,7 @@ export function AppNavigator() {
         ) : (
           <RootStack.Screen name='MainTabs' component={isBackendEnabled ? ProfileGate : MainTabs} />
         )}
-        <RootStack.Screen name='RennesWaitlist' component={RennesWaitlistScreen} />
+        <RootStack.Screen name='ZoneWaitlist' component={ZoneWaitlistScreen} />
       </RootStack.Navigator>
     </NavigationContainer>
   );

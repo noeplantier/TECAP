@@ -174,6 +174,15 @@ function BackendChat({ navigation, matchId }: { navigation: Navigation; matchId?
       respondError={respondError}
       refreshError={messagesQuery.isError ? describeError(messagesQuery.error).message : null}
       onRefresh={() => void messagesQuery.refetch()}
+      onCatchCta={() =>
+        navigation.navigate('Invitation', {
+          matchId,
+          profileId: partner.id,
+          profileName: partner.name,
+          profilePhoto: partner.photo,
+          venue: partner.venue,
+        })
+      }
     />
   );
 }
@@ -289,7 +298,7 @@ function DemoChat({ navigation, matchId }: { navigation: Navigation; matchId?: s
       refreshError={null}
       onRefresh={() => undefined}
       onCatchCta={() =>
-        goToDiscover(navigation, 'Invitation', {
+        navigation.navigate('Invitation', {
           matchId: selected.id,
           profileId: profile.id,
           profileName: profile.name,
@@ -404,13 +413,19 @@ function ChatView(props: ChatViewProps) {
           </Pressable>
         </View>
         {props.onCatchCta ? (
-          <Pressable onPress={props.onCatchCta} style={styles.catchCard} accessibilityRole='button'>
+          <Pressable
+            onPress={props.onCatchCta}
+            disabled={pendingInvitation}
+            style={[styles.catchCard, pendingInvitation && styles.catchCardDisabled]}
+            accessibilityRole='button'
+            accessibilityState={{ disabled: pendingInvitation }}
+          >
             <Text style={styles.catchIcon}>✦</Text>
             <View style={styles.catchCopy}>
               <Text style={styles.catchTitle}>On se capte ce soir ?</Text>
               <Text style={styles.catchBody}>
                 {pendingInvitation
-                  ? 'Demande en attente de réponse'
+                  ? 'Invitation en attente de réponse'
                   : 'Proposer un plan avec intention'}
               </Text>
             </View>
@@ -522,6 +537,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.pinkWash,
   },
+  catchCardDisabled: { opacity: 0.6 },
   catchIcon: { color: colors.pink, fontSize: 22, marginRight: 10 },
   catchCopy: { flex: 1 },
   catchTitle: { color: colors.text, fontSize: 14, fontWeight: '900' },

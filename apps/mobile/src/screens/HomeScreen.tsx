@@ -27,6 +27,7 @@ import { useDiscoverProfiles, useNotifications } from '../hooks';
 import { demoPhotos, demoProfiles, type DemoProfile } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToDiscover, goToOutings } from '../navigation/routes';
+import { pilotZoneNames } from '../lib/zones';
 import { colors, gradients, glow, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
 import { NeonIcon, type NeonIconName } from '../components/NeonIcon';
@@ -463,13 +464,13 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
 
       <Pressable
         style={styles.waitlistCard}
-        onPress={() => navigation.navigate('RennesWaitlist')}
+        onPress={() => navigation.navigate('ZoneWaitlist')}
         accessibilityRole='button'
       >
         <NeonIcon name='sparkles-outline' size={21} tone='gold' />
         <View style={styles.rowCopy}>
-          <Text style={styles.rowName}>Débloque TÉCAP à Rennes</Text>
-          <Text style={styles.rowMeta}>Préinscriptions · Launch Night à venir</Text>
+          <Text style={styles.rowName}>Ta ville n’est pas encore ouverte ?</Text>
+          <Text style={styles.rowMeta}>Préinscriptions · {pilotZoneNames()}</Text>
         </View>
         <NeonIcon name='chevron-forward' size={19} tone='none' color={colors.mutedStrong} />
       </Pressable>

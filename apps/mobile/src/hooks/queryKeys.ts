@@ -2,6 +2,9 @@
 export const queryKeys = {
   ownProfile: ['own-profile'] as const,
   selfSummary: ['self-summary'] as const,
+  ownGallery: ['own-gallery'] as const,
+  profileGallery: (profileId: string | undefined) => ['profile-gallery', profileId] as const,
+  blockedProfiles: ['blocked-profiles'] as const,
   photoUrl: (path: string | null | undefined) => ['photo-url', path] as const,
   /** Prefix of every discovery list, whatever its filters (used for invalidation). */
   discover: ['discover-profiles'] as const,

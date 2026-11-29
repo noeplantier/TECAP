@@ -99,7 +99,8 @@ export async function triggerDemoNotification(scenario: 'match' | 'message' | 'c
   await presentLocalNotification(scenarios[scenario]);
 }
 
-export async function scheduleEveningReminder() {
+/** Daily reminder, at the chosen hour (default 18:00). Replaces any earlier reminder. */
+export async function scheduleEveningReminder(hour = 18) {
   if (Platform.OS === 'web') return { status: 'unavailable' as const };
   await configureNotifications();
   const current = await Notifications.getPermissionsAsync();
@@ -121,7 +122,7 @@ export async function scheduleEveningReminder() {
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DAILY,
-      hour: 18,
+      hour,
       minute: 0,
       channelId: Platform.OS === 'android' ? 'tecap-default' : undefined,
     },

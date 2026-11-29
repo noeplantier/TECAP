@@ -8,6 +8,7 @@ export function useBlockProfile() {
   return useMutation({
     mutationFn: (targetId: string) => blockProfile(targetId),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.blockedProfiles });
       void queryClient.invalidateQueries({ queryKey: queryKeys.matches });
       void queryClient.invalidateQueries({ queryKey: queryKeys.discover });
       void queryClient.invalidateQueries({ queryKey: queryKeys.unreadMessages });
@@ -24,6 +25,7 @@ export function useUnblockProfile() {
   return useMutation({
     mutationFn: (targetId: string) => unblockProfile(targetId),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.blockedProfiles });
       void queryClient.invalidateQueries({ queryKey: queryKeys.matches });
       void queryClient.invalidateQueries({ queryKey: queryKeys.discover });
     },

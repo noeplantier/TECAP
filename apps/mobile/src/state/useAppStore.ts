@@ -138,6 +138,8 @@ type AppState = {
   mapVisible: boolean;
   approximateLocation?: ApproximateLocation;
   discoverFilters: DiscoverFilters;
+  reminderHour: number;
+  setReminderHour: (hour: number) => void;
   setDiscoverFilters: (filters: DiscoverFilters) => void;
   resetDiscoverFilters: () => void;
   setCity: (city: string) => void;
@@ -166,6 +168,7 @@ type AppState = {
   ) => { allowed: boolean; matched: boolean };
   passProfile: (profileId: string) => void;
   blockProfile: (profileId: string) => void;
+  unblockProfile: (profileId: string) => void;
   isBlocked: (profileId: string) => boolean;
   likesRemaining: () => number;
   addMessage: (matchId: string, sender: LocalMessage['sender'], text: string) => void;
@@ -211,6 +214,7 @@ const initialState = {
   mapVisible: false,
   approximateLocation: undefined as ApproximateLocation | undefined,
   discoverFilters: DEFAULT_DISCOVER_FILTERS,
+  reminderHour: 18,
 };
 
 export const useAppStore = create<AppState>()(
@@ -218,6 +222,7 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       ...initialState,
       setCity: (city) => set({ city }),
+      setReminderHour: (reminderHour) => set({ reminderHour }),
       setDiscoverFilters: (filters) => set({ discoverFilters: normalizeFilters(filters) }),
       resetDiscoverFilters: () => set({ discoverFilters: DEFAULT_DISCOVER_FILTERS }),
       updateDemoProfile: (profile) => set(profile),
@@ -277,6 +282,10 @@ export const useAppStore = create<AppState>()(
           catchRequests: state.catchRequests.filter(
             (request) => request.receiverProfileId !== profileId,
           ),
+        })),
+      unblockProfile: (profileId) =>
+        set((state) => ({
+          blockedProfileIds: state.blockedProfileIds.filter((id) => id !== profileId),
         })),
       isBlocked: (profileId) => get().blockedProfileIds.includes(profileId),
       likesRemaining: () => {

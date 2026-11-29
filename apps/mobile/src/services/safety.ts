@@ -37,3 +37,22 @@ export async function reportProfile(input: {
   if (typeof data !== 'string' || !data) throw new Error('Réponse du serveur invalide.');
   return data;
 }
+
+export type BlockedProfile = { profileId: string; firstName: string; blockedAt: string };
+
+/** The people the person blocked (first name and date only), so a block can be undone. */
+export async function fetchBlockedProfiles(): Promise<BlockedProfile[]> {
+  const { data, error } = await db().rpc('get_blocked_profiles');
+  if (error) throw error;
+  return (
+    (Array.isArray(data) ? data : []) as Array<{
+      profile_id: string;
+      first_name: string;
+      blocked_at: string;
+    }>
+  ).map((row) => ({
+    profileId: row.profile_id,
+    firstName: row.first_name,
+    blockedAt: row.blocked_at,
+  }));
+}

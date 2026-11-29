@@ -5,6 +5,8 @@ export * from './errors';
 export * from './session';
 export * from './profiles';
 export * from './photos';
+export * from './gallery';
+export * from './account';
 export * from './discovery';
 export * from './chat';
 export * from './safety';

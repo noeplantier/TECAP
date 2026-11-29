@@ -1,6 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  addGalleryPhoto,
   createOwnProfile,
+  deleteOwnAccount,
+  removeGalleryPhoto,
+  setMainPhoto,
   deletePrivateLocation,
   joinZoneWaitlist,
   markNotificationsRead,
@@ -106,4 +110,41 @@ export function useCreateOwnProfile() {
       queryClient.setQueryData(queryKeys.ownProfile, profile);
     },
   });
+}
+
+function useRefreshPhotos() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.ownGallery }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.ownProfile }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.selfSummary }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.discover }),
+    ]);
+}
+
+export function useAddGalleryPhoto() {
+  const refresh = useRefreshPhotos();
+  return useMutation({
+    mutationFn: (input: Parameters<typeof addGalleryPhoto>[0]) => addGalleryPhoto(input),
+    onSuccess: refresh,
+  });
+}
+
+export function useRemoveGalleryPhoto() {
+  const refresh = useRefreshPhotos();
+  return useMutation({
+    mutationFn: (path: string) => removeGalleryPhoto(path),
+    onSuccess: refresh,
+  });
+}
+
+export function useSetMainPhoto() {
+  const refresh = useRefreshPhotos();
+  return useMutation({ mutationFn: (path: string) => setMainPhoto(path), onSuccess: refresh });
+}
+
+/** Deletes the account for good. The session provider signs the UI out and wipes local data. */
+export function useDeleteAccount() {
+  return useMutation({ mutationFn: () => deleteOwnAccount() });
 }

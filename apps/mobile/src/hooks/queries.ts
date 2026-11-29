@@ -3,7 +3,10 @@ import { toServerFilters, type DiscoverFilters } from '../lib/discoveryFilters';
 import { isBackendEnabled } from '../lib/runtime';
 import {
   fetchDiscoverProfiles,
+  fetchBlockedProfiles,
   fetchEntitlements,
+  fetchOwnGallery,
+  fetchProfileGallery,
   fetchEvents,
   fetchLikeQuota,
   fetchHotspots,
@@ -93,3 +96,17 @@ export const useEntitlements = () =>
 
 export const useWaitlistStatus = (citySlug: string) =>
   useBackendQuery(queryKeys.waitlist(citySlug), () => fetchZoneWaitlistStatus(citySlug));
+
+/** The person's own photos with signed URLs, main photo first. */
+export const useOwnGallery = () =>
+  useBackendQuery(queryKeys.ownGallery, fetchOwnGallery, { staleTime: 30 * 60_000 });
+
+/** Another person's gallery, as far as row-level security lets this person see it. */
+export const useProfileGallery = (profileId: string | undefined) =>
+  useBackendQuery(queryKeys.profileGallery(profileId), () => fetchProfileGallery(profileId!), {
+    enabled: Boolean(profileId),
+    staleTime: 30 * 60_000,
+  });
+
+export const useBlockedProfiles = () =>
+  useBackendQuery(queryKeys.blockedProfiles, fetchBlockedProfiles);

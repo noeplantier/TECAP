@@ -7,8 +7,12 @@ export const queryKeys = {
   discover: ['discover-profiles'] as const,
   discoverList: (filters: object) => ['discover-profiles', filters] as const,
   likeQuota: ['like-quota'] as const,
+  /** Conversation list (summaries with last message and unread count). */
   matches: ['backend-matches'] as const,
-  conversation: (matchId: string | undefined) => ['backend-conversation', matchId] as const,
+  /** Paginated messages of one conversation. */
+  messages: (matchId: string | undefined) => ['conversation-messages', matchId] as const,
+  matchProfile: (matchId: string | undefined) => ['match-profile', matchId] as const,
+  catchRequests: (matchId: string | undefined) => ['catch-requests', matchId] as const,
   unreadMessages: ['backend-unread-message-count'] as const,
   ownStatus: ['backend-evening-status'] as const,
   hotspots: (citySlug?: string) => ['backend-hotspots', citySlug] as const,

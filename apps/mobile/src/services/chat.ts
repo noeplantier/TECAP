@@ -1,23 +1,67 @@
-import type { Tables } from '@tecap/supabase-types';
 import type { DemoProfile } from '../lib/demo';
 import { db, requireUserId } from './client';
 import { attachSignedPhotos } from './photos';
-import { subscribeToTable } from './realtime';
+import { subscribeToTable, type RealtimeStatus } from './realtime';
 
-export type MatchSummary = {
+export const MESSAGE_PAGE_SIZE = 30;
+export const MAX_MESSAGE_LENGTH = 2000;
+
+export type ChatMessageRecord = {
   id: string;
-  profile: DemoProfile;
-  lastMessage?: { text: string; createdAt: string; senderId: string };
+  matchId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+  /** Idempotency key chosen by the sender; lets a sent message match its optimistic copy. */
+  clientMessageId: string | null;
 };
 
-export type Conversation = {
+export type ConversationSummary = {
   id: string;
+  matchedAt: string;
   profile: DemoProfile;
-  messages: Array<{ id: string; text: string; createdAt: string; senderId: string }>;
+  lastMessage?: {
+    id: string;
+    text: string;
+    createdAt: string;
+    senderId: string;
+    readAt: string | null;
+  };
+  unreadCount: number;
 };
 
-type MatchProfileRow = {
+/** Raised when a conversation is hidden, blocked or does not belong to the person. */
+export class ConversationUnavailableError extends Error {
+  constructor() {
+    super('Conversation inaccessible.');
+    this.name = 'ConversationUnavailableError';
+  }
+}
+
+type MessageRow = {
+  id: string;
   match_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+  client_message_id?: string | null;
+};
+
+export function toMessageRecord(row: MessageRow): ChatMessageRecord {
+  return {
+    id: row.id,
+    matchId: row.match_id,
+    senderId: row.sender_id,
+    body: row.body,
+    createdAt: row.created_at,
+    readAt: row.read_at ?? null,
+    clientMessageId: row.client_message_id ?? null,
+  };
+}
+
+type PartnerRow = {
   profile_id: string;
   first_name: string;
   age: number;
@@ -28,7 +72,7 @@ type MatchProfileRow = {
   seeking: string | null;
 };
 
-function matchProfileToCard(profile: MatchProfileRow): DemoProfile {
+function partnerToCard(profile: PartnerRow): DemoProfile {
   const photo = profile.avatar_path ?? '';
   const interests = profile.bio
     .split(/[,.]/)
@@ -60,92 +104,80 @@ export function newClientMessageId() {
   });
 }
 
-async function fetchOwnMatches(userId: string): Promise<Tables<'matches'>[]> {
-  const { data, error } = await db()
-    .from('matches')
-    .select('*')
-    .or(`user_a.eq.${userId},user_b.eq.${userId}`);
+type SummaryRow = PartnerRow & {
+  match_id: string;
+  matched_at: string;
+  last_message_id: string | null;
+  last_message_body: string | null;
+  last_message_at: string | null;
+  last_message_sender_id: string | null;
+  last_message_read_at: string | null;
+  unread_count: number;
+};
+
+/** The conversation list, newest activity first, in one request. */
+export async function fetchConversationSummaries(): Promise<ConversationSummary[]> {
+  const { data, error } = await db().rpc('get_conversation_summaries');
   if (error) throw error;
-  return data ?? [];
+  const rows = (Array.isArray(data) ? data : []) as SummaryRow[];
+  const cards = await attachSignedPhotos(rows.map(partnerToCard));
+  return rows.map((row, index) => ({
+    id: row.match_id,
+    matchedAt: row.matched_at,
+    profile: cards[index]!,
+    lastMessage:
+      row.last_message_id && row.last_message_body !== null && row.last_message_at
+        ? {
+            id: row.last_message_id,
+            text: row.last_message_body,
+            createdAt: row.last_message_at,
+            senderId: row.last_message_sender_id ?? '',
+            readAt: row.last_message_read_at,
+          }
+        : undefined,
+    unreadCount: Number(row.unread_count ?? 0),
+  }));
 }
 
-export async function fetchMatches(): Promise<MatchSummary[]> {
-  const userId = await requireUserId();
-  const matches = await fetchOwnMatches(userId);
-  if (!matches.length) return [];
-  const matchIds = matches.map((match) => match.id);
-  const { data: profiles, error: profileError } = await db().rpc('get_match_profiles', {
-    p_match_ids: matchIds,
-  });
-  if (profileError) throw profileError;
-  const { data: messages, error: messageError } = await db()
-    .from('messages')
-    .select('*')
-    .in('match_id', matchIds)
-    .order('created_at', { ascending: false });
-  if (messageError) throw messageError;
-  const profileByMatchId = new Map(
-    ((profiles ?? []) as MatchProfileRow[]).map((profile) => [profile.match_id, profile]),
+/** The other person of a conversation. Throws ConversationUnavailableError if it is hidden. */
+export async function fetchMatchProfile(matchId: string): Promise<DemoProfile> {
+  const { data, error } = await db().rpc('get_match_profiles', { p_match_ids: [matchId] });
+  if (error) throw error;
+  const row = ((data ?? []) as Array<PartnerRow & { match_id: string }>).find(
+    (item) => item.match_id === matchId,
   );
-  const lastMessageByMatch = new Map<string, Tables<'messages'>>();
-  for (const message of messages ?? [])
-    if (!lastMessageByMatch.has(message.match_id))
-      lastMessageByMatch.set(message.match_id, message);
-  const summaries = matches
-    .slice()
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .flatMap((match) => {
-      const profile = profileByMatchId.get(match.id);
-      if (!profile) return [];
-      const lastMessage = lastMessageByMatch.get(match.id);
-      return [
-        {
-          id: match.id,
-          profile: matchProfileToCard(profile),
-          lastMessage: lastMessage
-            ? {
-                text: lastMessage.body,
-                createdAt: lastMessage.created_at,
-                senderId: lastMessage.sender_id,
-              }
-            : undefined,
-        },
-      ];
-    });
-  const signedProfiles = await attachSignedPhotos(summaries.map((summary) => summary.profile));
-  return summaries.map((summary, index) => ({ ...summary, profile: signedProfiles[index]! }));
+  if (!row) throw new ConversationUnavailableError();
+  const [card] = await attachSignedPhotos([partnerToCard(row)]);
+  return card!;
 }
 
-export async function fetchConversation(matchId: string): Promise<Conversation> {
-  const [{ data: profiles, error: profileError }, { data: messages, error: messagesError }] =
-    await Promise.all([
-      db().rpc('get_match_profiles', { p_match_ids: [matchId] }),
-      db()
-        .from('messages')
-        .select('*')
-        .eq('match_id', matchId)
-        .order('created_at', { ascending: false })
-        .limit(100),
-    ]);
-  if (profileError) throw profileError;
-  if (messagesError) throw messagesError;
-  const profile = ((profiles ?? []) as MatchProfileRow[]).find((row) => row.match_id === matchId);
-  if (!profile) throw new Error('Conversation inaccessible.');
-  const { error: readError } = await db().rpc('mark_conversation_read', { p_match_id: matchId });
-  if (readError) throw readError;
-  const [signedProfile] = await attachSignedPhotos([matchProfileToCard(profile)]);
+export type MessageCursor = { at: string; id: string };
+export type MessagesPage = {
+  messages: ChatMessageRecord[];
+  /** Cursor of the oldest message of this page, or null when there is nothing older. */
+  nextCursor: MessageCursor | null;
+};
+
+/** One page of messages, newest first. Pass the previous page's `nextCursor` for older ones. */
+export async function fetchMessagesPage(
+  matchId: string,
+  cursor?: MessageCursor | null,
+): Promise<MessagesPage> {
+  const { data, error } = await db().rpc('get_conversation_messages', {
+    p_match_id: matchId,
+    p_before_at: cursor?.at,
+    p_before_id: cursor?.id,
+    p_limit: MESSAGE_PAGE_SIZE,
+  });
+  if (error) throw error;
+  const messages = ((Array.isArray(data) ? data : []) as MessageRow[]).map(toMessageRecord);
+  const oldest = messages[messages.length - 1];
   return {
-    id: matchId,
-    profile: signedProfile!,
-    messages: (messages ?? [])
-      .slice()
-      .reverse()
-      .map((message) => ({
-        id: message.id,
-        text: message.body,
-        createdAt: message.created_at,
-        senderId: message.sender_id,
-      })),
+    messages,
+    nextCursor:
+      messages.length >= MESSAGE_PAGE_SIZE && oldest
+        ? { at: oldest.createdAt, id: oldest.id }
+        : null,
   };
 }
 
@@ -157,22 +189,38 @@ export async function sendMessage(input: {
   matchId: string;
   body: string;
   clientMessageId?: string;
-}): Promise<{ id: string }> {
+}): Promise<ChatMessageRecord> {
+  const clientMessageId = input.clientMessageId ?? newClientMessageId();
   const { data, error } = await db().rpc('send_chat_message', {
     p_match_id: input.matchId,
     p_body: input.body,
-    p_client_message_id: input.clientMessageId ?? newClientMessageId(),
+    p_client_message_id: clientMessageId,
   });
   if (error) throw error;
-  const message = data as { id?: string } | null;
-  if (!message?.id) throw new Error('Réponse du serveur invalide.');
+  const row = data as Partial<MessageRow> | null;
+  if (!row?.id) throw new Error('Réponse du serveur invalide.');
   // Best effort: the message is already stored, a missed push must not turn it into a failure.
   await db()
     .functions.invoke('send-social-push', {
-      body: { type: 'message', matchId: input.matchId, messageId: message.id },
+      body: { type: 'message', matchId: input.matchId, messageId: row.id },
     })
     .catch(() => undefined);
-  return { id: message.id };
+  return {
+    id: row.id,
+    matchId: row.match_id ?? input.matchId,
+    senderId: row.sender_id ?? (await requireUserId()),
+    body: row.body ?? input.body,
+    createdAt: row.created_at ?? new Date().toISOString(),
+    readAt: row.read_at ?? null,
+    clientMessageId: row.client_message_id ?? clientMessageId,
+  };
+}
+
+/** Marks the other person's messages as read; they see "Lu". Returns how many were updated. */
+export async function markConversationRead(matchId: string): Promise<number> {
+  const { data, error } = await db().rpc('mark_conversation_read', { p_match_id: matchId });
+  if (error) throw error;
+  return Number(data ?? 0);
 }
 
 export async function fetchUnreadMessageCount(): Promise<number> {
@@ -181,19 +229,41 @@ export async function fetchUnreadMessageCount(): Promise<number> {
   return Number(data ?? 0);
 }
 
-export function subscribeToConversation(matchId: string, onChange: () => void) {
-  return subscribeToTable({
+/**
+ * Live changes of one conversation (new messages and read receipts). `onReconnect` means events
+ * may have been missed: refetch the first page.
+ */
+export function subscribeToConversation(
+  matchId: string,
+  handlers: {
+    onMessage: (message: ChatMessageRecord) => void;
+    onReconnect: () => void;
+    onStatus?: (status: RealtimeStatus) => void;
+  },
+) {
+  return subscribeToTable<MessageRow>({
     channel: `tecap-conversation-${matchId}`,
     table: 'messages',
     filter: `match_id=eq.${matchId}`,
-    onChange: () => onChange(),
+    onChange: (row) => {
+      if (row?.id && row.body !== undefined) handlers.onMessage(toMessageRecord(row));
+      else handlers.onReconnect();
+    },
+    onReconnect: handlers.onReconnect,
+    onStatus: handlers.onStatus,
   });
 }
 
-export function subscribeToMessages(channelId: string, onChange: () => void) {
+/** Any change to the person's messages, to keep the unread badge and list fresh. */
+export function subscribeToMessages(
+  channelId: string,
+  onChange: () => void,
+  onReconnect = onChange,
+) {
   return subscribeToTable({
     channel: `tecap-messages-${channelId}`,
     table: 'messages',
     onChange: () => onChange(),
+    onReconnect,
   });
 }

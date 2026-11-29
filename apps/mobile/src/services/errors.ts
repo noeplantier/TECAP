@@ -30,6 +30,13 @@ export function describeError(error: unknown): DescribedError {
       retryable: false,
     };
   }
+  if (name === 'ConversationUnavailableError') {
+    return {
+      kind: 'permission',
+      message: 'Cette conversation n’est plus disponible.',
+      retryable: false,
+    };
+  }
   if (name === 'SessionMissingError' || status === 401 || /jwt expired|invalid jwt/i.test(text)) {
     return {
       kind: 'session',

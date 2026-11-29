@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { DemoProfile } from '../lib/demo';
 import { recordSwipe, type SwipeDirection } from '../services';
 import { queryKeys } from './queryKeys';
@@ -80,4 +80,20 @@ export function useSwipe() {
   );
 
   return { swipe, pendingIds };
+}
+
+/**
+ * A profile the person opened from the deck, read from the cached lists (no extra request, no
+ * invented stand-in). Undefined when it is not cached: the screen must say so honestly.
+ */
+export function useDeckProfile(profileId: string | undefined): DemoProfile | undefined {
+  const queryClient = useQueryClient();
+  return useMemo(
+    () =>
+      queryClient
+        .getQueriesData<DemoProfile[]>({ queryKey: queryKeys.discover })
+        .flatMap(([, profiles]) => profiles ?? [])
+        .find((profile) => profile.id === profileId),
+    [profileId, queryClient],
+  );
 }

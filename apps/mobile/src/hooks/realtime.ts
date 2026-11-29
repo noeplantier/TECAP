@@ -3,34 +3,22 @@ import { useEffect, useRef } from 'react';
 import { isBackendEnabled } from '../lib/runtime';
 import {
   subscribeToTable,
-  subscribeToConversation,
   subscribeToMessages,
   subscribeToNotifications,
   type AppNotification,
 } from '../services';
 import { queryKeys } from './queryKeys';
 
-/** Refreshes one conversation (and the list and badge) when a message changes. */
-export function useConversationRealtime(matchId: string | undefined) {
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    if (!isBackendEnabled || !matchId) return;
-    return subscribeToConversation(matchId, () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.conversation(matchId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.matches });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.unreadMessages });
-    });
-  }, [matchId, queryClient]);
-}
-
 /** Keeps the Messages tab badge fresh while the tab bar is mounted. */
 export function useUnreadRealtime() {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!isBackendEnabled) return;
-    return subscribeToMessages('unread-badge', () => {
+    const refresh = () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.unreadMessages });
-    });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.matches });
+    };
+    return subscribeToMessages('unread-badge', refresh, refresh);
   }, [queryClient]);
 }
 

@@ -2,14 +2,15 @@ import { useQuery, type QueryKey } from '@tanstack/react-query';
 import { toServerFilters, type DiscoverFilters } from '../lib/discoveryFilters';
 import { isBackendEnabled } from '../lib/runtime';
 import {
-  fetchConversation,
   fetchDiscoverProfiles,
   fetchEntitlements,
   fetchEvents,
   fetchLikeQuota,
   fetchHotspots,
   fetchLaunchAreas,
-  fetchMatches,
+  fetchConversationSummaries,
+  fetchMatchProfile,
+  listCatchRequests,
   fetchNotifications,
   fetchOwnProfile,
   fetchOwnStatus,
@@ -48,11 +49,21 @@ export function useDiscoverProfiles(filters?: DiscoverFilters) {
 export const useLikeQuota = () =>
   useBackendQuery(queryKeys.likeQuota, fetchLikeQuota, { staleTime: 15_000 });
 
-export const useMatches = () => useBackendQuery(queryKeys.matches, fetchMatches);
+/** The conversation list: last message, unread count, newest activity first. */
+export const useConversations = () =>
+  useBackendQuery(queryKeys.matches, fetchConversationSummaries, { staleTime: 15_000 });
 
-export const useConversation = (matchId: string | undefined) =>
-  useBackendQuery(queryKeys.conversation(matchId), () => fetchConversation(matchId!), {
+/** Header of a conversation. Fails with ConversationUnavailableError when it is hidden. */
+export const useMatchProfile = (matchId: string | undefined) =>
+  useBackendQuery(queryKeys.matchProfile(matchId), () => fetchMatchProfile(matchId!), {
     enabled: Boolean(matchId),
+    staleTime: 5 * 60_000,
+  });
+
+export const useCatchRequests = (matchId: string | undefined) =>
+  useBackendQuery(queryKeys.catchRequests(matchId), () => listCatchRequests(matchId!), {
+    enabled: Boolean(matchId),
+    staleTime: 15_000,
   });
 
 export const useUnreadMessageCount = () =>

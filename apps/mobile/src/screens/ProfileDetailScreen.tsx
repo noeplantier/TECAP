@@ -1,6 +1,12 @@
+import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafetyMenu } from '../components/SafetyMenu';
+import { EmptyState } from '../components/StateViews';
+import { useDeckProfile, useSwipe } from '../hooks';
 import { demoProfiles } from '../lib/demo';
+import { isBackendEnabled } from '../lib/runtime';
 import { goToShop } from '../navigation/routes';
+import { describeError } from '../services';
 import { useAppStore } from '../state/useAppStore';
 import { colors, glow, radius, spacing } from '../theme';
 
@@ -14,65 +20,150 @@ export function ProfileDetailScreen({
   navigation: Navigation;
   route: Route;
 }) {
-  const profile =
-    demoProfiles.find((item) => item.id === route.params?.profileId) ?? demoProfiles[0]!;
+  const profileId = route.params?.profileId;
+  const deckProfile = useDeckProfile(profileId);
+  // Backend mode never shows a stand-in profile: if it is not in the cached lists, say so.
+  const profile = isBackendEnabled
+    ? deckProfile
+    : (demoProfiles.find((item) => item.id === profileId) ?? demoProfiles[0]);
   const likeProfile = useAppStore((state) => state.likeProfile);
-  const blockProfile = useAppStore((state) => state.blockProfile);
-  const onLike = () => {
-    const result = likeProfile(profile.id, profile.willMatchOnLike);
-    if (!result.allowed) {
-      goToShop(navigation);
+  const { swipe } = useSwipe();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const goBack = () => navigation.goBack?.();
+
+  if (!profile)
+    return (
+      <View style={styles.missing}>
+        <Pressable
+          onPress={goBack}
+          accessibilityRole='button'
+          accessibilityLabel='Retour'
+          style={styles.iconButton}
+        >
+          <Text style={styles.back}>‹</Text>
+        </Pressable>
+        <EmptyState
+          icon='!'
+          title='Profil indisponible'
+          body='Ce profil n’est plus dans ta pile. Retourne à Découvrir pour en voir d’autres.'
+          action={{ label: 'Retour', onPress: goBack }}
+        />
+      </View>
+    );
+
+  const onLike = async () => {
+    setNotice(null);
+    if (!isBackendEnabled) {
+      const result = likeProfile(profile.id, profile.willMatchOnLike);
+      if (!result.allowed) goToShop(navigation);
+      else if (result.matched) navigation.navigate('Match');
+      else goBack();
       return;
     }
-    if (result.matched) navigation.navigate('Match');
-    else navigation.goBack?.();
+    try {
+      const outcome = await swipe(profile, 'like');
+      if (outcome.status === 'quota_reached')
+        setNotice('Tes 25 likes gratuits sont utilisés. Reviens plus tard ou découvre Premium.');
+      else if (outcome.status === 'unavailable') {
+        setNotice('Ce profil n’est plus disponible.');
+      } else if (outcome.newMatch)
+        navigation.navigate('Match', {
+          matchId: outcome.matchId,
+          profileId: profile.id,
+          profileName: profile.name,
+          profilePhoto: profile.photo,
+        });
+      else goBack();
+    } catch (error) {
+      setNotice(`${describeError(error).message} Ton like n’a pas été enregistré.`);
+    }
   };
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack?.()} accessibilityRole='button'>
+        <Pressable
+          onPress={goBack}
+          accessibilityRole='button'
+          accessibilityLabel='Retour'
+          style={styles.iconButton}
+        >
           <Text style={styles.back}>‹</Text>
         </Pressable>
         <Text style={styles.headerTitle}>FICHE PROFIL</Text>
-        <Pressable onPress={() => blockProfile(profile.id)} accessibilityRole='button'>
+        <Pressable
+          onPress={() => setMenuOpen(true)}
+          accessibilityRole='button'
+          accessibilityLabel='Options : signaler ou bloquer'
+          style={styles.iconButton}
+        >
           <Text style={styles.more}>•••</Text>
         </Pressable>
       </View>
-      <Image source={{ uri: profile.photo }} style={styles.hero} />
+      {profile.photo ? (
+        <Image source={{ uri: profile.photo }} style={styles.hero} />
+      ) : (
+        <View style={[styles.hero, styles.heroFallback]}>
+          <Text style={styles.heroInitial}>{profile.name.slice(0, 1).toUpperCase()}</Text>
+        </View>
+      )}
       <Text style={styles.name}>
         {profile.name}, {profile.age}
       </Text>
       <Text style={styles.meta}>
-        ⌖ {profile.city} · {profile.distance} · profil vérifié
+        ⌖ {profile.city} · {profile.distance}
       </Text>
       {profile.status && (
         <View style={styles.status}>
           <Text style={styles.statusText}>● Ce soir · {profile.status}</Text>
-          <Text style={styles.statusMeta}>{profile.venue}</Text>
+          {profile.venue ? <Text style={styles.statusMeta}>{profile.venue}</Text> : null}
         </View>
       )}
-      <Text style={styles.bio}>{profile.bio}</Text>
-      <Text style={styles.section}>Ses centres d’intérêt</Text>
-      <View style={styles.tags}>
-        {profile.interests.map((interest) => (
-          <Text key={interest} style={styles.tag}>
-            {interest}
-          </Text>
-        ))}
-      </View>
-      <Pressable onPress={onLike} style={[styles.primary, glow.pink]} accessibilityRole='button'>
-        <Text style={styles.primaryText}>♡ J’aime</Text>
-      </Pressable>
+      {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+      {profile.interests.length > 0 ? (
+        <>
+          <Text style={styles.section}>Ses centres d’intérêt</Text>
+          <View style={styles.tags}>
+            {profile.interests.map((interest) => (
+              <Text key={interest} style={styles.tag}>
+                {interest}
+              </Text>
+            ))}
+          </View>
+        </>
+      ) : null}
+      {notice ? (
+        <Text style={styles.notice} accessibilityLiveRegion='polite'>
+          {notice}
+        </Text>
+      ) : null}
       <Pressable
-        onPress={() => navigation.navigate('Invitation')}
-        style={styles.catchButton}
+        onPress={() => void onLike()}
+        style={[styles.primary, glow.pink]}
         accessibilityRole='button'
       >
-        <Text style={styles.catchText}>✦ On se capte ce soir ?</Text>
+        <Text style={styles.primaryText}>♡ J’aime</Text>
       </Pressable>
+      {!isBackendEnabled ? (
+        <Pressable
+          onPress={() => navigation.navigate('Invitation')}
+          style={styles.catchButton}
+          accessibilityRole='button'
+        >
+          <Text style={styles.catchText}>✦ On se capte ce soir ?</Text>
+        </Pressable>
+      ) : null}
       <Text style={styles.safety}>
         Les lieux sont volontaires et approximatifs. Aucun GPS ni rendez-vous garanti.
       </Text>
+      <SafetyMenu
+        visible={menuOpen}
+        profileId={profile.id}
+        profileName={profile.name}
+        onClose={() => setMenuOpen(false)}
+        onBlocked={goBack}
+      />
     </ScrollView>
   );
 }
@@ -85,18 +176,26 @@ const styles = StyleSheet.create({
     paddingTop: 28,
     paddingBottom: 30,
   },
+  missing: { flex: 1, backgroundColor: colors.canvas, padding: spacing.lg, paddingTop: 28 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 15,
+    marginBottom: 8,
   },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   back: { color: colors.text, fontSize: 32 },
-  headerTitle: { color: colors.mutedStrong, fontSize: 10, letterSpacing: 1.5, fontWeight: '900' },
-  more: { color: colors.mutedStrong, fontSize: 16 },
+  headerTitle: { color: colors.mutedStrong, fontSize: 12, letterSpacing: 1.5, fontWeight: '900' },
+  more: { color: colors.mutedStrong, fontSize: 18 },
   hero: { width: '100%', height: 330, borderRadius: radius.lg },
+  heroFallback: {
+    backgroundColor: colors.surfaceStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroInitial: { color: colors.mutedStrong, fontSize: 96, fontWeight: '900' },
   name: { color: colors.text, fontSize: 28, fontWeight: '900', marginTop: 16 },
-  meta: { color: colors.mutedStrong, fontSize: 11, marginTop: 5 },
+  meta: { color: colors.mutedStrong, fontSize: 14, marginTop: 5 },
   status: {
     backgroundColor: colors.pinkWash,
     borderColor: colors.pinkSoft,
@@ -105,34 +204,39 @@ const styles = StyleSheet.create({
     padding: 13,
     marginTop: 15,
   },
-  statusText: { color: colors.pink, fontSize: 12, fontWeight: '800' },
-  statusMeta: { color: colors.mutedStrong, fontSize: 10, marginTop: 5 },
-  bio: { color: colors.mutedStrong, fontSize: 14, lineHeight: 21, marginTop: 18 },
-  section: { color: colors.text, fontSize: 15, fontWeight: '900', marginTop: 21 },
+  statusText: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
+  statusMeta: { color: colors.mutedStrong, fontSize: 13, marginTop: 5 },
+  bio: { color: colors.mutedStrong, fontSize: 15, lineHeight: 22, marginTop: 18 },
+  section: { color: colors.text, fontSize: 16, fontWeight: '900', marginTop: 21 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 11 },
   tag: {
     color: colors.text,
     backgroundColor: colors.surfaceStrong,
     borderRadius: radius.pill,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    fontSize: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+    overflow: 'hidden',
   },
+  notice: { color: colors.goldLight, fontSize: 14, lineHeight: 20, marginTop: 16 },
   primary: {
+    minHeight: 52,
     backgroundColor: colors.pink,
     borderRadius: radius.pill,
-    padding: 16,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 22,
   },
-  primaryText: { color: colors.ivoryText, fontSize: 15, fontWeight: '900' },
+  primaryText: { color: colors.text, fontSize: 16, fontWeight: '900' },
   catchButton: {
-    backgroundColor: colors.gold,
+    minHeight: 52,
+    borderColor: colors.pink,
+    borderWidth: 1,
     borderRadius: radius.pill,
-    padding: 16,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 9,
   },
-  catchText: { color: colors.ivoryText, fontSize: 13, fontWeight: '900' },
-  safety: { color: colors.muted, fontSize: 9, lineHeight: 14, textAlign: 'center', marginTop: 14 },
+  catchText: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  safety: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 14 },
 });

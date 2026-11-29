@@ -1,130 +1,240 @@
+import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
+  FlatList,
   Image,
   KeyboardAvoidingView,
-  Pressable,
   Platform,
-  ScrollView,
+  Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Composer } from '../components/chat/Composer';
+import { InvitationCard, type InvitationAnswer } from '../components/chat/InvitationCard';
+import { MessageBubble } from '../components/chat/MessageBubble';
+import { SafetyMenu } from '../components/SafetyMenu';
+import { ErrorState, LoadingState } from '../components/StateViews';
+import {
+  useAppActive,
+  useCatchRequests,
+  useCatchRequestsRealtime,
+  useChatSender,
+  useConversationMessages,
+  useConversationRealtime,
+  useMarkConversationRead,
+  useMatchProfile,
+  useRespondToCatchRequest,
+} from '../hooks';
+import { flattenMessages } from '../lib/chatCache';
+import { buildTimeline, type TimelineItem } from '../lib/chatTimeline';
 import { demoProfiles } from '../lib/demo';
-import { useConversation, useConversationRealtime, useSendMessage } from '../hooks';
-import { describeError, newClientMessageId } from '../services';
-import { goToDiscover } from '../navigation/routes';
 import { isBackendEnabled } from '../lib/runtime';
+import { goToDiscover } from '../navigation/routes';
+import { describeError, type CatchRequest } from '../services';
+import { useSession } from '../state/SessionProvider';
 import { useAppStore } from '../state/useAppStore';
+import { useOutbox, type OutboxItem } from '../state/useOutbox';
 import { colors, radius, spacing } from '../theme';
-import { BrandLogo } from '../components/BrandLogo';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
 type Route = { params?: { matchId?: string } };
+type HeaderProfile = { id: string; name: string; age: number; photo: string; city: string };
+
+const NO_OUTBOX: OutboxItem[] = [];
 
 export function ChatScreen({ navigation, route }: { navigation: Navigation; route?: Route }) {
-  const [text, setText] = useState('');
-  const [sending, setSending] = useState(false);
-  const scrollRef = useRef<ScrollView | null>(null);
+  return isBackendEnabled ? (
+    <BackendChat navigation={navigation} matchId={route?.params?.matchId} />
+  ) : (
+    <DemoChat navigation={navigation} matchId={route?.params?.matchId} />
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Backend: server messages in pages, optimistic outbox, real invitations, real read receipts.
+// ---------------------------------------------------------------------------------------
+function BackendChat({ navigation, matchId }: { navigation: Navigation; matchId?: string }) {
+  const userId = useSession().userId;
+  const focused = useIsFocused();
+  const appActive = useAppActive();
+  const profileQuery = useMatchProfile(matchId);
+  const messagesQuery = useConversationMessages(matchId);
+  const requestsQuery = useCatchRequests(matchId);
+  const outbox = useOutbox((state) => (matchId ? state.byMatch[matchId] : undefined)) ?? NO_OUTBOX;
+  const { send, retry, discard } = useChatSender(matchId);
+  const respond = useRespondToCatchRequest(matchId);
+  const markRead = useMarkConversationRead(matchId, userId);
+  useConversationRealtime(matchId);
+  useCatchRequestsRealtime(matchId);
+
+  const serverMessages = useMemo(() => flattenMessages(messagesQuery.data), [messagesQuery.data]);
+  const timeline = useMemo(
+    () => buildTimeline({ serverMessages, outbox, requests: requestsQuery.data ?? [], userId }),
+    [outbox, requestsQuery.data, serverMessages, userId],
+  );
+
+  // A "sent" copy is dropped once the loaded messages contain the server's version.
+  useEffect(() => {
+    if (!matchId) return;
+    const ids = new Set(
+      serverMessages.flatMap((m) => (m.clientMessageId ? [m.clientMessageId] : [])),
+    );
+    useOutbox.getState().prune(matchId, ids);
+  }, [matchId, serverMessages]);
+
+  // Reading is reported only while the conversation is on screen and the app is in the
+  // foreground. The effect re-runs when the number of unread incoming messages changes.
+  const unreadIncoming = serverMessages.filter((m) => m.senderId !== userId && !m.readAt).length;
+  const markReadRef = useRef(markRead.mutate);
+  markReadRef.current = markRead.mutate;
+  useEffect(() => {
+    if (unreadIncoming > 0 && focused && appActive) markReadRef.current();
+  }, [appActive, focused, unreadIncoming]);
+
+  const goBack = () =>
+    navigation.goBack ? navigation.goBack() : navigation.navigate('MessagesHome');
+
+  if (!matchId)
+    return (
+      <Shell onBack={goBack}>
+        <ErrorState
+          error={new Error('missing match')}
+          title='Aucune conversation sélectionnée'
+          onRetry={() => navigation.navigate('MessagesHome')}
+        />
+        <Pressable onPress={() => navigation.navigate('MessagesHome')} style={styles.link}>
+          <Text style={styles.linkText}>Voir mes messages</Text>
+        </Pressable>
+      </Shell>
+    );
+  if (profileQuery.isLoading || (messagesQuery.isLoading && !messagesQuery.data))
+    return (
+      <Shell onBack={goBack}>
+        <LoadingState label='Chargement de la conversation…' />
+      </Shell>
+    );
+  if (profileQuery.isError || !profileQuery.data)
+    return (
+      <Shell onBack={goBack}>
+        <ErrorState
+          error={profileQuery.error}
+          title='Conversation indisponible'
+          onRetry={() => void profileQuery.refetch()}
+        />
+      </Shell>
+    );
+  if (messagesQuery.isError && !messagesQuery.data)
+    return (
+      <Shell onBack={goBack}>
+        <ErrorState
+          error={messagesQuery.error}
+          title='Messages indisponibles'
+          onRetry={() => void messagesQuery.refetch()}
+        />
+      </Shell>
+    );
+
+  const respondingId = respond.isPending ? respond.variables?.requestId : undefined;
+  const respondError =
+    respond.isError && respond.variables
+      ? { id: respond.variables.requestId, message: describeError(respond.error).message }
+      : null;
+  const partner = profileQuery.data;
+
+  return (
+    <ChatView
+      profile={{
+        id: partner.id,
+        name: partner.name,
+        age: partner.age,
+        photo: partner.photo,
+        city: partner.city,
+      }}
+      subtitle={partner.venue ? `Plan partagé · ${partner.venue}` : partner.city}
+      timeline={timeline}
+      userId={userId}
+      onBack={goBack}
+      onSend={send}
+      onRetry={retry}
+      onDiscard={discard}
+      hasOlder={Boolean(messagesQuery.hasNextPage)}
+      loadingOlder={messagesQuery.isFetchingNextPage}
+      onLoadOlder={() => void messagesQuery.fetchNextPage()}
+      onRespond={(request, answer) =>
+        respond.mutate({
+          requestId: request.id,
+          status: answer.status,
+          alternativeMessage: answer.alternativeMessage,
+        })
+      }
+      respondingId={respondingId}
+      respondError={respondError}
+      refreshError={messagesQuery.isError ? describeError(messagesQuery.error).message : null}
+      onRefresh={() => void messagesQuery.refetch()}
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Demo: local, fictional conversation with a simulated reply. Clearly labelled.
+// ---------------------------------------------------------------------------------------
+function DemoChat({ navigation, matchId }: { navigation: Navigation; matchId?: string }) {
   const matches = useAppStore((state) => state.matches);
   const messages = useAppStore((state) => state.messages);
   const requests = useAppStore((state) => state.catchRequests);
   const addMessage = useAppStore((state) => state.addMessage);
   const markMatchRead = useAppStore((state) => state.markMatchRead);
-  const matchId = route?.params?.matchId;
-  const selectedMatch = matches.find((match) => match.id === matchId) ?? matches[0];
-  const profile = useMemo(
-    () => demoProfiles.find((item) => item.id === selectedMatch?.profileId),
-    [selectedMatch?.profileId],
-  );
-  const remoteConversation = useConversation(matchId);
-  const sendRemoteMessage = useSendMessage(matchId);
-  const retryKey = useRef<{ text: string; id: string } | null>(null);
-  const displayProfile = isBackendEnabled ? remoteConversation.data?.profile : profile;
-
-  const handleBack = () => {
-    if (navigation.goBack) navigation.goBack();
-    else navigation.navigate('MessagesHome');
-  };
+  const selected = matches.find((match) => match.id === matchId) ?? matches[0];
+  const profile = demoProfiles.find((item) => item.id === selected?.profileId);
 
   useEffect(() => {
-    if (selectedMatch && !isBackendEnabled) markMatchRead(selectedMatch.id);
-  }, [markMatchRead, selectedMatch]);
+    if (selected) markMatchRead(selected.id);
+  }, [markMatchRead, selected]);
 
-  useConversationRealtime(matchId);
+  const timeline = useMemo(() => {
+    if (!selected) return [];
+    return buildTimeline({
+      serverMessages: messages
+        .filter((message) => message.matchId === selected.id)
+        .map((message) => ({
+          id: message.id,
+          matchId: message.matchId,
+          senderId: message.sender === 'me' ? 'demo-me' : 'demo-them',
+          body: message.text,
+          createdAt: new Date(message.createdAt).toISOString(),
+          readAt: null,
+          clientMessageId: null,
+        })),
+      outbox: [],
+      requests: requests
+        .filter((request) => request.matchId === selected.id)
+        .map<CatchRequest>((request) => ({
+          id: request.id,
+          matchId: request.matchId,
+          senderId: 'demo-me',
+          receiverId: request.receiverProfileId,
+          intent: request.intent,
+          venue: request.venue,
+          timeOption: request.timeOption,
+          message: request.message,
+          status: request.status,
+          expiresAt: new Date(request.createdAt + 8 * 3_600_000).toISOString(),
+          createdAt: new Date(request.createdAt).toISOString(),
+        })),
+      userId: 'demo-me',
+    });
+  }, [messages, requests, selected]);
 
-  if (isBackendEnabled && !matchId) {
+  const goBack = () =>
+    navigation.goBack ? navigation.goBack() : navigation.navigate('MessagesHome');
+
+  if (!selected || !profile)
     return (
-      <View style={styles.container}>
-        <View style={styles.listHeader}>
-          <Pressable onPress={handleBack} accessibilityRole='button'>
-            <Text style={styles.back}>‹</Text>
-          </Pressable>
-          <BrandLogo size='medium' showTagline />
-          <Text style={styles.more}>♢</Text>
-        </View>
-        <View style={styles.empty}>
-          <Text style={styles.emptyIcon}>♡</Text>
-          <Text style={styles.emptyTitle}>Aucune conversation sélectionnée</Text>
-          <Text style={styles.emptyBody}>Choisis un match depuis la liste de tes messages.</Text>
-          <Pressable onPress={() => navigation.navigate('MessagesHome')} style={styles.primary}>
-            <Text style={styles.primaryText}>Voir mes messages</Text>
-          </Pressable>
-        </View>
-      </View>
-    );
-  }
-
-  if (isBackendEnabled && remoteConversation.isLoading) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.listHeader}>
-          <Pressable onPress={handleBack} accessibilityRole='button'>
-            <Text style={styles.back}>‹</Text>
-          </Pressable>
-          <BrandLogo size='medium' showTagline />
-          <Text style={styles.more}>♢</Text>
-        </View>
-        <View style={styles.empty}>
-          <ActivityIndicator size='large' color={colors.pink} />
-          <Text style={styles.emptyTitle}>Chargement de la conversation…</Text>
-        </View>
-      </View>
-    );
-  }
-
-  if (isBackendEnabled && remoteConversation.isError) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.listHeader}>
-          <Pressable onPress={handleBack} accessibilityRole='button'>
-            <Text style={styles.back}>‹</Text>
-          </Pressable>
-          <BrandLogo size='medium' showTagline />
-          <Text style={styles.more}>♢</Text>
-        </View>
-        <View style={styles.empty} accessibilityRole='alert'>
-          <Text style={styles.emptyIcon}>!</Text>
-          <Text style={styles.emptyTitle}>Conversation indisponible</Text>
-          <Text style={styles.emptyBody}>{describeError(remoteConversation.error).message}</Text>
-          <Pressable onPress={() => void remoteConversation.refetch()} style={styles.primary}>
-            <Text style={styles.primaryText}>Réessayer</Text>
-          </Pressable>
-        </View>
-      </View>
-    );
-  }
-
-  if (!isBackendEnabled && (!selectedMatch || !profile)) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.listHeader}>
-          <BrandLogo size='medium' showTagline />
-          <Text style={styles.more}>♢</Text>
-        </View>
-        <View style={styles.empty}>
+      <Shell onBack={goBack}>
+        <View style={styles.center}>
           <Text style={styles.emptyIcon}>♡</Text>
           <Text style={styles.emptyTitle}>Tes matchs apparaîtront ici</Text>
           <Text style={styles.emptyBody}>
@@ -135,215 +245,278 @@ export function ChatScreen({ navigation, route }: { navigation: Navigation; rout
             <Text style={styles.primaryText}>Découvrir des profils</Text>
           </Pressable>
         </View>
-      </View>
+      </Shell>
     );
-  }
 
-  if (!displayProfile) return null;
-  const conversation = isBackendEnabled
-    ? (remoteConversation.data?.messages ?? []).map((message) => ({
-        id: message.id,
-        text: message.text,
-        createdAt: new Date(message.createdAt).getTime(),
-        sender: message.senderId === displayProfile.id ? ('them' as const) : ('me' as const),
-      }))
-    : messages.filter((message) => message.matchId === selectedMatch!.id);
-  const pendingRequest =
-    !isBackendEnabled && selectedMatch
-      ? requests.find(
-          (request) => request.matchId === selectedMatch.id && request.status === 'pending',
-        )
-      : undefined;
-
-  const send = async () => {
-    const content = text.trim();
-    if (!content || sending) return;
-    setSending(true);
-    if (isBackendEnabled) {
-      // Retrying the same text reuses the same key, so the server stores the message once.
-      if (retryKey.current?.text !== content)
-        retryKey.current = { text: content, id: newClientMessageId() };
-      try {
-        await sendRemoteMessage.mutateAsync({
-          body: content,
-          clientMessageId: retryKey.current.id,
-        });
-        retryKey.current = null;
-        setText('');
-      } catch (error) {
-        // The text stays in the composer so nothing typed is lost; sending again is a safe retry.
-        Alert.alert('Message non envoyé', describeError(error).message);
-      } finally {
-        setSending(false);
-      }
-      return;
-    }
-    addMessage(selectedMatch!.id, 'me', content);
-    setText('');
+  const sendDemo = (text: string) => {
+    addMessage(selected.id, 'me', text);
     setTimeout(() => {
       addMessage(
-        selectedMatch!.id,
+        selected.id,
         'them',
-        content.toLowerCase().includes('bar')
+        text.toLowerCase().includes('bar')
           ? 'Carrément, ton plan me tente bien ✨'
           : 'Oui, avec plaisir ! On se capte ce soir ?',
       );
-      setSending(false);
     }, 650);
   };
 
   return (
+    <ChatView
+      profile={{
+        id: profile.id,
+        name: profile.name,
+        age: profile.age,
+        photo: profile.photo,
+        city: profile.city,
+      }}
+      subtitle='Mode démo · conversation simulée'
+      timeline={timeline}
+      userId='demo-me'
+      onBack={goBack}
+      onSend={(text) => {
+        sendDemo(text);
+        return null;
+      }}
+      onRetry={() => undefined}
+      onDiscard={() => undefined}
+      hasOlder={false}
+      loadingOlder={false}
+      onLoadOlder={() => undefined}
+      onRespond={() => undefined}
+      respondingId={undefined}
+      respondError={null}
+      refreshError={null}
+      onRefresh={() => undefined}
+      onCatchCta={() =>
+        goToDiscover(navigation, 'Invitation', {
+          matchId: selected.id,
+          profileId: profile.id,
+          profileName: profile.name,
+          profilePhoto: profile.photo,
+          venue: profile.venue,
+        })
+      }
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Shared presentation
+// ---------------------------------------------------------------------------------------
+function Shell({ onBack, children }: { onBack: () => void; children: React.ReactNode }) {
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <BackButton onPress={onBack} />
+      </View>
+      <View style={styles.shellBody}>{children}</View>
+    </View>
+  );
+}
+
+function BackButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole='button'
+      accessibilityLabel='Retour'
+      style={styles.iconButton}
+    >
+      <Text style={styles.back}>‹</Text>
+    </Pressable>
+  );
+}
+
+type ChatViewProps = {
+  profile: HeaderProfile;
+  subtitle: string;
+  timeline: TimelineItem[];
+  userId: string | undefined;
+  onBack: () => void;
+  onSend: (text: string) => string | null;
+  onRetry: (clientMessageId: string) => void;
+  onDiscard: (clientMessageId: string) => void;
+  hasOlder: boolean;
+  loadingOlder: boolean;
+  onLoadOlder: () => void;
+  onRespond: (request: CatchRequest, answer: InvitationAnswer) => void;
+  respondingId: string | undefined;
+  respondError: { id: string; message: string } | null;
+  refreshError: string | null;
+  onRefresh: () => void;
+  onCatchCta?: () => void;
+};
+
+function ChatView(props: ChatViewProps) {
+  const insets = useSafeAreaInsets();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { profile } = props;
+  const renderItem = ({ item }: { item: TimelineItem }) =>
+    item.kind === 'message' ? (
+      <MessageBubble item={item} onRetry={props.onRetry} onDiscard={props.onDiscard} />
+    ) : (
+      <InvitationCard
+        request={item.request}
+        userId={props.userId}
+        partnerName={profile.name}
+        onRespond={(answer) => props.onRespond(item.request, answer)}
+        responding={props.respondingId === item.request.id}
+        errorMessage={
+          props.respondError?.id === item.request.id ? props.respondError.message : null
+        }
+      />
+    );
+  const pendingInvitation = props.timeline.some(
+    (item) => item.kind === 'invitation' && item.request.status === 'pending',
+  );
+
+  return (
     <KeyboardAvoidingView
-      style={styles.keyboardAvoider}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.container}>
         <View style={styles.header}>
-          <Pressable onPress={handleBack} accessibilityRole='button'>
-            <Text style={styles.back}>‹</Text>
-          </Pressable>
-          <Image source={{ uri: displayProfile.photo }} style={styles.headerAvatar} />
-          <View style={styles.headerCopy}>
-            <BrandLogo size='small' />
-            <Text style={styles.title}>
-              {displayProfile.name}, {displayProfile.age}
-            </Text>
-            <Text style={styles.subtitle}>
-              {isBackendEnabled
-                ? displayProfile.venue
-                  ? `Plan partagé · ${displayProfile.venue}`
-                  : displayProfile.city
-                : 'Mode démo · conversation simulée'}
-            </Text>
-          </View>
-          <Text style={styles.more}>•••</Text>
-        </View>
-        <Pressable
-          onPress={() =>
-            goToDiscover(navigation, 'Invitation', {
-              matchId: isBackendEnabled ? matchId : selectedMatch?.id,
-              profileId: displayProfile.id,
-              profileName: displayProfile.name,
-              profilePhoto: displayProfile.photo,
-              venue: displayProfile.venue,
-            })
-          }
-          style={styles.catchCard}
-          accessibilityRole='button'
-        >
-          <Text style={styles.catchIcon}>✦</Text>
-          <View style={styles.catchCopy}>
-            <Text style={styles.catchTitle}>On se capte ce soir ?</Text>
-            <Text style={styles.catchBody}>
-              {pendingRequest ? 'Demande en attente de réponse' : 'Proposer un plan avec intention'}
-            </Text>
-          </View>
-          <Text style={styles.catchArrow}>›</Text>
-        </Pressable>
-        <ScrollView
-          ref={scrollRef}
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
-          contentContainerStyle={styles.messages}
-          keyboardShouldPersistTaps='handled'
-        >
-          <View style={styles.matchBanner}>
-            <Text style={styles.matchIcon}>♡</Text>
-            <View>
-              <Text style={styles.matchTitle}>
-                {isBackendEnabled ? 'Match récent' : 'Match · Démo'}
-              </Text>
-              <Text style={styles.matchBody}>Vous partagez peut-être la même soirée.</Text>
-            </View>
-          </View>
-          {conversation.length === 0 && (
-            <View style={styles.welcome}>
-              <Text style={styles.welcomeTitle}>Commence la conversation</Text>
-              <Text style={styles.welcomeText}>
-                “Salut, ton plan {displayProfile.venue ?? 'de ce soir'} me tente bien.”
-              </Text>
+          <BackButton onPress={props.onBack} />
+          {profile.photo ? (
+            <Image source={{ uri: profile.photo }} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatar, styles.avatarFallback]}>
+              <Text style={styles.avatarInitial}>{profile.name.slice(0, 1).toUpperCase()}</Text>
             </View>
           )}
-          {conversation.map((message) => (
-            <View
-              key={message.id}
-              style={[styles.messageWrap, message.sender === 'me' && styles.right]}
-            >
-              <View style={[styles.bubble, message.sender === 'me' && styles.bubbleRight]}>
-                <Text style={styles.messageText}>{message.text}</Text>
-              </View>
-              <Text style={styles.time}>
-                {new Date(message.createdAt).toLocaleTimeString('fr-FR', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-                {message.sender === 'me' ? ' · Envoyé' : ''}
-              </Text>
-            </View>
-          ))}
-        </ScrollView>
-        <View style={styles.composer}>
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            onSubmitEditing={() => void send()}
-            editable={!sending}
-            placeholder='Écris un message…'
-            placeholderTextColor={colors.muted}
-            style={styles.input}
-            returnKeyType='send'
-          />
+          <View style={styles.headerCopy}>
+            <Text style={styles.title} numberOfLines={1}>
+              {profile.name}, {profile.age}
+            </Text>
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {props.subtitle}
+            </Text>
+          </View>
           <Pressable
-            disabled={sending || !text.trim()}
-            onPress={() => void send()}
-            style={[styles.send, (!text.trim() || sending) && styles.sendDisabled]}
+            onPress={() => setMenuOpen(true)}
+            accessibilityRole='button'
+            accessibilityLabel='Options de la conversation : signaler ou bloquer'
+            style={styles.iconButton}
           >
-            <Text style={styles.sendText}>➤</Text>
+            <Text style={styles.more}>•••</Text>
           </Pressable>
         </View>
+        {props.onCatchCta ? (
+          <Pressable onPress={props.onCatchCta} style={styles.catchCard} accessibilityRole='button'>
+            <Text style={styles.catchIcon}>✦</Text>
+            <View style={styles.catchCopy}>
+              <Text style={styles.catchTitle}>On se capte ce soir ?</Text>
+              <Text style={styles.catchBody}>
+                {pendingInvitation
+                  ? 'Demande en attente de réponse'
+                  : 'Proposer un plan avec intention'}
+              </Text>
+            </View>
+            <Text style={styles.catchArrow}>›</Text>
+          </Pressable>
+        ) : null}
+        {props.refreshError ? (
+          <Pressable
+            onPress={props.onRefresh}
+            accessibilityRole='button'
+            style={styles.banner}
+            accessibilityLiveRegion='polite'
+          >
+            <Text style={styles.bannerText}>{props.refreshError} Touche pour réessayer.</Text>
+          </Pressable>
+        ) : null}
+        <FlatList
+          inverted
+          testID='message-list'
+          data={props.timeline}
+          keyExtractor={(item) => item.key}
+          renderItem={renderItem}
+          keyboardShouldPersistTaps='handled'
+          onEndReached={() => {
+            if (props.hasOlder && !props.loadingOlder) props.onLoadOlder();
+          }}
+          onEndReachedThreshold={0.4}
+          contentContainerStyle={styles.list}
+          ListFooterComponent={
+            <View>
+              {props.loadingOlder ? (
+                <ActivityIndicator color={colors.pink} style={styles.olderSpinner} />
+              ) : null}
+              {!props.hasOlder ? (
+                <View style={styles.matchBanner}>
+                  <Text style={styles.matchIcon}>♡</Text>
+                  <View style={styles.matchCopy}>
+                    <Text style={styles.matchTitle}>
+                      {isBackendEnabled ? 'Vous avez matché' : 'Match · Démo'}
+                    </Text>
+                    <Text style={styles.matchBody}>
+                      {props.timeline.length === 0
+                        ? `Dis bonjour à ${profile.name} : un message simple suffit.`
+                        : 'Début de votre conversation.'}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          }
+        />
+        <View style={{ paddingBottom: insets.bottom }}>
+          <Composer onSend={(text) => props.onSend(text)} />
+        </View>
       </View>
+      <SafetyMenu
+        visible={menuOpen}
+        profileId={profile.id}
+        profileName={profile.name}
+        onClose={() => setMenuOpen(false)}
+        onBlocked={props.onBack}
+      />
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  keyboardAvoider: { flex: 1 },
+  flex: { flex: 1 },
   container: { flex: 1, backgroundColor: colors.canvas, paddingTop: 28 },
-  listHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-  },
+  shellBody: { flex: 1, justifyContent: 'center' },
+  center: { alignItems: 'center', padding: spacing.xl, gap: 8 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: 15,
-    borderBottomWidth: 1,
+    paddingHorizontal: spacing.sm,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
   },
-  back: { color: colors.text, fontSize: 32, marginRight: 13 },
-  headerAvatar: {
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  back: { color: colors.text, fontSize: 32, lineHeight: 36 },
+  more: { color: colors.mutedStrong, fontSize: 20, letterSpacing: 1 },
+  avatar: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    marginRight: 10,
+    marginHorizontal: 8,
     borderColor: colors.pink,
     borderWidth: 1,
   },
+  avatarFallback: {
+    backgroundColor: colors.surfaceStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: { color: colors.text, fontSize: 18, fontWeight: '900' },
   headerCopy: { flex: 1 },
-  title: { color: colors.text, fontSize: 16, fontWeight: '900', marginTop: 2 },
-  subtitle: { color: colors.muted, fontSize: 10, marginTop: 3 },
-  more: { color: colors.mutedStrong, fontSize: 20, marginLeft: 'auto' },
+  title: { color: colors.text, fontSize: 17, fontWeight: '900' },
+  subtitle: { color: colors.mutedStrong, fontSize: 12, marginTop: 2 },
   catchCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    margin: spacing.lg,
+    margin: spacing.md,
     marginBottom: 0,
     padding: 12,
+    minHeight: 56,
     borderColor: colors.pinkSoft,
     borderWidth: 1,
     borderRadius: radius.md,
@@ -351,10 +524,18 @@ const styles = StyleSheet.create({
   },
   catchIcon: { color: colors.pink, fontSize: 22, marginRight: 10 },
   catchCopy: { flex: 1 },
-  catchTitle: { color: colors.text, fontSize: 12, fontWeight: '900' },
-  catchBody: { color: colors.muted, fontSize: 9, marginTop: 3 },
+  catchTitle: { color: colors.text, fontSize: 14, fontWeight: '900' },
+  catchBody: { color: colors.mutedStrong, fontSize: 12, marginTop: 3 },
   catchArrow: { color: colors.pink, fontSize: 24 },
-  messages: { padding: spacing.lg, paddingBottom: 25 },
+  banner: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.surface,
+  },
+  bannerText: { color: colors.goldLight, fontSize: 13 },
+  list: { paddingVertical: spacing.md },
+  olderSpinner: { marginVertical: 12 },
   matchBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -363,82 +544,25 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.md,
     padding: 12,
-    marginBottom: 18,
+    margin: spacing.lg,
   },
   matchIcon: { color: colors.pink, fontSize: 24, marginRight: 10 },
-  matchTitle: { color: colors.text, fontSize: 12, fontWeight: '700' },
-  matchBody: { color: colors.mutedStrong, fontSize: 9, marginTop: 3 },
-  welcome: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: 14,
-    marginBottom: 16,
-  },
-  welcomeTitle: { color: colors.text, fontSize: 12, fontWeight: '800' },
-  welcomeText: { color: colors.mutedStrong, fontSize: 12, lineHeight: 18, marginTop: 7 },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
+  matchCopy: { flex: 1 },
+  matchTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  matchBody: { color: colors.mutedStrong, fontSize: 13, marginTop: 3 },
   emptyIcon: { color: colors.pink, fontSize: 64 },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: 22,
-    fontWeight: '900',
-    textAlign: 'center',
-    marginTop: 15,
-  },
-  emptyBody: {
-    color: colors.muted,
-    fontSize: 13,
-    lineHeight: 19,
-    textAlign: 'center',
-    marginTop: 9,
-  },
+  emptyTitle: { color: colors.text, fontSize: 22, fontWeight: '900', textAlign: 'center' },
+  emptyBody: { color: colors.mutedStrong, fontSize: 15, lineHeight: 22, textAlign: 'center' },
   primary: {
+    minHeight: 48,
     backgroundColor: colors.pink,
     borderRadius: radius.pill,
     alignItems: 'center',
-    padding: 15,
-    marginTop: 20,
-    paddingHorizontal: 22,
-  },
-  primaryText: { color: colors.ivoryText, fontWeight: '900' },
-  messageWrap: { alignItems: 'flex-start', marginBottom: 12 },
-  right: { alignItems: 'flex-end' },
-  bubble: {
-    backgroundColor: colors.surfaceStrong,
-    maxWidth: '82%',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: radius.md,
-  },
-  bubbleRight: { backgroundColor: colors.magenta, borderBottomRightRadius: 4 },
-  messageText: { color: colors.text, fontSize: 13, lineHeight: 18 },
-  time: { color: colors.muted, fontSize: 9, marginTop: 4 },
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
-    backgroundColor: colors.canvas,
-  },
-  input: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    color: colors.text,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 12,
-  },
-  send: {
-    backgroundColor: colors.ivory,
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 8,
+    paddingHorizontal: 22,
+    marginTop: 12,
   },
-  sendDisabled: { opacity: 0.45 },
-  sendText: { color: colors.ivoryText, fontSize: 18 },
+  primaryText: { color: colors.text, fontWeight: '900', fontSize: 16 },
+  link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  linkText: { color: colors.pinkLight, fontWeight: '700', fontSize: 15 },
 });

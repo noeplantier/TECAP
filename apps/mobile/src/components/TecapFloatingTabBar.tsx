@@ -14,7 +14,14 @@ import { useAppStore } from '../state/useAppStore';
 import { background, colors, radius } from '../theme';
 import { NeonIcon, type NeonIconName } from './NeonIcon';
 
-type TabBarState = { index: number; routes: Array<{ key: string; name: string }> };
+type TabBarState = {
+  index: number;
+  routes: Array<{
+    key: string;
+    name: string;
+    state?: { index?: number; routes: Array<{ name: string }> };
+  }>;
+};
 type TabBarNavigation = { navigate: (name: string, params?: object) => void };
 type TabDefinition = {
   label: string;
@@ -70,6 +77,11 @@ export function TecapFloatingTabBar({
   useUnreadRealtime();
 
   const unreadCount = isBackendEnabled ? (remoteUnread.data ?? 0) : localUnread;
+  // Inside a conversation the composer needs the whole bottom of the screen.
+  const focusedRoute = state.routes[state.index];
+  const nested = focusedRoute?.state;
+  const nestedName = nested?.routes[nested.index ?? nested.routes.length - 1]?.name;
+  if (focusedRoute?.name === 'MessagesTab' && nestedName === 'Conversation') return null;
   return (
     <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       <View style={styles.capsule} accessibilityRole='tablist'>
@@ -95,7 +107,11 @@ export function TecapFloatingTabBar({
               }}
               accessibilityRole='tab'
               accessibilityState={{ selected: active }}
-              accessibilityLabel={item.label}
+              accessibilityLabel={
+                route.name === 'MessagesTab' && unreadCount > 0
+                  ? `${item.label}, ${unreadCount} message${unreadCount > 1 ? 's' : ''} non lu${unreadCount > 1 ? 's' : ''}`
+                  : item.label
+              }
               hitSlop={4}
               style={({ pressed }) => [
                 styles.tab,
@@ -216,15 +232,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -4,
     right: -9,
-    minWidth: 15,
-    height: 15,
-    borderRadius: 8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
     backgroundColor: colors.pink,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
-  badgeText: { color: colors.text, fontSize: 8, fontWeight: '800' },
+  badgeText: { color: colors.text, fontSize: 11, fontWeight: '800' },
   label: { fontSize: 9, includeFontPadding: false },
   labelActive: { fontWeight: '700' },
 });

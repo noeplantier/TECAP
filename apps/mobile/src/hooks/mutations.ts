@@ -7,7 +7,6 @@ import {
   publishStatus,
   removeStatus,
   savePrivateLocation,
-  sendMessage,
   updateOwnProfile,
   uploadProfilePhoto,
   type OwnProfileUpdate,
@@ -19,21 +18,6 @@ import { queryKeys } from './queryKeys';
  * caller can never show a success for something that was not saved. Cache invalidation lives
  * here, once, instead of being repeated in every screen.
  */
-
-export function useSendMessage(matchId: string | undefined) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { body: string; clientMessageId?: string }) =>
-      sendMessage({ matchId: matchId!, ...input }),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.conversation(matchId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.matches }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.unreadMessages }),
-      ]);
-    },
-  });
-}
 
 function useInvalidateStatus() {
   const queryClient = useQueryClient();
@@ -47,7 +31,10 @@ function useInvalidateStatus() {
 
 export function usePublishStatus() {
   const invalidate = useInvalidateStatus();
-  return useMutation({ mutationFn: publishStatus, onSuccess: invalidate });
+  return useMutation({
+    mutationFn: (input: Parameters<typeof publishStatus>[0]) => publishStatus(input),
+    onSuccess: invalidate,
+  });
 }
 
 export function useRemoveStatus() {
@@ -78,7 +65,7 @@ export function useUpdateOwnProfile() {
 export function useUploadProfilePhoto() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: uploadProfilePhoto,
+    mutationFn: (input: Parameters<typeof uploadProfilePhoto>[0]) => uploadProfilePhoto(input),
     onSuccess: (profile) => {
       queryClient.setQueryData(queryKeys.ownProfile, profile);
       void queryClient.invalidateQueries({ queryKey: queryKeys.selfSummary });
@@ -90,7 +77,7 @@ export function useUploadProfilePhoto() {
 export function useSavePrivateLocation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: savePrivateLocation,
+    mutationFn: (input: Parameters<typeof savePrivateLocation>[0]) => savePrivateLocation(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.discover }),
   });
 }
@@ -106,7 +93,7 @@ export function useDeletePrivateLocation() {
 export function useJoinWaitlist() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: joinRennesWaitlist,
+    mutationFn: (input: Parameters<typeof joinRennesWaitlist>[0]) => joinRennesWaitlist(input),
     onSuccess: (status) => queryClient.setQueryData(queryKeys.waitlist, status),
   });
 }
@@ -114,7 +101,7 @@ export function useJoinWaitlist() {
 export function useCreateOwnProfile() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: createOwnProfile,
+    mutationFn: (input: Parameters<typeof createOwnProfile>[0]) => createOwnProfile(input),
     onSuccess: (profile) => {
       queryClient.setQueryData(queryKeys.ownProfile, profile);
     },

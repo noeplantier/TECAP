@@ -4,6 +4,7 @@ export * from './client';
 export * from './errors';
 export * from './session';
 export * from './profiles';
+export * from './photos';
 export * from './discovery';
 export * from './chat';
 export * from './realtime';

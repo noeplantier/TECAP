@@ -12,7 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { demoPhotos, demoProfiles } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
-import { useSelfSummary } from '../hooks';
+import { usePhotoUrl, useSelfSummary } from '../hooks';
 import { goToMessages } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, glow, radius, spacing } from '../theme';
@@ -45,15 +45,14 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
   const city = useAppStore((state) => state.city);
   const demoName = useAppStore((state) => state.profileFirstName);
   const selfProfileQuery = useSelfSummary();
+  const selfRemotePhoto = usePhotoUrl(selfProfileQuery.data?.avatar_path);
 
   const demoMatched = isBackendEnabled
     ? undefined
     : (demoProfiles.find((profile) => profile.id === route?.params?.profileId) ?? demoProfiles[0]);
   const matchedName = route?.params?.profileName ?? demoMatched?.name ?? 'Votre match';
   const matchedPhoto = route?.params?.profilePhoto ?? demoMatched?.photo;
-  const selfPhoto = isBackendEnabled
-    ? (selfProfileQuery.data?.avatar_path ?? undefined)
-    : demoPhotos.alex;
+  const selfPhoto = isBackendEnabled ? selfRemotePhoto : demoPhotos.alex;
   const selfInitial = ((isBackendEnabled ? selfProfileQuery.data?.first_name : demoName) || 'T')
     .slice(0, 1)
     .toUpperCase();

@@ -1,4 +1,5 @@
 import { db, requireUserId } from './client';
+import { PROFILE_PHOTO_BUCKET } from './photos';
 
 export type OwnProfile = {
   first_name: string;
@@ -12,7 +13,10 @@ export type OwnProfile = {
 };
 
 export type OwnProfileUpdate = Partial<
-  Pick<OwnProfile, 'first_name' | 'city' | 'bio' | 'seeking' | 'discover_visible'> & {
+  Pick<
+    OwnProfile,
+    'first_name' | 'city' | 'bio' | 'seeking' | 'discover_visible' | 'avatar_path'
+  > & {
     city_slug: string | null;
   }
 >;
@@ -87,8 +91,7 @@ export async function fetchSelfSummary(): Promise<{
   return data;
 }
 
-// Photo storage. Bucket and URL handling change with the private-bucket migration (Lot 2).
-const PROFILE_PHOTO_BUCKET = 'tecap-profile-photos';
+// Photo storage: private bucket, the profile stores the object path (never a public URL).
 export const MAX_PROFILE_PHOTO_BYTES = 8 * 1024 * 1024;
 const PROFILE_PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -98,22 +101,6 @@ export class PhotoUploadError extends Error {
     super(message);
     this.name = 'PhotoUploadError';
   }
-}
-
-export function resolveProfilePhoto(value: string | null | undefined): string | undefined {
-  if (!value) return undefined;
-  if (/^(https?:|blob:|data:|file:)/i.test(value)) return value;
-  const path = value.replace(new RegExp(`^${PROFILE_PHOTO_BUCKET}/`), '');
-  return db().storage.from(PROFILE_PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
-}
-
-function profilePhotoObjectPath(value: string | null | undefined) {
-  if (!value) return null;
-  const marker = `/storage/v1/object/public/${PROFILE_PHOTO_BUCKET}/`;
-  const markerIndex = value.indexOf(marker);
-  if (markerIndex < 0) return null;
-  const encodedPath = value.slice(markerIndex + marker.length).split('?')[0];
-  return encodedPath ? decodeURIComponent(encodedPath) : null;
 }
 
 /**
@@ -141,31 +128,23 @@ export async function uploadProfilePhoto(input: {
   const { data: uploaded, error: uploadError } = await storage.upload(objectPath, blob, {
     cacheControl: '3600',
     contentType,
-    upsert: true,
+    upsert: false,
   });
   if (uploadError) {
     if (/bucket.*(not found|does not exist)|not found.*bucket/i.test(uploadError.message))
       throw new PhotoUploadError('Stockage photo non configuré. Applique les migrations Supabase.');
     throw uploadError;
   }
-  const publicUrl = storage.getPublicUrl(uploaded.path).data.publicUrl;
   let profile: OwnProfile;
   try {
-    const { data, error } = await db()
-      .from('profiles')
-      .update({ avatar_path: publicUrl })
-      .eq('id', userId)
-      .select(OWN_PROFILE_SELECT)
-      .single();
-    if (error) throw error;
-    profile = data as OwnProfile;
+    profile = await updateOwnProfile({ avatar_path: uploaded.path });
   } catch (error) {
-    await storage.remove([uploaded.path]);
+    await storage.remove([uploaded.path]).catch(() => undefined);
     throw error;
   }
-  const previousPath = profilePhotoObjectPath(input.previousAvatar);
-  if (previousPath?.startsWith(`${userId}/`) && previousPath !== uploaded.path) {
-    await storage.remove([previousPath]).catch(() => undefined);
+  const previous = input.previousAvatar;
+  if (previous && previous.startsWith(`${userId}/`) && previous !== uploaded.path) {
+    await storage.remove([previous]).catch(() => undefined);
   }
   return profile;
 }

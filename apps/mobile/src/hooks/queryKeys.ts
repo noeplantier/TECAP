@@ -2,6 +2,7 @@
 export const queryKeys = {
   ownProfile: ['own-profile'] as const,
   selfSummary: ['self-summary'] as const,
+  photoUrl: (path: string | null | undefined) => ['photo-url', path] as const,
   discover: ['discover-profiles'] as const,
   matches: ['backend-matches'] as const,
   conversation: (matchId: string | undefined) => ['backend-conversation', matchId] as const,

@@ -18,14 +18,8 @@ import { isBackendEnabled } from '../lib/runtime';
 import { BrandLogo } from '../components/BrandLogo';
 import { requestPushPermissionAndRegister, triggerDemoNotification } from '../lib/notifications';
 import { goToOutings } from '../navigation/routes';
-import { useOwnProfile, useUpdateOwnProfile, useUploadProfilePhoto } from '../hooks';
-import {
-  describeError,
-  PhotoUploadError,
-  resolveProfilePhoto,
-  signOut,
-  MAX_PROFILE_PHOTO_BYTES,
-} from '../services';
+import { useOwnProfile, usePhotoUrl, useUpdateOwnProfile, useUploadProfilePhoto } from '../hooks';
+import { describeError, PhotoUploadError, signOut, MAX_PROFILE_PHOTO_BYTES } from '../services';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void };
 type EditableField = 'first_name' | 'city' | 'bio' | 'seeking';
@@ -112,9 +106,8 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
       ).length,
     [values.first_name, values.city, values.bio, values.seeking],
   );
-  const avatarUri = isBackendEnabled
-    ? resolveProfilePhoto(profile?.avatar_path)
-    : (demoPhoto ?? undefined);
+  const remoteAvatar = usePhotoUrl(isBackendEnabled ? profile?.avatar_path : null);
+  const avatarUri = isBackendEnabled ? remoteAvatar : (demoPhoto ?? undefined);
   const setDemoValue = (field: EditableField, value: string) =>
     updateDemo(
       field === 'first_name'

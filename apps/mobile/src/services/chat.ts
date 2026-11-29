@@ -1,6 +1,7 @@
 import type { Tables } from '@tecap/supabase-types';
 import type { DemoProfile } from '../lib/demo';
 import { db, requireUserId } from './client';
+import { attachSignedPhotos } from './photos';
 import { subscribeToTable } from './realtime';
 
 export type MatchSummary = {
@@ -90,7 +91,7 @@ export async function fetchMatches(): Promise<MatchSummary[]> {
   for (const message of messages ?? [])
     if (!lastMessageByMatch.has(message.match_id))
       lastMessageByMatch.set(message.match_id, message);
-  return matches
+  const summaries = matches
     .slice()
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .flatMap((match) => {
@@ -111,6 +112,8 @@ export async function fetchMatches(): Promise<MatchSummary[]> {
         },
       ];
     });
+  const signedProfiles = await attachSignedPhotos(summaries.map((summary) => summary.profile));
+  return summaries.map((summary, index) => ({ ...summary, profile: signedProfiles[index]! }));
 }
 
 export async function fetchConversation(matchId: string): Promise<Conversation> {
@@ -130,9 +133,10 @@ export async function fetchConversation(matchId: string): Promise<Conversation> 
   if (!profile) throw new Error('Conversation inaccessible.');
   const { error: readError } = await db().rpc('mark_conversation_read', { p_match_id: matchId });
   if (readError) throw readError;
+  const [signedProfile] = await attachSignedPhotos([matchProfileToCard(profile)]);
   return {
     id: matchId,
-    profile: matchProfileToCard(profile),
+    profile: signedProfile!,
     messages: (messages ?? [])
       .slice()
       .reverse()

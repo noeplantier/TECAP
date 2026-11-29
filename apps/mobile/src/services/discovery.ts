@@ -1,5 +1,6 @@
 import type { DemoProfile } from '../lib/demo';
 import { db } from './client';
+import { attachSignedPhotos } from './photos';
 
 type DiscoveryCandidate = {
   profile_id: string;
@@ -53,7 +54,7 @@ export async function fetchDiscoverProfiles(city?: string): Promise<DemoProfile[
   });
   if (error) throw error;
   if (!Array.isArray(data)) return [];
-  return (data as DiscoveryCandidate[]).map(candidateToProfile);
+  return attachSignedPhotos((data as DiscoveryCandidate[]).map(candidateToProfile));
 }
 
 export type SwipeDirection = 'like' | 'pass';

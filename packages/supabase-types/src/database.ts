@@ -48,6 +48,7 @@ type LaunchArea = {
   center_lng: number;
   initial_radius_km: number;
   is_open: boolean;
+  waitlist_threshold: number;
   created_at: string;
 };
 type Preinscription = Base & {
@@ -122,6 +123,7 @@ type CatchRequest = Base & {
   alternative_message_optional: string | null;
   expires_at: string;
   responded_at: string | null;
+  client_request_id: string | null;
 };
 type Notification = Base & {
   user_id: string;
@@ -252,6 +254,41 @@ export type Database = {
       is_staff_or_admin: { Args: Record<string, never>; Returns: boolean };
       get_points_of_interest: {
         Args: { p_city_slug?: string; p_category?: string; p_limit?: number };
+        Returns: Json;
+      };
+      block_profile: { Args: { p_target: string }; Returns: undefined };
+      unblock_profile: { Args: { p_target: string }; Returns: undefined };
+      report_profile: {
+        Args: { p_target: string; p_reason: string; p_details?: string; p_message_id?: string };
+        Returns: string;
+      };
+      send_catch_request: {
+        Args: {
+          p_match_id: string;
+          p_intent: string;
+          p_venue?: string;
+          p_time_option?: string;
+          p_message?: string;
+          p_client_request_id?: string;
+        };
+        Returns: Json;
+      };
+      respond_to_catch_request: {
+        Args: { p_request_id: string; p_status: string; p_alternative_message?: string };
+        Returns: Json;
+      };
+      list_catch_requests: { Args: { p_match_id?: string }; Returns: Json };
+      expire_catch_requests: { Args: Record<string, never>; Returns: number };
+      delete_own_account: { Args: Record<string, never>; Returns: undefined };
+      get_zone_waitlist_status: { Args: { p_city_slug: string }; Returns: Json };
+      join_zone_waitlist: {
+        Args: {
+          p_city_slug: string;
+          p_first_name: string;
+          p_age: number;
+          p_email: string;
+          p_consent: boolean;
+        };
         Returns: Json;
       };
       get_rennes_waitlist_status: { Args: Record<string, never>; Returns: Json };

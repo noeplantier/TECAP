@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrandLogo } from '../components/BrandLogo';
-import { fetchBackendNotifications, markBackendNotificationsRead } from '../lib/backend';
+import { ErrorState, LoadingState } from '../components/StateViews';
+import { useMarkNotificationsRead, useNotifications, useNotificationsRealtime } from '../hooks';
 import { isBackendEnabled } from '../lib/runtime';
-import { presentLocalNotification, subscribeToBackendNotifications } from '../lib/notifications';
+import { presentLocalNotification } from '../lib/notifications';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing } from '../theme';
 
@@ -22,12 +22,8 @@ type NotificationItem = {
 export function NotificationsScreen({ navigation }: { navigation: Navigation }) {
   const localNotifications = useAppStore((state) => state.notifications);
   const markNotificationsRead = useAppStore((state) => state.markNotificationsRead);
-  const queryClient = useQueryClient();
-  const remoteNotifications = useQuery({
-    queryKey: ['backend-notifications'],
-    queryFn: fetchBackendNotifications,
-    enabled: isBackendEnabled,
-  });
+  const remoteNotifications = useNotifications();
+  const markRemoteRead = useMarkNotificationsRead();
   const notifications: NotificationItem[] = useMemo(
     () =>
       isBackendEnabled
@@ -55,32 +51,24 @@ export function NotificationsScreen({ navigation }: { navigation: Navigation }) 
     [localNotifications, remoteNotifications.data],
   );
 
+  useNotificationsRealtime((notification) => {
+    if (!notification) return;
+    void presentLocalNotification({
+      type: notification.type as 'match' | 'message' | 'catch' | 'system',
+      title: notification.title,
+      body: notification.body,
+      data:
+        typeof notification.data === 'object' && notification.data !== null
+          ? (notification.data as { matchId?: string; requestId?: string; route?: string })
+          : undefined,
+    });
+  });
+
+  const markRemoteReadMutate = markRemoteRead.mutate;
   useEffect(() => {
-    if (isBackendEnabled) {
-      void markBackendNotificationsRead().then(() =>
-        queryClient.invalidateQueries({ queryKey: ['backend-notifications'] }),
-      );
-      let cleanup: (() => void) | undefined;
-      void subscribeToBackendNotifications((notification) => {
-        void queryClient.invalidateQueries({ queryKey: ['backend-notifications'] });
-        if (notification) {
-          void presentLocalNotification({
-            type: notification.type as 'match' | 'message' | 'catch' | 'system',
-            title: notification.title,
-            body: notification.body,
-            data:
-              typeof notification.data === 'object' && notification.data !== null
-                ? (notification.data as { matchId?: string; requestId?: string; route?: string })
-                : undefined,
-          });
-        }
-      }).then((unsubscribe) => {
-        cleanup = unsubscribe;
-      });
-      return () => cleanup?.();
-    }
-    markNotificationsRead();
-  }, [markNotificationsRead, queryClient]);
+    if (isBackendEnabled) markRemoteReadMutate();
+    else markNotificationsRead();
+  }, [markNotificationsRead, markRemoteReadMutate]);
 
   const openNotification = (item: NotificationItem) => {
     if (item.data?.matchId) {
@@ -111,7 +99,15 @@ export function NotificationsScreen({ navigation }: { navigation: Navigation }) 
       </View>
       <Text style={styles.title}>Notifications</Text>
       <Text style={styles.subtitle}>Tes matchs, messages et plans de soirée au même endroit.</Text>
-      {notifications.length === 0 ? (
+      {isBackendEnabled && remoteNotifications.isLoading && notifications.length === 0 ? (
+        <LoadingState label='Chargement des notifications…' />
+      ) : isBackendEnabled && remoteNotifications.isError && notifications.length === 0 ? (
+        <ErrorState
+          error={remoteNotifications.error}
+          title='Notifications indisponibles'
+          onRetry={() => void remoteNotifications.refetch()}
+        />
+      ) : notifications.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyIcon}>✦</Text>
           <Text style={styles.emptyTitle}>Tout est calme pour l’instant</Text>

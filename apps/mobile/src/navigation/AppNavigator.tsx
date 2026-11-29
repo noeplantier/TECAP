@@ -9,7 +9,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { AuthScreen } from '../screens/AuthScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { DiscoverScreen } from '../screens/DiscoverScreen';
@@ -35,7 +35,13 @@ import {
   WhoLikedMeScreen,
   RennesWaitlistScreen,
 } from '../screens/CommunityScreens';
-import { useAppStore } from '../state/useAppStore';
+import { ErrorState, LoadingState } from '../components/StateViews';
+import { useOwnProfile } from '../hooks';
+import { isBackendEnabled, isMisconfigured } from '../lib/runtime';
+import { ConfigErrorScreen } from '../screens/ConfigErrorScreen';
+import { ProfileSetupScreen } from '../screens/ProfileSetupScreen';
+import { signOut } from '../services';
+import { useSession } from '../state/SessionProvider';
 import { colors } from '../theme';
 import { TecapFloatingTabBar } from '../components/TecapFloatingTabBar';
 import { TECAP_TAB_ORDER } from './tabConfig';
@@ -267,10 +273,40 @@ function MainTabs() {
   );
 }
 
+function Splash() {
+  return (
+    <View style={styles.center}>
+      <Text style={styles.wordmark}>TÉCAP</Text>
+    </View>
+  );
+}
+
+/** Backend mode only: a signed-in account must have a profile before it reaches the tabs. */
+function ProfileGate() {
+  const profile = useOwnProfile();
+  const leave = () => {
+    void signOut().catch(() => undefined);
+  };
+  if (profile.isLoading) return <LoadingState label='Chargement de ton profil…' />;
+  if (profile.isError)
+    return (
+      <View style={styles.center}>
+        <ErrorState
+          error={profile.error}
+          title='Profil indisponible'
+          onRetry={() => void profile.refetch()}
+        />
+      </View>
+    );
+  if (!profile.data) return <ProfileSetupScreen onSignOut={leave} />;
+  return <MainTabs />;
+}
+
 export function AppNavigator() {
-  const isAuthenticated = useAppStore((state) => state.isAuthenticated);
+  const session = useSession();
+  const isSignedIn = session.status === 'signedIn';
   useEffect(() => {
-    if (!isAuthenticated || Platform.OS === 'web') return;
+    if (!isSignedIn || Platform.OS === 'web') return;
     const responseSubscription = Notifications.addNotificationResponseReceivedListener(
       (response) => {
         const data = response.notification.request.content.data;
@@ -287,7 +323,9 @@ export function AppNavigator() {
       );
     });
     return () => responseSubscription.remove();
-  }, [isAuthenticated]);
+  }, [isSignedIn]);
+  if (isMisconfigured) return <ConfigErrorScreen />;
+  if (session.status === 'loading') return <Splash />;
   return (
     <NavigationContainer
       ref={navigationRef}
@@ -295,13 +333,23 @@ export function AppNavigator() {
       theme={navigationTheme}
     >
       <RootStack.Navigator screenOptions={{ headerShown: false }}>
-        {!isAuthenticated ? (
+        {!isSignedIn ? (
           <RootStack.Screen name='Auth' component={AuthScreen} />
         ) : (
-          <RootStack.Screen name='MainTabs' component={MainTabs} />
+          <RootStack.Screen name='MainTabs' component={isBackendEnabled ? ProfileGate : MainTabs} />
         )}
         <RootStack.Screen name='RennesWaitlist' component={RennesWaitlistScreen} />
       </RootStack.Navigator>
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.canvas,
+  },
+  wordmark: { color: colors.gold, fontSize: 24, fontWeight: '900', letterSpacing: 3 },
+});

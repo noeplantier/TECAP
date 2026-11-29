@@ -1,21 +1,13 @@
 import { useCallback } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
 import { BrandLogo } from '../components/BrandLogo';
-import { fetchBackendMatches } from '../lib/backend';
-import { supabase } from '../lib/supabase';
+import { ErrorState, LoadingState } from '../components/StateViews';
+import { useMatches } from '../hooks';
 import { demoProfiles } from '../lib/demo';
 import { goToDiscover } from '../navigation/routes';
 import { isBackendEnabled } from '../lib/runtime';
+import { useSession } from '../state/SessionProvider';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing } from '../theme';
 
@@ -37,19 +29,8 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
   const matches = useAppStore((state) => state.matches);
   const messages = useAppStore((state) => state.messages);
   const requests = useAppStore((state) => state.catchRequests);
-  const currentUser = useQuery({
-    queryKey: ['chat-list-current-user'],
-    queryFn: async () => {
-      const { data } = await supabase.auth.getUser();
-      return data.user?.id ?? null;
-    },
-    enabled: isBackendEnabled,
-  });
-  const remoteMatches = useQuery({
-    queryKey: ['backend-matches'],
-    queryFn: fetchBackendMatches,
-    enabled: isBackendEnabled,
-  });
+  const currentUserId = useSession().userId;
+  const remoteMatches = useMatches();
   const refetchMatches = remoteMatches.refetch;
 
   useFocusEffect(
@@ -72,9 +53,7 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
         lastAt: match.lastMessage ? new Date(match.lastMessage.createdAt).getTime() : null,
         text: match.lastMessage?.text ?? null,
         sent:
-          match.lastMessage && currentUser.data
-            ? match.lastMessage.senderId === currentUser.data
-            : null,
+          match.lastMessage && currentUserId ? match.lastMessage.senderId === currentUserId : null,
       }))
     : matches.flatMap((match) => {
         const profile = demoProfiles.find((item) => item.id === match.profileId);
@@ -126,23 +105,13 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
       </View>
       <Text style={styles.title}>Tes conversations</Text>
       {isBackendEnabled && remoteMatches.isLoading && !hasMatches ? (
-        <View style={styles.empty}>
-          <ActivityIndicator size='large' color={colors.pink} />
-          <Text style={styles.emptyTitle}>Chargement des conversations…</Text>
-        </View>
+        <LoadingState label='Chargement des conversations…' />
       ) : isBackendEnabled && remoteMatches.isError && !hasMatches ? (
-        <View style={styles.empty} accessibilityRole='alert'>
-          <Text style={styles.emptyIcon}>!</Text>
-          <Text style={styles.emptyTitle}>Conversations indisponibles</Text>
-          <Text style={styles.emptyBody}>
-            {remoteMatches.error instanceof Error
-              ? remoteMatches.error.message
-              : 'Impossible de récupérer tes matchs.'}
-          </Text>
-          <Pressable onPress={() => void remoteMatches.refetch()} style={styles.primary}>
-            <Text style={styles.primaryText}>Réessayer</Text>
-          </Pressable>
-        </View>
+        <ErrorState
+          error={remoteMatches.error}
+          title='Conversations indisponibles'
+          onRetry={() => void remoteMatches.refetch()}
+        />
       ) : !hasMatches ? (
         <View style={styles.empty}>
           <Text style={styles.emptyIcon}>⌁</Text>

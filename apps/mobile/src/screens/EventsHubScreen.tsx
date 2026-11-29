@@ -9,17 +9,16 @@ import {
   View,
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
-import {
-  fetchBackendEvents,
-  fetchBackendLaunchAreas,
-  fetchBackendPointsOfInterest,
-  fetchBackendProfiles,
-  fetchBackendStatus,
-} from '../lib/backend';
 import { demoPhotos, demoProfiles, demoVenues } from '../lib/demo';
 import { demoPois, SAINT_BRIEUC_CENTER, type TecapPoi } from '../lib/mapData';
 import { MapCanvas } from '../components/MapCanvas';
+import {
+  useDiscoverProfiles,
+  useEvents,
+  useLaunchAreas,
+  useOwnStatus,
+  usePointsOfInterest,
+} from '../hooks';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToDiscover, navigateToTab, TAB_ROUTES } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
@@ -45,36 +44,14 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
   const isFocused = useIsFocused();
   const city = useAppStore((state) => state.city);
   const outingStatus = useAppStore((state) => state.outingStatus);
-  const remoteStatus = useQuery({
-    queryKey: ['backend-evening-status'],
-    queryFn: fetchBackendStatus,
-    enabled: isBackendEnabled,
-  });
-  const remoteProfiles = useQuery({
-    queryKey: ['discover-profiles', isBackendEnabled],
-    queryFn: () => fetchBackendProfiles(),
-    enabled: isBackendEnabled,
-  });
-  const remoteEvents = useQuery({
-    queryKey: ['backend-events'],
-    queryFn: fetchBackendEvents,
-    enabled: isBackendEnabled,
-  });
-  const launchAreasQuery = useQuery({
-    queryKey: ['backend-launch-areas'],
-    queryFn: fetchBackendLaunchAreas,
-    enabled: isBackendEnabled,
-    staleTime: 10 * 60_000,
-  });
+  const remoteStatus = useOwnStatus();
+  const remoteProfiles = useDiscoverProfiles();
+  const remoteEvents = useEvents();
+  const launchAreasQuery = useLaunchAreas();
   const activeArea =
     launchAreasQuery.data?.find((area) => area.name === city) ?? launchAreasQuery.data?.[0];
   const citySlug = activeArea?.slug ?? toCitySlug(city);
-  const poisQuery = useQuery({
-    queryKey: ['backend-points-of-interest', citySlug],
-    queryFn: () => fetchBackendPointsOfInterest(citySlug),
-    enabled: isBackendEnabled,
-    staleTime: 5 * 60_000,
-  });
+  const poisQuery = usePointsOfInterest(citySlug);
 
   const backendMarkers: TecapPoi[] = useMemo(
     () =>

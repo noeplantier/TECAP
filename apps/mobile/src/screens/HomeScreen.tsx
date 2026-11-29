@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useQuery } from '@tanstack/react-query';
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -24,7 +23,7 @@ import {
   getEveningReminderEnabled,
   scheduleEveningReminder,
 } from '../lib/notifications';
-import { fetchBackendNotifications, fetchBackendProfiles } from '../lib/backend';
+import { useDiscoverProfiles, useNotifications } from '../hooks';
 import { demoPhotos, demoProfiles, type DemoProfile } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToDiscover, goToOutings } from '../navigation/routes';
@@ -84,12 +83,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
   const localUnreadNotifications = useAppStore(
     (state) => state.notifications.filter((notification) => !notification.read).length,
   );
-  const remoteNotifications = useQuery({
-    queryKey: ['backend-notifications'],
-    queryFn: fetchBackendNotifications,
-    enabled: isBackendEnabled,
-    staleTime: 30_000,
-  });
+  const remoteNotifications = useNotifications();
   const unreadNotifications = isBackendEnabled
     ? (remoteNotifications.data ?? []).filter((item) => item.read_at === null).length
     : localUnreadNotifications;
@@ -99,12 +93,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
   const [reminderBusy, setReminderBusy] = useState(false);
   const [reminderFeedback, setReminderFeedback] = useState<string | null>(null);
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  const remoteProfiles = useQuery({
-    queryKey: ['discover-profiles', isBackendEnabled],
-    queryFn: () => fetchBackendProfiles(),
-    enabled: isBackendEnabled,
-    staleTime: 30_000,
-  });
+  const remoteProfiles = useDiscoverProfiles();
   const activeMembers = useMemo(
     () =>
       (isBackendEnabled ? (remoteProfiles.data ?? []) : demoProfiles).filter((profile) =>

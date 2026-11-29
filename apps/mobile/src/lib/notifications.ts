@@ -1,8 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { registerBackendPushToken } from './backend';
-import type { BackendNotification } from './backend';
-import { supabase } from './supabase';
+import { registerPushToken } from '../services';
 import { useAppStore } from '../state/useAppStore';
 
 export type NotificationPayload = {
@@ -44,7 +42,7 @@ export async function requestPushPermissionAndRegister() {
   try {
     const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
     const token = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
-    await registerBackendPushToken({
+    await registerPushToken({
       provider: 'expo',
       token: token.data,
       platform: Platform.OS === 'ios' ? 'ios' : 'android',
@@ -147,27 +145,4 @@ export async function cancelEveningReminder() {
     reminders.map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
   );
   return { status: 'disabled' as const };
-}
-
-export async function subscribeToBackendNotifications(
-  onInsert: (notification?: BackendNotification) => void,
-) {
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return () => undefined;
-  const channel = supabase
-    .channel(`tecap-notifications-${data.user.id}`)
-    .on(
-      'postgres_changes',
-      {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'notifications',
-        filter: `user_id=eq.${data.user.id}`,
-      },
-      (payload) => onInsert(payload.new as BackendNotification),
-    )
-    .subscribe();
-  return () => {
-    void supabase.removeChannel(channel);
-  };
 }

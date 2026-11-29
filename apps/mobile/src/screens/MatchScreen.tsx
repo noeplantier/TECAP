@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -13,7 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { demoPhotos, demoProfiles } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
-import { supabase } from '../lib/supabase';
+import { useSelfSummary } from '../hooks';
 import { goToMessages } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, glow, radius, spacing } from '../theme';
@@ -45,21 +44,7 @@ const celebration = [
 export function MatchScreen({ navigation, route }: { navigation: Navigation; route?: MatchRoute }) {
   const city = useAppStore((state) => state.city);
   const demoName = useAppStore((state) => state.profileFirstName);
-  const selfProfileQuery = useQuery({
-    queryKey: ['match-self-profile'],
-    queryFn: async () => {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) return null;
-      const { data } = await supabase
-        .from('profiles')
-        .select('first_name, avatar_path')
-        .eq('id', auth.user.id)
-        .maybeSingle();
-      return data;
-    },
-    enabled: isBackendEnabled,
-    staleTime: 5 * 60_000,
-  });
+  const selfProfileQuery = useSelfSummary();
 
   const demoMatched = isBackendEnabled
     ? undefined

@@ -9,7 +9,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -22,7 +21,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import type { DemoProfile } from '../lib/seedProfiles';
 import { demoProfiles } from '../lib/demo';
-import { fetchBackendEntitlements, fetchBackendProfiles, recordBackendSwipe } from '../lib/backend';
+import { useDiscoverProfiles, useEntitlements, useRecordSwipe } from '../hooks';
+import { describeError } from '../services';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToShop } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
@@ -37,7 +37,6 @@ type SwipeDirection = 'like' | 'pass';
 export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
   const { width, height } = useWindowDimensions();
   const swipeThreshold = Math.min(140, Math.max(72, width * 0.28));
-  const queryClient = useQueryClient();
   const [index, setIndex] = useState(0);
   const [swiping, setSwiping] = useState(false);
   const [backendSwipedIds, setBackendSwipedIds] = useState<string[]>([]);
@@ -52,17 +51,9 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
   const likesRemaining = useAppStore((state) => state.likesRemaining());
   const likeProfile = useAppStore((state) => state.likeProfile);
   const passProfile = useAppStore((state) => state.passProfile);
-  const remoteProfiles = useQuery({
-    queryKey: ['discover-profiles', isBackendEnabled],
-    queryFn: () => fetchBackendProfiles(),
-    enabled: isBackendEnabled,
-  });
-  const entitlementsQuery = useQuery({
-    queryKey: ['backend-entitlements'],
-    queryFn: fetchBackendEntitlements,
-    enabled: isBackendEnabled,
-    staleTime: 60_000,
-  });
+  const remoteProfiles = useDiscoverProfiles();
+  const entitlementsQuery = useEntitlements();
+  const swipeMutation = useRecordSwipe();
   const isPremium = isBackendEnabled
     ? (entitlementsQuery.data?.premium ?? false)
     : subscription === 'premium';
@@ -133,7 +124,7 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
         });
       try {
         if (isBackendEnabled) {
-          const result = await recordBackendSwipe(profile.id, direction);
+          const result = await swipeMutation.mutateAsync({ profileId: profile.id, direction });
           if (!result.allowed) {
             resetSwipe();
             goToShop(navigation);
@@ -144,7 +135,6 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
           setSwiping(false);
           translateX.value = 0;
           if (result.matched) {
-            void queryClient.invalidateQueries({ queryKey: ['backend-matches'] });
             openMatch(result.matchId);
           }
           return;
@@ -173,13 +163,10 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
         translateX.value = 0;
       } catch (error) {
         resetSwipe();
-        Alert.alert(
-          'Action indisponible',
-          error instanceof Error ? error.message : 'Réessaie dans un instant.',
-        );
+        Alert.alert('Action indisponible', describeError(error).message);
       }
     },
-    [likeProfile, navigation, passProfile, queryClient, resetSwipe, translateX],
+    [likeProfile, navigation, passProfile, resetSwipe, swipeMutation, translateX],
   );
 
   const swipe = useCallback(
@@ -259,11 +246,7 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
         <View style={styles.empty} accessibilityRole='alert'>
           <Text style={styles.emptyIcon}>!</Text>
           <Text style={styles.emptyTitle}>Profils indisponibles</Text>
-          <Text style={styles.emptyBody}>
-            {remoteProfiles.error instanceof Error
-              ? remoteProfiles.error.message
-              : 'Impossible de charger les profils pour le moment.'}
-          </Text>
+          <Text style={styles.emptyBody}>{describeError(remoteProfiles.error).message}</Text>
           <Pressable onPress={() => void remoteProfiles.refetch()} style={styles.emptyButton}>
             <Text style={styles.emptyButtonText}>Réessayer</Text>
           </Pressable>

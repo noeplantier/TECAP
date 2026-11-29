@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, TextInput } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrandLogo } from '../components/BrandLogo';
 import {
-  fetchBackendLaunchAreas,
-  fetchBackendPointsOfInterest,
-  fetchBackendStatus,
-  publishBackendStatus,
-  removeBackendStatus,
-} from '../lib/backend';
+  useLaunchAreas,
+  useOwnStatus,
+  usePointsOfInterest,
+  usePublishStatus,
+  useRemoveStatus,
+} from '../hooks';
+import { describeError } from '../services';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToDiscover } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
@@ -79,27 +79,14 @@ export function EveningStatusScreen({
   const outingStatus = useAppStore((state) => state.outingStatus);
   const publishOutingStatus = useAppStore((state) => state.publishOutingStatus);
   const removeOutingStatus = useAppStore((state) => state.removeOutingStatus);
-  const queryClient = useQueryClient();
-  const remoteStatus = useQuery({
-    queryKey: ['backend-evening-status'],
-    queryFn: fetchBackendStatus,
-    enabled: isBackendEnabled,
-  });
-  const launchAreasQuery = useQuery({
-    queryKey: ['backend-launch-areas'],
-    queryFn: fetchBackendLaunchAreas,
-    enabled: isBackendEnabled,
-    staleTime: 10 * 60_000,
-  });
+  const publishRemote = usePublishStatus();
+  const removeRemote = useRemoveStatus();
+  const remoteStatus = useOwnStatus();
+  const launchAreasQuery = useLaunchAreas();
   const activeArea =
     launchAreasQuery.data?.find((area) => area.name === city) ?? launchAreasQuery.data?.[0];
   const citySlug = activeArea?.slug ?? toCitySlug(city);
-  const poisQuery = useQuery({
-    queryKey: ['backend-points-of-interest', citySlug],
-    queryFn: () => fetchBackendPointsOfInterest(citySlug),
-    enabled: isBackendEnabled,
-    staleTime: 5 * 60_000,
-  });
+  const poisQuery = usePointsOfInterest(citySlug);
   const [selected, setSelected] = useState(outingStatus?.activityType ?? 'Verre / bar');
   const [venue, setVenue] = useState(outingStatus?.venue ?? route?.params?.venue ?? '');
   const [duration, setDuration] = useState(120);
@@ -135,17 +122,12 @@ export function EveningStatusScreen({
     try {
       const cleanVenue = venue.trim() || undefined;
       if (isBackendEnabled) {
-        await publishBackendStatus({
+        await publishRemote.mutateAsync({
           activityType: selected,
           city,
           venue: cleanVenue,
           durationMinutes: duration,
         });
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['backend-evening-status'] }),
-          queryClient.invalidateQueries({ queryKey: ['discover-profiles'] }),
-          queryClient.invalidateQueries({ queryKey: ['backend-hotspots'] }),
-        ]);
         Alert.alert('Statut publié', 'Ton intention est visible pendant la durée choisie.');
       } else {
         publishOutingStatus({
@@ -158,10 +140,7 @@ export function EveningStatusScreen({
         Alert.alert('Statut publié', 'Ton intention est visible pendant la durée choisie.');
       }
     } catch (error) {
-      Alert.alert(
-        'Publication impossible',
-        error instanceof Error ? error.message : 'Réessaie dans un instant.',
-      );
+      Alert.alert('Publication impossible', describeError(error).message);
     } finally {
       setBusy(false);
     }
@@ -172,19 +151,11 @@ export function EveningStatusScreen({
     setBusy(true);
     try {
       if (isBackendEnabled) {
-        await removeBackendStatus();
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['backend-evening-status'] }),
-          queryClient.invalidateQueries({ queryKey: ['discover-profiles'] }),
-          queryClient.invalidateQueries({ queryKey: ['backend-hotspots'] }),
-        ]);
+        await removeRemote.mutateAsync();
       } else removeOutingStatus();
       Alert.alert('Statut retiré', 'Ton intention n’est plus visible.');
     } catch (error) {
-      Alert.alert(
-        'Retrait impossible',
-        error instanceof Error ? error.message : 'Réessaie dans un instant.',
-      );
+      Alert.alert('Retrait impossible', describeError(error).message);
     } finally {
       setBusy(false);
     }

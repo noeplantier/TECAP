@@ -7,10 +7,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isBackendEnabled } from '../lib/runtime';
-import { supabase } from '../lib/supabase';
+import { useUnreadMessageCount, useUnreadRealtime } from '../hooks';
 import { useAppStore } from '../state/useAppStore';
 import { background, colors, radius } from '../theme';
 import { NeonIcon, type NeonIconName } from './NeonIcon';
@@ -62,41 +61,13 @@ export function TecapFloatingTabBar({
   navigation: TabBarNavigation;
 }) {
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
   const [discoverBlinkSignal, setDiscoverBlinkSignal] = useState(0);
   const localUnread = useAppStore(
     (appState) =>
       appState.messages.filter((message) => !message.read && message.sender === 'them').length,
   );
-  const remoteUnread = useQuery({
-    queryKey: ['backend-unread-message-count'],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_unread_message_count');
-      if (error) throw error;
-      return Number(data ?? 0);
-    },
-    enabled: isBackendEnabled,
-    staleTime: 15_000,
-  });
-
-  useEffect(() => {
-    if (!isBackendEnabled) return;
-    let channel: ReturnType<typeof supabase.channel> | undefined;
-    let mounted = true;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (!mounted || !data.user) return;
-      channel = supabase
-        .channel(`tecap-tab-unread-${data.user.id}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
-          void queryClient.invalidateQueries({ queryKey: ['backend-unread-message-count'] });
-        })
-        .subscribe();
-    });
-    return () => {
-      mounted = false;
-      if (channel) void supabase.removeChannel(channel);
-    };
-  }, [queryClient]);
+  const remoteUnread = useUnreadMessageCount();
+  useUnreadRealtime();
 
   const unreadCount = isBackendEnabled ? (remoteUnread.data ?? 0) : localUnread;
   return (

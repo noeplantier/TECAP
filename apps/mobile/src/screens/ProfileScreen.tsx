@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
   Alert,
@@ -12,46 +12,22 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useQueryClient } from '@tanstack/react-query';
 import { colors, radius, spacing } from '../theme';
 import { useAppStore } from '../state/useAppStore';
-import { supabase } from '../lib/supabase';
 import { isBackendEnabled } from '../lib/runtime';
 import { BrandLogo } from '../components/BrandLogo';
 import { requestPushPermissionAndRegister, triggerDemoNotification } from '../lib/notifications';
 import { goToOutings } from '../navigation/routes';
-
-const PROFILE_PHOTO_BUCKET = 'tecap-profile-photos';
-const MAX_PROFILE_PHOTO_BYTES = 8 * 1024 * 1024;
-const PROFILE_PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-
-function resolveProfilePhoto(value: string | null | undefined) {
-  if (!value) return undefined;
-  if (/^(https?:|blob:|data:|file:)/i.test(value)) return value;
-  const path = value.replace(new RegExp(`^${PROFILE_PHOTO_BUCKET}/`), '');
-  return supabase.storage.from(PROFILE_PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
-}
-
-function profilePhotoObjectPath(value: string | null | undefined) {
-  if (!value) return null;
-  const marker = `/storage/v1/object/public/${PROFILE_PHOTO_BUCKET}/`;
-  const markerIndex = value.indexOf(marker);
-  if (markerIndex < 0) return null;
-  const encodedPath = value.slice(markerIndex + marker.length).split('?')[0];
-  return encodedPath ? decodeURIComponent(encodedPath) : null;
-}
+import { useOwnProfile, useUpdateOwnProfile, useUploadProfilePhoto } from '../hooks';
+import {
+  describeError,
+  PhotoUploadError,
+  resolveProfilePhoto,
+  signOut,
+  MAX_PROFILE_PHOTO_BYTES,
+} from '../services';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void };
-type Profile = {
-  first_name: string;
-  city: string;
-  bio: string;
-  seeking: string | null;
-  discover_visible: boolean;
-  birth_date: string;
-  gender: string | null;
-  avatar_path: string | null;
-};
 type EditableField = 'first_name' | 'city' | 'bio' | 'seeking';
 const labels: Record<EditableField, string> = {
   first_name: 'Prénom',
@@ -59,9 +35,6 @@ const labels: Record<EditableField, string> = {
   bio: 'Présentation',
   seeking: 'Genre / préférence de rencontre',
 };
-
-const PROFILE_SELECT =
-  'first_name, city, bio, seeking, discover_visible, birth_date, gender, avatar_path';
 
 function seekingLabel(value: string) {
   if (value === 'men' || value === 'hommes') return 'Hommes';
@@ -78,7 +51,9 @@ function genderLabel(value: string) {
 }
 
 export function ProfileScreen({ navigation }: { navigation: Navigation }) {
-  const queryClient = useQueryClient();
+  const ownProfile = useOwnProfile();
+  const updateProfile = useUpdateOwnProfile();
+  const uploadPhoto = useUploadProfilePhoto();
   const demoName = useAppStore((s) => s.profileFirstName);
   const demoPhoto = useAppStore((s) => s.profilePhoto);
   const demoCity = useAppStore((s) => s.city);
@@ -89,43 +64,18 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
   const outing = useAppStore((s) => s.outingStatus);
   const updateDemo = useAppStore((s) => s.updateDemoProfile);
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [loading, setLoading] = useState(isBackendEnabled);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const profile = ownProfile.data ?? null;
+  const loading = isBackendEnabled && ownProfile.isLoading;
+  const loadError =
+    isBackendEnabled && ownProfile.isError ? describeError(ownProfile.error).message : null;
+  const loadBackendProfile = ownProfile.refetch;
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<EditableField | null>(null);
   const [draft, setDraft] = useState('');
-  const [discoverVisible, setDiscoverVisible] = useState(demoVisible);
+  const discoverVisible = isBackendEnabled ? (profile?.discover_visible ?? true) : demoVisible;
   const [visibilityBusy, setVisibilityBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoFeedback, setPhotoFeedback] = useState('');
-
-  const loadBackendProfile = useCallback(async () => {
-    if (!isBackendEnabled) return;
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError || !auth.user) throw authError ?? new Error('Session absente.');
-      const { data, error } = await supabase
-        .from('profiles')
-        .select(PROFILE_SELECT)
-        .eq('id', auth.user.id)
-        .single();
-      if (error) throw error;
-      setProfile(data as Profile);
-      setDiscoverVisible(data.discover_visible);
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Réessaie plus tard.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!isBackendEnabled) return;
-    void loadBackendProfile();
-  }, [loadBackendProfile]);
 
   const values = isBackendEnabled
     ? {
@@ -165,19 +115,16 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
   const avatarUri = isBackendEnabled
     ? resolveProfilePhoto(profile?.avatar_path)
     : (demoPhoto ?? undefined);
-  const setValue = (field: EditableField, value: string) => {
-    if (isBackendEnabled) setProfile((p) => (p ? { ...p, [field]: value } : p));
-    else
-      updateDemo(
-        field === 'first_name'
-          ? { profileFirstName: value }
-          : field === 'city'
-            ? { city: value }
-            : field === 'bio'
-              ? { profileBio: value }
-              : { profileSeeking: value },
-      );
-  };
+  const setDemoValue = (field: EditableField, value: string) =>
+    updateDemo(
+      field === 'first_name'
+        ? { profileFirstName: value }
+        : field === 'city'
+          ? { city: value }
+          : field === 'bio'
+            ? { profileBio: value }
+            : { profileSeeking: value },
+    );
   const openEditor = (field: EditableField) => {
     setEditing(field);
     setDraft(values[field]);
@@ -192,35 +139,12 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
     }
     setBusy(true);
     try {
-      if (isBackendEnabled) {
-        const { data: auth, error: authError } = await supabase.auth.getUser();
-        if (authError || !auth.user) throw authError ?? new Error('Session absente.');
-        const updatePayload =
-          field === 'first_name'
-            ? { first_name: value }
-            : field === 'city'
-              ? { city: value }
-              : field === 'bio'
-                ? { bio: value }
-                : { seeking: value };
-        const { data, error } = await supabase
-          .from('profiles')
-          .update(updatePayload)
-          .eq('id', auth.user.id)
-          .select(
-            'first_name, city, bio, seeking, discover_visible, birth_date, gender, avatar_path',
-          )
-          .single();
-        if (error) throw error;
-        setProfile(data as Profile);
-        void queryClient.invalidateQueries({ queryKey: ['discover-profiles'] });
-      } else setValue(field, value);
+      if (isBackendEnabled) await updateProfile.mutateAsync({ [field]: value });
+      else setDemoValue(field, value);
       setEditing(null);
     } catch (error) {
-      Alert.alert(
-        'Enregistrement impossible',
-        error instanceof Error ? error.message : 'Réessaie plus tard.',
-      );
+      // The editor stays open with the typed text so a network failure never loses the input.
+      Alert.alert('Enregistrement impossible', describeError(error).message);
     } finally {
       setBusy(false);
     }
@@ -228,30 +152,14 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
   const changeVisibility = async () => {
     const next = !discoverVisible;
     if (!isBackendEnabled) {
-      setDiscoverVisible(next);
       updateDemo({ discoverVisible: next });
       return;
     }
     setVisibilityBusy(true);
     try {
-      const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError || !auth.user) throw authError ?? new Error('Session absente.');
-      const { data, error } = await supabase
-        .from('profiles')
-        .update({ discover_visible: next })
-        .eq('id', auth.user.id)
-        .select('first_name, city, bio, seeking, discover_visible, birth_date, gender, avatar_path')
-        .single();
-      if (error) throw error;
-      setProfile(data as Profile);
-      setDiscoverVisible(data.discover_visible);
-      void queryClient.invalidateQueries({ queryKey: ['discover-profiles'] });
-      void queryClient.invalidateQueries({ queryKey: ['backend-hotspots'] });
+      await updateProfile.mutateAsync({ discover_visible: next });
     } catch (error) {
-      Alert.alert(
-        'Visibilité non modifiée',
-        error instanceof Error ? error.message : 'Réessaie plus tard.',
-      );
+      Alert.alert('Visibilité non modifiée', describeError(error).message);
     } finally {
       setVisibilityBusy(false);
     }
@@ -290,58 +198,17 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
         setPhotoFeedback('Photo ajoutée à cette démo sur cet appareil.');
         return;
       }
-
-      const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError || !auth.user) throw authError ?? new Error('Session absente.');
-      const response = await fetch(asset.uri);
-      if (!response.ok) throw new Error('Image inaccessible.');
-      const imageBlob = await response.blob();
-      if (imageBlob.size > MAX_PROFILE_PHOTO_BYTES) {
-        setPhotoFeedback('Choisis une image de moins de 8 Mo.');
-        return;
-      }
-      const contentType = (asset.mimeType ?? imageBlob.type ?? 'image/jpeg').toLowerCase();
-      if (!PROFILE_PHOTO_TYPES.has(contentType)) {
-        setPhotoFeedback('Formats acceptés : JPG, PNG ou WebP.');
-        return;
-      }
-      const extension =
-        contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg';
-      const storage = supabase.storage.from(PROFILE_PHOTO_BUCKET);
-      const objectPath = `${auth.user.id}/avatar-${Date.now()}.${extension}`;
-      const { data: uploaded, error: uploadError } = await storage.upload(objectPath, imageBlob, {
-        cacheControl: '3600',
-        contentType,
-        upsert: true,
+      await uploadPhoto.mutateAsync({
+        uri: asset.uri,
+        mimeType: asset.mimeType,
+        previousAvatar: profile?.avatar_path,
       });
-      if (uploadError) {
-        if (/bucket.*(not found|does not exist)|not found.*bucket/i.test(uploadError.message)) {
-          throw new Error('Stockage photo non configuré. Applique la migration Supabase 0011.');
-        }
-        throw uploadError;
-      }
-      const publicUrl = storage.getPublicUrl(uploaded.path).data.publicUrl;
-      const { data, error } = await supabase
-        .from('profiles')
-        .update({ avatar_path: publicUrl })
-        .eq('id', auth.user.id)
-        .select('first_name, city, bio, seeking, discover_visible, birth_date, gender, avatar_path')
-        .single();
-      if (error) {
-        await storage.remove([uploaded.path]);
-        throw error;
-      }
-      setProfile(data as Profile);
-      const previousPath = profilePhotoObjectPath(profile?.avatar_path);
-      if (previousPath?.startsWith(`${auth.user.id}/`) && previousPath !== uploaded.path) {
-        await storage.remove([previousPath]);
-      }
       setPhotoFeedback('Photo de profil mise à jour.');
     } catch (error) {
       setPhotoFeedback(
-        error instanceof Error && error.message.startsWith('Stockage photo non configuré')
+        error instanceof PhotoUploadError
           ? error.message
-          : 'Envoi impossible pour le moment. Vérifie ta connexion puis réessaie.',
+          : `${describeError(error).message} Ta photo n’a pas été enregistrée.`,
       );
     } finally {
       setPhotoBusy(false);
@@ -359,8 +226,16 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
     );
   };
   const logout = async () => {
-    if (isBackendEnabled) await supabase.auth.signOut();
-    setAuthenticated(false);
+    if (!isBackendEnabled) {
+      setAuthenticated(false);
+      return;
+    }
+    try {
+      // The session provider signs the UI out when the session ends.
+      await signOut();
+    } catch (error) {
+      Alert.alert('Déconnexion impossible', describeError(error).message);
+    }
   };
   const fieldRow = (field: EditableField, value: string) => (
     <View style={styles.fieldRow} key={field}>

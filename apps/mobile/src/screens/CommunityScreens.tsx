@@ -9,18 +9,18 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import { BrandLogo } from '../components/BrandLogo';
 import { demoPhotos, demoProfiles } from '../lib/demo';
 import {
-  fetchBackendEntitlements,
-  fetchBackendLaunchAreas,
-  fetchBackendPointsOfInterest,
-  fetchBackendProfiles,
-  fetchRennesWaitlistStatus,
-  joinRennesWaitlist,
-  type RennesWaitlistStatus,
-} from '../lib/backend';
+  useDiscoverProfiles,
+  useEntitlements,
+  useJoinWaitlist,
+  useLaunchAreas,
+  usePointsOfInterest,
+  useWaitlistStatus,
+} from '../hooks';
+import { ErrorState } from '../components/StateViews';
+import { describeError, type RennesWaitlistStatus } from '../services';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToDiscover, goToOutings, goToShop } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
@@ -83,26 +83,12 @@ export function VenueDetailScreen({
   route?: VenueRoute;
 }) {
   const city = useAppStore((state) => state.city);
-  const launchAreasQuery = useQuery({
-    queryKey: ['backend-launch-areas'],
-    queryFn: fetchBackendLaunchAreas,
-    enabled: isBackendEnabled,
-    staleTime: 10 * 60_000,
-  });
+  const launchAreasQuery = useLaunchAreas();
   const activeArea =
     launchAreasQuery.data?.find((area) => area.name === city) ?? launchAreasQuery.data?.[0];
   const citySlug = activeArea?.slug ?? toCitySlug(city);
-  const poisQuery = useQuery({
-    queryKey: ['backend-points-of-interest', citySlug],
-    queryFn: () => fetchBackendPointsOfInterest(citySlug),
-    enabled: isBackendEnabled,
-    staleTime: 5 * 60_000,
-  });
-  const remoteProfiles = useQuery({
-    queryKey: ['discover-profiles', isBackendEnabled],
-    queryFn: () => fetchBackendProfiles(),
-    enabled: isBackendEnabled,
-  });
+  const poisQuery = usePointsOfInterest(citySlug);
+  const remoteProfiles = useDiscoverProfiles();
 
   const venue = route?.params?.venue ?? (isBackendEnabled ? 'Lieu du soir' : 'Place du Chai');
   const matchingPoi = useMemo(
@@ -236,11 +222,7 @@ export function CrewScreen({ navigation }: { navigation: Navigation }) {
 export function WhoLikedMeScreen({ navigation }: { navigation: Navigation }) {
   const [selected, setSelected] = useState(false);
   const localPremium = useAppStore((state) => state.subscription === 'premium');
-  const entitlements = useQuery({
-    queryKey: ['backend-entitlements'],
-    queryFn: fetchBackendEntitlements,
-    enabled: isBackendEnabled,
-  });
+  const entitlements = useEntitlements();
   const premium = isBackendEnabled ? Boolean(entitlements.data?.premium) : localPremium;
 
   if (isBackendEnabled) {
@@ -342,19 +324,16 @@ export function RennesWaitlistScreen({ navigation }: { navigation: Navigation })
   const [consent, setConsent] = useState(false);
   const [joined, setJoined] = useState(false);
   const [mockCount, setMockCount] = useState(DEMO_WAITLIST.count);
-  const status = useQuery({
-    queryKey: ['rennes-waitlist'],
-    queryFn: fetchRennesWaitlistStatus,
-    enabled: isBackendEnabled,
-    retry: 1,
-  });
+  const status = useWaitlistStatus();
+  const joinWaitlist = useJoinWaitlist();
   useEffect(() => {
     if (status.data) setMockCount(status.data.count);
   }, [status.data]);
+  // Backend mode only ever shows server numbers; the sample counter belongs to the demo.
   const remote: RennesWaitlistStatus | undefined = status.data;
-  const count = remote?.count ?? mockCount;
-  const threshold = remote?.threshold ?? DEMO_WAITLIST.threshold;
-  const open = remote?.cityOpen ?? false;
+  const count = isBackendEnabled ? (remote?.count ?? 0) : mockCount;
+  const threshold = isBackendEnabled ? (remote?.threshold ?? 500) : DEMO_WAITLIST.threshold;
+  const open = isBackendEnabled ? (remote?.cityOpen ?? false) : false;
   const progress = Math.min(1, count / threshold);
   const submit = async () => {
     if (!firstName.trim() || !email.includes('@') || Number(age) < 18 || !consent) {
@@ -366,20 +345,16 @@ export function RennesWaitlistScreen({ navigation }: { navigation: Navigation })
     }
     try {
       if (isBackendEnabled) {
-        const result = await joinRennesWaitlist({
+        const result = await joinWaitlist.mutateAsync({
           firstName: firstName.trim(),
           age: Number(age),
           email: email.trim(),
         });
         setMockCount(result.count);
-        await status.refetch();
       } else setMockCount((value) => Math.min(threshold, value + 1));
       setJoined(true);
     } catch (error) {
-      Alert.alert(
-        'Inscription impossible',
-        error instanceof Error ? error.message : 'Réessaie dans un instant.',
-      );
+      Alert.alert('Inscription impossible', describeError(error).message);
     }
   };
   return (
@@ -392,6 +367,13 @@ export function RennesWaitlistScreen({ navigation }: { navigation: Navigation })
         <Text style={styles.waitlistSlogan}>Tes où ? On se capte.</Text>
         <Text style={styles.copy}>Rencontres, sorties et soirées, au rythme des Rennais·es.</Text>
       </View>
+      {isBackendEnabled && status.isError && !status.data ? (
+        <ErrorState
+          error={status.error}
+          title='Compteur indisponible'
+          onRetry={() => void status.refetch()}
+        />
+      ) : null}
       <View style={styles.counterCard}>
         <View style={styles.counterTop}>
           <View>

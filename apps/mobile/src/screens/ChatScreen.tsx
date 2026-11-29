@@ -12,12 +12,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { demoProfiles } from '../lib/demo';
-import { fetchBackendConversation, sendBackendMessage } from '../lib/backend';
+import { useConversation, useConversationRealtime, useSendMessage } from '../hooks';
+import { describeError, newClientMessageId } from '../services';
 import { goToDiscover } from '../navigation/routes';
 import { isBackendEnabled } from '../lib/runtime';
-import { supabase } from '../lib/supabase';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
@@ -34,18 +33,15 @@ export function ChatScreen({ navigation, route }: { navigation: Navigation; rout
   const requests = useAppStore((state) => state.catchRequests);
   const addMessage = useAppStore((state) => state.addMessage);
   const markMatchRead = useAppStore((state) => state.markMatchRead);
-  const queryClient = useQueryClient();
   const matchId = route?.params?.matchId;
   const selectedMatch = matches.find((match) => match.id === matchId) ?? matches[0];
   const profile = useMemo(
     () => demoProfiles.find((item) => item.id === selectedMatch?.profileId),
     [selectedMatch?.profileId],
   );
-  const remoteConversation = useQuery({
-    queryKey: ['backend-conversation', matchId],
-    queryFn: () => fetchBackendConversation(matchId!),
-    enabled: isBackendEnabled && Boolean(matchId),
-  });
+  const remoteConversation = useConversation(matchId);
+  const sendRemoteMessage = useSendMessage(matchId);
+  const retryKey = useRef<{ text: string; id: string } | null>(null);
   const displayProfile = isBackendEnabled ? remoteConversation.data?.profile : profile;
 
   const handleBack = () => {
@@ -57,24 +53,7 @@ export function ChatScreen({ navigation, route }: { navigation: Navigation; rout
     if (selectedMatch && !isBackendEnabled) markMatchRead(selectedMatch.id);
   }, [markMatchRead, selectedMatch]);
 
-  useEffect(() => {
-    if (!isBackendEnabled || !matchId) return;
-    const channel = supabase
-      .channel(`tecap-conversation-${matchId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'messages', filter: `match_id=eq.${matchId}` },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: ['backend-conversation', matchId] });
-          void queryClient.invalidateQueries({ queryKey: ['backend-matches'] });
-          void queryClient.invalidateQueries({ queryKey: ['backend-unread-message-count'] });
-        },
-      )
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [matchId, queryClient]);
+  useConversationRealtime(matchId);
 
   if (isBackendEnabled && !matchId) {
     return (
@@ -129,11 +108,7 @@ export function ChatScreen({ navigation, route }: { navigation: Navigation; rout
         <View style={styles.empty} accessibilityRole='alert'>
           <Text style={styles.emptyIcon}>!</Text>
           <Text style={styles.emptyTitle}>Conversation indisponible</Text>
-          <Text style={styles.emptyBody}>
-            {remoteConversation.error instanceof Error
-              ? remoteConversation.error.message
-              : 'Impossible de charger les messages.'}
-          </Text>
+          <Text style={styles.emptyBody}>{describeError(remoteConversation.error).message}</Text>
           <Pressable onPress={() => void remoteConversation.refetch()} style={styles.primary}>
             <Text style={styles.primaryText}>Réessayer</Text>
           </Pressable>
@@ -185,19 +160,19 @@ export function ChatScreen({ navigation, route }: { navigation: Navigation; rout
     if (!content || sending) return;
     setSending(true);
     if (isBackendEnabled) {
+      // Retrying the same text reuses the same key, so the server stores the message once.
+      if (retryKey.current?.text !== content)
+        retryKey.current = { text: content, id: newClientMessageId() };
       try {
-        await sendBackendMessage(matchId!, content);
+        await sendRemoteMessage.mutateAsync({
+          body: content,
+          clientMessageId: retryKey.current.id,
+        });
+        retryKey.current = null;
         setText('');
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['backend-conversation', matchId] }),
-          queryClient.invalidateQueries({ queryKey: ['backend-matches'] }),
-          queryClient.invalidateQueries({ queryKey: ['backend-unread-message-count'] }),
-        ]);
       } catch (error) {
-        Alert.alert(
-          'Message non envoyé',
-          error instanceof Error ? error.message : 'Réessaie dans un instant.',
-        );
+        // The text stays in the composer so nothing typed is lost; sending again is a safe retry.
+        Alert.alert('Message non envoyé', describeError(error).message);
       } finally {
         setSending(false);
       }

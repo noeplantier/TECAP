@@ -2,8 +2,8 @@ import { goToDiscover } from '../navigation/routes';
 import { useMemo, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useQuery } from '@tanstack/react-query';
-import { fetchBackendEntitlements } from '../lib/backend';
+import { ErrorState } from '../components/StateViews';
+import { useEntitlements } from '../hooks';
 import { demoCommerce } from '../lib/commerce';
 import { boostFeatures, demoPhotos, inviteFeatures, premiumFeatures } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
@@ -51,11 +51,7 @@ export function ShopScreen({ navigation }: { navigation: Navigation }) {
   const activatePremium = useAppStore((state) => state.activatePremium);
   const addBoosts = useAppStore((state) => state.addBoosts);
   const addInvitationCredits = useAppStore((state) => state.addInvitationCredits);
-  const entitlements = useQuery({
-    queryKey: ['backend-entitlements'],
-    queryFn: fetchBackendEntitlements,
-    enabled: isBackendEnabled,
-  });
+  const entitlements = useEntitlements();
   const copy = productCopy[mode];
   const features = useMemo(
     () =>
@@ -122,6 +118,13 @@ export function ShopScreen({ navigation }: { navigation: Navigation }) {
           </Pressable>
         ))}
       </View>
+      {isBackendEnabled && entitlements.isError && !entitlements.data && (
+        <ErrorState
+          error={entitlements.error}
+          title='Abonnement indisponible'
+          onRetry={() => void entitlements.refetch()}
+        />
+      )}
       {isBackendEnabled && entitlements.data && (
         <View style={styles.entitlementBar}>
           <Text style={styles.entitlementText}>

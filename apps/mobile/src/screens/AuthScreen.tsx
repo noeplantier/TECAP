@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ensureBackendProfile } from '../lib/backend';
-import { supabase } from '../lib/supabase';
 import { isBackendEnabled } from '../lib/runtime';
+import { describeError, requestEmailCode, verifyEmailCode } from '../services';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
@@ -25,34 +24,6 @@ export function AuthScreen({
   const setAuthenticated = useAppStore((state) => state.setAuthenticated);
   const setAccepted18Plus = useAppStore((state) => state.setAccepted18Plus);
 
-  useEffect(() => {
-    if (!isBackendEnabled) return;
-    let mounted = true;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      if (data.session) {
-        void ensureBackendProfile().catch(() => undefined);
-        setAccepted18Plus(true);
-        setAuthenticated(true);
-      } else {
-        setAuthenticated(false);
-      }
-    });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) {
-        void ensureBackendProfile().catch(() => undefined);
-        setAccepted18Plus(true);
-        setAuthenticated(true);
-      } else {
-        setAuthenticated(false);
-      }
-    });
-    return () => {
-      mounted = false;
-      data.subscription.unsubscribe();
-    };
-  }, [setAccepted18Plus, setAuthenticated]);
-
   const continueWithEmail = async () => {
     const cleanEmail = email.trim();
     if (!isValidEmail(cleanEmail) || !accepted) {
@@ -65,26 +36,17 @@ export function AuthScreen({
     setLoading(true);
     try {
       if (isBackendEnabled) {
-        const { error } = await supabase.auth.signInWithOtp({
-          email: cleanEmail,
-          options: { shouldCreateUser: true },
-        });
-        if (error) {
-          Alert.alert('Connexion impossible', error.message);
-          return;
-        }
+        await requestEmailCode(cleanEmail);
         setEmail(cleanEmail);
         setOtpSent(true);
         Alert.alert('Code envoyé', 'Vérifie ta boîte mail pour continuer.');
         return;
       }
+      // Demo only: no account exists, the flag just opens the fictional app.
       setAccepted18Plus(true);
       setAuthenticated(true);
     } catch (error) {
-      Alert.alert(
-        'Connexion impossible',
-        error instanceof Error ? error.message : 'Réessaie dans un instant.',
-      );
+      Alert.alert('Connexion impossible', describeError(error).message);
     } finally {
       setLoading(false);
     }
@@ -99,23 +61,11 @@ export function AuthScreen({
     }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.verifyOtp({
-        email: cleanEmail,
-        token: cleanOtp,
-        type: 'email',
-      });
-      if (error) {
-        Alert.alert('Code invalide', error.message);
-        return;
-      }
-      await ensureBackendProfile();
+      await verifyEmailCode(cleanEmail, cleanOtp);
+      // The session provider reacts to the new session; nothing else to set here.
       setAccepted18Plus(true);
-      setAuthenticated(true);
-    } catch (profileError) {
-      Alert.alert(
-        'Profil non initialisé',
-        profileError instanceof Error ? profileError.message : 'Réessaie dans un instant.',
-      );
+    } catch (error) {
+      Alert.alert('Code invalide', describeError(error).message);
     } finally {
       setLoading(false);
     }

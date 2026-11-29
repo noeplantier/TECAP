@@ -8,5 +8,15 @@ Deno.serve(async () => {
   const { data, error } = await supabase.rpc('expire_evening_statuses');
   if (error)
     return new Response(JSON.stringify({ ok: false, error: error.message }), { status: 500 });
-  return new Response(JSON.stringify({ ok: true, expired: data }));
+  // Added with migration 0012. Until it is applied this call fails and is reported, not hidden.
+  const { data: expiredRequests, error: requestsError } =
+    await supabase.rpc('expire_catch_requests');
+  if (requestsError)
+    return new Response(
+      JSON.stringify({ ok: false, expired: data, error: requestsError.message }),
+      { status: 500 },
+    );
+  return new Response(
+    JSON.stringify({ ok: true, expired: data, expiredInvitations: expiredRequests }),
+  );
 });

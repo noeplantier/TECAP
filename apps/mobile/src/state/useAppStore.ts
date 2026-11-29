@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { isBackendEnabled } from '../lib/runtime';
 
 export type SubscriptionTier = 'free' | 'premium';
 export type OfferId =
@@ -376,8 +377,17 @@ export const useAppStore = create<AppState>()(
       resetDemo: () => set(initialState),
     }),
     {
-      name: 'tecap-demo-state-v2',
+      // Demo data and backend-mode prefs never share a storage key, so fictional matches or
+      // messages cannot leak into a real account (or the reverse).
+      name: isBackendEnabled ? 'tecap-local-prefs-v1' : 'tecap-demo-state-v2',
       storage: createJSONStorage(() => AsyncStorage),
+      // In backend mode "signed in" comes from the Supabase session, never from a stored flag.
+      partialize: (state) => {
+        if (!isBackendEnabled) return state;
+        const persisted: Partial<AppState> = { ...state };
+        delete persisted.isAuthenticated;
+        return persisted;
+      },
       onRehydrateStorage: () => (state) => {
         const expiresAt = state?.outingStatus?.expiresAt;
         if (expiresAt !== undefined) scheduleOutingCleanup(expiresAt);

@@ -1,0 +1,14 @@
+// The only module screens and hooks import for server access. Nothing outside `services/`
+// (and `lib/supabase.ts`) may import the Supabase client.
+export * from './client';
+export * from './errors';
+export * from './session';
+export * from './profiles';
+export * from './discovery';
+export * from './chat';
+export * from './realtime';
+export * from './outings';
+export * from './location';
+export * from './notifications';
+export * from './entitlements';
+export * from './waitlist';

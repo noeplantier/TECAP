@@ -76,7 +76,7 @@ describe('chat service', () => {
     ).rejects.toBeDefined();
     await expect(
       services.sendMessage({ matchId: 'm1', body: 'salut', clientMessageId }),
-    ).resolves.toEqual({ id: 'msg-1' });
+    ).resolves.toMatchObject({ id: 'msg-1', body: 'salut', matchId: 'm1', clientMessageId });
     const keys = mocks.rpc.mock.calls.map(([, args]) => args.p_client_message_id);
     expect(keys).toEqual([clientMessageId, clientMessageId]);
   });
@@ -85,8 +85,10 @@ describe('chat service', () => {
     const { services, mocks } = load({ backend: true });
     mocks.rpc.mockResolvedValue({ data: { id: 'msg-2' }, error: null });
     mocks.invoke.mockRejectedValue(new Error('push down'));
-    await expect(services.sendMessage({ matchId: 'm1', body: 'salut' })).resolves.toEqual({
+    await expect(services.sendMessage({ matchId: 'm1', body: 'salut' })).resolves.toMatchObject({
       id: 'msg-2',
+      body: 'salut',
+      matchId: 'm1',
     });
   });
 

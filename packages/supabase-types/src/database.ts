@@ -217,7 +217,8 @@ export type Database = {
       >;
       profile_photos: TableContract<
         ProfilePhoto,
-        Pick<ProfilePhoto, 'user_id' | 'object_path'> & Partial<Pick<ProfilePhoto, 'id' | 'sort_order'>>
+        Pick<ProfilePhoto, 'user_id' | 'object_path'> &
+          Partial<Pick<ProfilePhoto, 'id' | 'sort_order'>>
       >;
       launch_areas: TableContract<LaunchArea, Omit<LaunchArea, 'created_at'>>;
       preinscriptions: TableContract<Preinscription, InsertOf<Preinscription>>;

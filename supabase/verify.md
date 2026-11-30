@@ -2,7 +2,7 @@
 
 > **État au moment de l'écriture** : le projet Supabase `bzijrulrqhnwycgmhcti` est volontairement
 > **en pause**. Aucune migration n'a été appliquée à distance, aucun seed n'a été lancé, aucune
-> fonction edge n'a été déployée. Les migrations `0012`, `0013` et `0014` sont écrites et testées **localement
+> fonction edge n'a été déployée. Les migrations `0012` à `0015` sont écrites et testées **localement
 > seulement** (base PostgreSQL jetable, voir « Tests locaux »). Ce document liste ce qu'il faut
 > faire, dans l'ordre, le jour où tu réactives le projet.
 
@@ -27,6 +27,7 @@ préférence d'abord sur une branche Supabase ou un projet de test) :
 | 12  | **`0012_safety_invitations_private_photos.sql`** | **nouveau, jamais appliqué**                               | non                        |
 | 13  | **`0013_discovery_filters_quota.sql`**           | **nouveau, jamais appliqué** (à appliquer après 0012)      | non                        |
 | 14  | **`0014_conversation_summaries_pages.sql`**      | **nouveau, jamais appliqué** (à appliquer après 0013)      | non                        |
+| 15  | **`0015_blocked_profiles_list.sql`**             | **nouveau, jamais appliqué** (après 0014)                  | non                        |
 
 Avant de commencer : `select version from supabase_migrations.schema_migrations order by 1;`
 (si les migrations passent par la CLI) pour savoir où en est le projet, puis ne rejouer que ce
@@ -170,7 +171,11 @@ seulement si tu l'as réellement fait.
       mise à jour visible chez les deux comptes, invitation expirée non répondable.
 - [ ] Chat : message envoyé ; coupure réseau puis retry → un seul message ; badge de non-lus juste.
 - [ ] Blocage : l'autre personne disparaît de Découvrir, des matchs, des messages et des photos.
-- [ ] Signalement : visible seulement du signalant.
+- [ ] Signalement : visible seulement du signalant. Blocage : la personne apparaît dans Profil >
+      Personnes bloquées et peut être débloquée.
+- [ ] Suppression de compte : photos supprimées du stockage, puis compte, puis déconnexion ; en cas
+      d'échec, message clair et possibilité de réessayer.
+- [ ] Boutique : bouton d'achat désactivé « Bientôt disponible », aucun avantage accordé.
 - [ ] Invitation : envoi, acceptation / refus / « autre idée », mise à jour chez les deux, expiration.
 - [ ] Statut : durée maximale 12 h, modifiable, supprimable, invisible pour une autre ville.
 - [ ] Photo : envoi dans le bucket privé, affichage par URL signée, personne d'autre ne la voit

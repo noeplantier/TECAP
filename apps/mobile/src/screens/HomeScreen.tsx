@@ -14,7 +14,7 @@ import Animated, {
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
+  useReducedMotion,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
@@ -109,14 +109,19 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
   const featuredProfile = visibleMembers[0];
   const secondaryProfiles = visibleMembers.slice(1, 3);
 
+  // One short pulse when the screen opens, never a permanent animation; none with reduce-motion.
+  const reduceMotion = useReducedMotion();
   useEffect(() => {
-    pulse.value = withRepeat(
-      withSequence(withTiming(1.08, { duration: 900 }), withTiming(1, { duration: 900 })),
-      -1,
-      true,
+    if (reduceMotion) {
+      pulse.value = 1;
+      return;
+    }
+    pulse.value = withSequence(
+      withTiming(1.08, { duration: 350 }),
+      withTiming(1, { duration: 350 }),
     );
     return () => cancelAnimation(pulse);
-  }, [pulse]);
+  }, [pulse, reduceMotion]);
 
   useFocusEffect(
     useCallback(() => {
@@ -148,7 +153,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
         }
         return;
       }
-      const result = await scheduleEveningReminder();
+      const result = await scheduleEveningReminder(useAppStore.getState().reminderHour);
       if (result.status === 'scheduled') {
         setReminderEnabled(true);
       } else if (result.status === 'denied') {

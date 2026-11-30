@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSequence,
   withTiming,
@@ -163,18 +164,19 @@ function DiscoverEyeIcon({
   active: boolean;
   blinkSignal: number;
 }) {
+  const reduceMotion = useReducedMotion();
   const scaleY = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scaleY: scaleY.value }],
   }));
 
   useEffect(() => {
-    if (blinkSignal === 0) return;
+    if (blinkSignal === 0 || reduceMotion) return;
     scaleY.value = withSequence(
       withTiming(0.06, { duration: 75, easing: Easing.in(Easing.quad) }),
       withTiming(1, { duration: 125, easing: Easing.out(Easing.quad) }),
     );
-  }, [blinkSignal, scaleY]);
+  }, [blinkSignal, reduceMotion, scaleY]);
 
   return (
     <Animated.View style={animatedStyle}>
@@ -241,6 +243,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   badgeText: { color: colors.text, fontSize: 11, fontWeight: '800' },
-  label: { fontSize: 9, includeFontPadding: false },
+  label: { fontSize: 11, includeFontPadding: false },
   labelActive: { fontWeight: '700' },
 });

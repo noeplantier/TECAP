@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafetyMenu } from '../components/SafetyMenu';
 import { EmptyState } from '../components/StateViews';
-import { useDeckProfile, useSwipe } from '../hooks';
+import { useDeckProfile, useProfileGallery, useSwipe } from '../hooks';
 import { demoProfiles } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToShop } from '../navigation/routes';
@@ -26,6 +26,7 @@ export function ProfileDetailScreen({
   const profile = isBackendEnabled
     ? deckProfile
     : (demoProfiles.find((item) => item.id === profileId) ?? demoProfiles[0]);
+  const galleryQuery = useProfileGallery(isBackendEnabled ? profileId : undefined);
   const likeProfile = useAppStore((state) => state.likeProfile);
   const { swipe } = useSwipe();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -108,6 +109,20 @@ export function ProfileDetailScreen({
           <Text style={styles.heroInitial}>{profile.name.slice(0, 1).toUpperCase()}</Text>
         </View>
       )}
+      {(galleryQuery.data ?? []).filter((url) => url !== profile.photo).length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.gallery}
+          testID='profile-gallery'
+        >
+          {(galleryQuery.data ?? [])
+            .filter((url) => url !== profile.photo)
+            .map((url) => (
+              <Image key={url} source={{ uri: url }} style={styles.galleryPhoto} />
+            ))}
+        </ScrollView>
+      ) : null}
       <Text style={styles.name}>
         {profile.name}, {profile.age}
       </Text>
@@ -194,6 +209,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heroInitial: { color: colors.mutedStrong, fontSize: 96, fontWeight: '900' },
+  gallery: { gap: 10, marginTop: 12 },
+  galleryPhoto: { width: 96, height: 120, borderRadius: radius.md },
   name: { color: colors.text, fontSize: 28, fontWeight: '900', marginTop: 16 },
   meta: { color: colors.mutedStrong, fontSize: 14, marginTop: 5 },
   status: {

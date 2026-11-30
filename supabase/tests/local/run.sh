@@ -23,6 +23,12 @@ if [ -z "$PG_BIN" ]; then
     [ -x "$candidate/initdb" ] && PG_BIN="$candidate" && break
   done
 fi
+if [ -z "$PG_BIN" ]; then
+  # Debian/Ubuntu keep versioned binaries off PATH; take the newest installed one.
+  for candidate in $(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -rV); do
+    [ -x "$candidate/initdb" ] && PG_BIN="$candidate" && break
+  done
+fi
 if [ -z "$PG_BIN" ] && command -v initdb >/dev/null 2>&1; then PG_BIN="$(dirname "$(command -v initdb)")"; fi
 [ -n "$PG_BIN" ] || { echo "PostgreSQL binaries not found. Set PG_BIN." >&2; exit 2; }
 

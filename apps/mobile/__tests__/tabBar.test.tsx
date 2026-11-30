@@ -1,0 +1,101 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { TecapFloatingTabBar } from '../src/components/TecapFloatingTabBar';
+import { useAppStore } from '../src/state/useAppStore';
+
+const mockUnread = jest.fn();
+
+jest.mock('../src/lib/runtime', () => ({
+  isBackendEnabled: true,
+  isDemoMode: false,
+  isMisconfigured: false,
+  appMode: 'backend',
+}));
+jest.mock('../src/services', () => ({
+  ...jest.requireActual('../src/services'),
+  fetchUnreadMessageCount: (...a: unknown[]) => mockUnread(...a),
+  subscribeToMessages: () => () => undefined,
+}));
+
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 800 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+const names = ['DiscoverTab', 'OutingsTab', 'MessagesTab', 'ProfileTab', 'ShopTab'];
+const stateFor = (activeIndex: number, nested?: string) => ({
+  index: activeIndex,
+  routes: names.map((name, i) => ({
+    key: name,
+    name,
+    state:
+      name === 'MessagesTab' && nested
+        ? { index: 1, routes: [{ name: 'MessagesHome' }, { name: nested }] }
+        : undefined,
+    ...(i === activeIndex ? {} : {}),
+  })),
+});
+
+const clients: QueryClient[] = [];
+function renderBar(state: ReturnType<typeof stateFor>) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  });
+  clients.push(client);
+  return render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <QueryClientProvider client={client}>
+        <TecapFloatingTabBar state={state} navigation={{ navigate: jest.fn() }} />
+      </QueryClientProvider>
+    </SafeAreaProvider>,
+  );
+}
+beforeEach(() => {
+  jest.clearAllMocks();
+  useAppStore.getState().resetDemo();
+});
+afterEach(() => {
+  for (const client of clients.splice(0)) client.clear();
+});
+
+describe('TecapFloatingTabBar', () => {
+  it('shows the five tabs with visible labels', async () => {
+    mockUnread.mockResolvedValue(0);
+    renderBar(stateFor(0));
+    for (const label of ['Découvrir', 'Sorties', 'Messages', 'Profil', 'Boutique'])
+      expect(await screen.findByText(label)).toBeTruthy();
+  });
+
+  it('badges the Messages tab with the number of unread messages, not notifications', async () => {
+    mockUnread.mockResolvedValue(3);
+    renderBar(stateFor(0));
+    expect(await screen.findByText('3')).toBeTruthy();
+    expect(screen.getByLabelText('Messages, 3 messages non lus')).toBeTruthy();
+  });
+
+  it('caps the badge at 9+', async () => {
+    mockUnread.mockResolvedValue(25);
+    renderBar(stateFor(0));
+    expect(await screen.findByText('9+')).toBeTruthy();
+  });
+
+  it('shows no badge when everything is read', async () => {
+    mockUnread.mockResolvedValue(0);
+    renderBar(stateFor(0));
+    await screen.findByText('Messages');
+    expect(screen.queryByText('0')).toBeNull();
+    expect(screen.getByLabelText('Messages')).toBeTruthy();
+  });
+
+  it('gives the whole bottom of the screen to the composer inside a conversation', async () => {
+    mockUnread.mockResolvedValue(0);
+    renderBar(stateFor(2, 'Conversation'));
+    expect(screen.queryByText('Découvrir')).toBeNull();
+  });
+
+  it('keeps the bar on the conversation list', async () => {
+    mockUnread.mockResolvedValue(0);
+    renderBar(stateFor(2, 'MessagesHome'));
+    expect(await screen.findByText('Découvrir')).toBeTruthy();
+  });
+});

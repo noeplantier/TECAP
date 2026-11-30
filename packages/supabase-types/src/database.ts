@@ -38,6 +38,13 @@ type Profile = Base & {
   location_consent: boolean;
   updated_at: string;
 };
+type ProfilePhoto = {
+  id: string;
+  user_id: string;
+  object_path: string;
+  sort_order: number;
+  created_at: string;
+};
 type LaunchArea = {
   slug: string;
   name: string;
@@ -48,6 +55,7 @@ type LaunchArea = {
   center_lng: number;
   initial_radius_km: number;
   is_open: boolean;
+  waitlist_threshold: number;
   created_at: string;
 };
 type Preinscription = Base & {
@@ -122,6 +130,7 @@ type CatchRequest = Base & {
   alternative_message_optional: string | null;
   expires_at: string;
   responded_at: string | null;
+  client_request_id: string | null;
 };
 type Notification = Base & {
   user_id: string;
@@ -202,11 +211,14 @@ export type Database = {
     Tables: {
       profiles: TableContract<
         Profile,
-        Omit<Profile, 'created_at' | 'updated_at'> & {
-          id: string;
-          created_at?: string;
-          updated_at?: string;
-        }
+        // Everything except these four columns has a database default or is nullable.
+        Pick<Profile, 'id' | 'first_name' | 'birth_date' | 'city'> &
+          Partial<Omit<Profile, 'id' | 'first_name' | 'birth_date' | 'city'>>
+      >;
+      profile_photos: TableContract<
+        ProfilePhoto,
+        Pick<ProfilePhoto, 'user_id' | 'object_path'> &
+          Partial<Pick<ProfilePhoto, 'id' | 'sort_order'>>
       >;
       launch_areas: TableContract<LaunchArea, Omit<LaunchArea, 'created_at'>>;
       preinscriptions: TableContract<Preinscription, InsertOf<Preinscription>>;
@@ -236,7 +248,21 @@ export type Database = {
       validate_pass: { Args: { pass_id: string; scan_source?: string }; Returns: Json };
       record_swipe: { Args: { target_id: string; direction: string }; Returns: Json };
       get_discover_candidates: {
-        Args: { p_city_slug?: string; p_limit?: number; p_cursor?: string };
+        Args: {
+          p_city_slug?: string;
+          p_limit?: number;
+          p_cursor?: string;
+          p_min_age?: number;
+          p_max_age?: number;
+          p_max_distance_km?: number;
+        };
+        Returns: Json;
+      };
+      get_like_quota: { Args: Record<string, never>; Returns: Json };
+      get_blocked_profiles: { Args: Record<string, never>; Returns: Json };
+      get_conversation_summaries: { Args: Record<string, never>; Returns: Json };
+      get_conversation_messages: {
+        Args: { p_match_id: string; p_before_at?: string; p_before_id?: string; p_limit?: number };
         Returns: Json;
       };
       get_match_profiles: { Args: { p_match_ids: string[] }; Returns: Json };
@@ -254,6 +280,41 @@ export type Database = {
       is_staff_or_admin: { Args: Record<string, never>; Returns: boolean };
       get_points_of_interest: {
         Args: { p_city_slug?: string; p_category?: string; p_limit?: number };
+        Returns: Json;
+      };
+      block_profile: { Args: { p_target: string }; Returns: undefined };
+      unblock_profile: { Args: { p_target: string }; Returns: undefined };
+      report_profile: {
+        Args: { p_target: string; p_reason: string; p_details?: string; p_message_id?: string };
+        Returns: string;
+      };
+      send_catch_request: {
+        Args: {
+          p_match_id: string;
+          p_intent: string;
+          p_venue?: string;
+          p_time_option?: string;
+          p_message?: string;
+          p_client_request_id?: string;
+        };
+        Returns: Json;
+      };
+      respond_to_catch_request: {
+        Args: { p_request_id: string; p_status: string; p_alternative_message?: string };
+        Returns: Json;
+      };
+      list_catch_requests: { Args: { p_match_id?: string }; Returns: Json };
+      expire_catch_requests: { Args: Record<string, never>; Returns: number };
+      delete_own_account: { Args: Record<string, never>; Returns: undefined };
+      get_zone_waitlist_status: { Args: { p_city_slug: string }; Returns: Json };
+      join_zone_waitlist: {
+        Args: {
+          p_city_slug: string;
+          p_first_name: string;
+          p_age: number;
+          p_email: string;
+          p_consent: boolean;
+        };
         Returns: Json;
       };
       get_rennes_waitlist_status: { Args: Record<string, never>; Returns: Json };

@@ -2,20 +2,27 @@ import { useEffect, useState } from 'react';
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isBackendEnabled } from '../lib/runtime';
-import { supabase } from '../lib/supabase';
+import { useUnreadMessageCount, useUnreadRealtime } from '../hooks';
 import { useAppStore } from '../state/useAppStore';
 import { background, colors, radius } from '../theme';
 import { NeonIcon, type NeonIconName } from './NeonIcon';
 
-type TabBarState = { index: number; routes: Array<{ key: string; name: string }> };
+type TabBarState = {
+  index: number;
+  routes: Array<{
+    key: string;
+    name: string;
+    state?: { index?: number; routes: Array<{ name: string }> };
+  }>;
+};
 type TabBarNavigation = { navigate: (name: string, params?: object) => void };
 type TabDefinition = {
   label: string;
@@ -62,43 +69,20 @@ export function TecapFloatingTabBar({
   navigation: TabBarNavigation;
 }) {
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
   const [discoverBlinkSignal, setDiscoverBlinkSignal] = useState(0);
   const localUnread = useAppStore(
     (appState) =>
       appState.messages.filter((message) => !message.read && message.sender === 'them').length,
   );
-  const remoteUnread = useQuery({
-    queryKey: ['backend-unread-message-count'],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_unread_message_count');
-      if (error) throw error;
-      return Number(data ?? 0);
-    },
-    enabled: isBackendEnabled,
-    staleTime: 15_000,
-  });
-
-  useEffect(() => {
-    if (!isBackendEnabled) return;
-    let channel: ReturnType<typeof supabase.channel> | undefined;
-    let mounted = true;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (!mounted || !data.user) return;
-      channel = supabase
-        .channel(`tecap-tab-unread-${data.user.id}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
-          void queryClient.invalidateQueries({ queryKey: ['backend-unread-message-count'] });
-        })
-        .subscribe();
-    });
-    return () => {
-      mounted = false;
-      if (channel) void supabase.removeChannel(channel);
-    };
-  }, [queryClient]);
+  const remoteUnread = useUnreadMessageCount();
+  useUnreadRealtime();
 
   const unreadCount = isBackendEnabled ? (remoteUnread.data ?? 0) : localUnread;
+  // Inside a conversation the composer needs the whole bottom of the screen.
+  const focusedRoute = state.routes[state.index];
+  const nested = focusedRoute?.state;
+  const nestedName = nested?.routes[nested.index ?? nested.routes.length - 1]?.name;
+  if (focusedRoute?.name === 'MessagesTab' && nestedName === 'Conversation') return null;
   return (
     <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       <View style={styles.capsule} accessibilityRole='tablist'>
@@ -124,7 +108,11 @@ export function TecapFloatingTabBar({
               }}
               accessibilityRole='tab'
               accessibilityState={{ selected: active }}
-              accessibilityLabel={item.label}
+              accessibilityLabel={
+                route.name === 'MessagesTab' && unreadCount > 0
+                  ? `${item.label}, ${unreadCount} message${unreadCount > 1 ? 's' : ''} non lu${unreadCount > 1 ? 's' : ''}`
+                  : item.label
+              }
               hitSlop={4}
               style={({ pressed }) => [
                 styles.tab,
@@ -176,18 +164,19 @@ function DiscoverEyeIcon({
   active: boolean;
   blinkSignal: number;
 }) {
+  const reduceMotion = useReducedMotion();
   const scaleY = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scaleY: scaleY.value }],
   }));
 
   useEffect(() => {
-    if (blinkSignal === 0) return;
+    if (blinkSignal === 0 || reduceMotion) return;
     scaleY.value = withSequence(
       withTiming(0.06, { duration: 75, easing: Easing.in(Easing.quad) }),
       withTiming(1, { duration: 125, easing: Easing.out(Easing.quad) }),
     );
-  }, [blinkSignal, scaleY]);
+  }, [blinkSignal, reduceMotion, scaleY]);
 
   return (
     <Animated.View style={animatedStyle}>
@@ -245,15 +234,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -4,
     right: -9,
-    minWidth: 15,
-    height: 15,
-    borderRadius: 8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
     backgroundColor: colors.pink,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
-  badgeText: { color: colors.text, fontSize: 8, fontWeight: '800' },
-  label: { fontSize: 9, includeFontPadding: false },
+  badgeText: { color: colors.text, fontSize: 11, fontWeight: '800' },
+  label: { fontSize: 11, includeFontPadding: false },
   labelActive: { fontWeight: '700' },
 });

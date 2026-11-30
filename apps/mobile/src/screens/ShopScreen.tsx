@@ -1,15 +1,12 @@
-import { goToDiscover } from '../navigation/routes';
+import { goToMessages } from '../navigation/routes';
 import { useMemo, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useQuery } from '@tanstack/react-query';
-import { fetchBackendEntitlements } from '../lib/backend';
-import { demoCommerce } from '../lib/commerce';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ErrorState } from '../components/StateViews';
+import { useEntitlements } from '../hooks';
 import { boostFeatures, demoPhotos, inviteFeatures, premiumFeatures } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
-import { useAppStore } from '../state/useAppStore';
 import type { OfferId } from '../state/useAppStore';
-import { colors, glow, gradients, radius, spacing } from '../theme';
+import { colors, glow, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
 
 type Mode = 'invite' | 'premium' | 'boost';
@@ -48,14 +45,7 @@ const productCopy = {
 export function ShopScreen({ navigation }: { navigation: Navigation }) {
   const [mode, setMode] = useState<Mode>('premium');
   const [selected, setSelected] = useState<OfferId>('premium-12');
-  const activatePremium = useAppStore((state) => state.activatePremium);
-  const addBoosts = useAppStore((state) => state.addBoosts);
-  const addInvitationCredits = useAppStore((state) => state.addInvitationCredits);
-  const entitlements = useQuery({
-    queryKey: ['backend-entitlements'],
-    queryFn: fetchBackendEntitlements,
-    enabled: isBackendEnabled,
-  });
+  const entitlements = useEntitlements();
   const copy = productCopy[mode];
   const features = useMemo(
     () =>
@@ -65,32 +55,6 @@ export function ShopScreen({ navigation }: { navigation: Navigation }) {
   const selectMode = (next: Mode) => {
     setMode(next);
     setSelected(next === 'premium' ? 'premium-12' : next === 'boost' ? 'boost-5' : 'invite-5');
-  };
-  const activateDemoOffer = async () => {
-    const result = await demoCommerce.purchase(selected);
-    if (mode === 'premium') activatePremium(result.offerId);
-    if (mode === 'boost') addBoosts(selected === 'boost-5' ? 5 : 1, result.offerId);
-    if (mode === 'invite') addInvitationCredits(selected === 'invite-5' ? 5 : 1, result.offerId);
-    if (mode === 'invite') goToDiscover(navigation, 'Invitation');
-    else
-      Alert.alert(
-        'C’est activé',
-        'Mode démo : aucun paiement n’a été effectué et aucun achat fictif n’a été écrit dans Supabase.',
-      );
-  };
-  const buy = async () => {
-    if (isBackendEnabled) {
-      Alert.alert(
-        'Mode démo · aucun paiement',
-        'Le paiement App Store / Google Play n’est pas configuré. Tu peux tester les avantages localement, sans débit ni écriture d’achat dans Supabase.',
-        [
-          { text: 'Pas maintenant', style: 'cancel' },
-          { text: 'Activer la démo', onPress: () => void activateDemoOffer() },
-        ],
-      );
-      return;
-    }
-    await activateDemoOffer();
   };
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -122,6 +86,20 @@ export function ShopScreen({ navigation }: { navigation: Navigation }) {
           </Pressable>
         ))}
       </View>
+      {isBackendEnabled && entitlements.isError && !entitlements.data && (
+        <ErrorState
+          error={entitlements.error}
+          title='Abonnement indisponible'
+          onRetry={() => void entitlements.refetch()}
+        />
+      )}
+      {!isBackendEnabled && (
+        <View style={styles.entitlementBar}>
+          <Text style={styles.entitlementText}>
+            Mode démo · compte gratuit · aucun achat possible
+          </Text>
+        </View>
+      )}
       {isBackendEnabled && entitlements.data && (
         <View style={styles.entitlementBar}>
           <Text style={styles.entitlementText}>
@@ -165,24 +143,33 @@ export function ShopScreen({ navigation }: { navigation: Navigation }) {
         ))}
       </View>
       <OfferSelector mode={mode} selected={selected} onSelect={setSelected} />
-      <Pressable onPress={buy} style={styles.ctaShell}>
-        <LinearGradient
-          colors={mode === 'invite' ? gradients.primaryCta : gradients.premiumCta}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.cta, mode === 'invite' ? glow.pink : glow.gold]}
-        >
-          <Text style={styles.ctaText}>
-            {copy.cta} <Text style={styles.ctaArrow}>›</Text>
-          </Text>
-        </LinearGradient>
+      {/* No payment engine yet: the purchase button is off and says so. Nothing is bought, granted
+          or written anywhere. */}
+      <Pressable
+        disabled
+        accessibilityRole='button'
+        accessibilityState={{ disabled: true }}
+        accessibilityLabel={`${copy.cta} : bientôt disponible`}
+        style={styles.ctaShell}
+        testID='shop-cta'
+      >
+        <View style={[styles.cta, styles.ctaOff]}>
+          <Text style={styles.ctaOffText}>Bientôt disponible</Text>
+        </View>
       </Pressable>
+      <Text style={styles.soon} testID='shop-soon'>
+        Les achats ne sont pas encore ouverts. Rien n’est débité et rien n’est activé : tes
+        avantages ci-dessus s’afficheront ici dès l’ouverture.
+      </Text>
       {mode === 'invite' && (
-        <Pressable onPress={() => goToDiscover(navigation, 'Invitation')} style={styles.secondary}>
-          <Text style={styles.secondaryText}>Voir comment ça marche</Text>
+        <Pressable
+          onPress={() => goToMessages(navigation)}
+          accessibilityRole='button'
+          style={styles.secondary}
+        >
+          <Text style={styles.secondaryText}>Inviter depuis une conversation</Text>
         </Pressable>
       )}
-      <Text style={styles.secure}>▣ Paiement sécurisé · Achat unique · Annulation possible</Text>
     </ScrollView>
   );
 }
@@ -516,6 +503,15 @@ const styles = StyleSheet.create({
   ctaShell: { borderRadius: radius.pill, overflow: 'hidden', marginTop: 17 },
   cta: { borderRadius: radius.pill, alignItems: 'center', padding: 16 },
   ctaText: { color: colors.ivoryText, fontSize: 15, fontWeight: '900' },
+  ctaOff: { backgroundColor: colors.surfaceSoft, minHeight: 52, justifyContent: 'center' },
+  ctaOffText: { color: colors.mutedStrong, fontSize: 16, fontWeight: '800' },
+  soon: {
+    color: colors.mutedStrong,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginTop: 10,
+  },
   ctaArrow: { fontSize: 23 },
   secondary: { alignItems: 'center', paddingVertical: 13 },
   secondaryText: { color: colors.mutedStrong, fontSize: 11 },

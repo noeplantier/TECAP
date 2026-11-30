@@ -1,0 +1,205 @@
+# Vérification après réactivation de Supabase
+
+> **État au moment de l'écriture** : le projet Supabase `bzijrulrqhnwycgmhcti` est volontairement
+> **en pause**. Aucune migration n'a été appliquée à distance, aucun seed n'a été lancé, aucune
+> fonction edge n'a été déployée. Les migrations `0012` à `0015` sont écrites et testées **localement
+> seulement** (base PostgreSQL jetable, voir « Tests locaux »). Ce document liste ce qu'il faut
+> faire, dans l'ordre, le jour où tu réactives le projet.
+
+## 1. Ordre d'application
+
+À appliquer **dans cet ordre exact**, une migration à la fois, sur un projet réactivé (de
+préférence d'abord sur une branche Supabase ou un projet de test) :
+
+| #   | Fichier                                          | Rôle                                                       | Déjà appliqué à distance ? |
+| --- | ------------------------------------------------ | ---------------------------------------------------------- | -------------------------- |
+| 1   | `0001_init.sql`                                  | schéma de base, RLS                                        | à vérifier                 |
+| 2   | `0002_social_mvp.sql`                            | conversations, invitations, achats, blocages, signalements | à vérifier                 |
+| 3   | `0003_backend_actions.sql`                       | première version de `record_swipe`                         | à vérifier                 |
+| 4   | `0004_realtime_geo_discovery.sql`                | zones, position privée, découverte                         | à vérifier                 |
+| 5   | `0005_catch_notifications.sql`                   | notifications d'invitation                                 | à vérifier                 |
+| 6   | `0006_points_of_interest.sql`                    | lieux                                                      | à vérifier                 |
+| 7   | `0007_map_realtime_performance.sql`              | carte, index                                               | à vérifier                 |
+| 8   | `0008_rennes_waitlist.sql`                       | liste d'attente Rennes                                     | à vérifier                 |
+| 9   | `0009_secure_profiles_geo_chat.sql`              | profils privés, chat idempotent, bucket privé              | à vérifier                 |
+| 10  | `0010_discovery_rpc_acl.sql`                     | droits de la découverte                                    | à vérifier                 |
+| 11  | `0011_profile_photos_storage.sql`                | bucket photos **public** (remplacé par 0012)               | à vérifier                 |
+| 12  | **`0012_safety_invitations_private_photos.sql`** | **nouveau, jamais appliqué**                               | non                        |
+| 13  | **`0013_discovery_filters_quota.sql`**           | **nouveau, jamais appliqué** (à appliquer après 0012)      | non                        |
+| 14  | **`0014_conversation_summaries_pages.sql`**      | **nouveau, jamais appliqué** (à appliquer après 0013)      | non                        |
+| 15  | **`0015_blocked_profiles_list.sql`**             | **nouveau, jamais appliqué** (après 0014)                  | non                        |
+
+Avant de commencer : `select version from supabase_migrations.schema_migrations order by 1;`
+(si les migrations passent par la CLI) pour savoir où en est le projet, puis ne rejouer que ce
+qui manque. Fais une sauvegarde (Dashboard → Database → Backups) avant `0012`. Applique `0012`, puis `0013`, puis `0014`, jamais dans un autre ordre.
+
+### Ce que fait 0012 (résumé)
+
+- **Corrige un bug de `0009`** : `record_swipe` plantait à chaque swipe valide
+  (`column reference "target_id" is ambiguous`). Sans `0012`, aucun like ni dislike ne fonctionne.
+- Blocage et signalement par RPC (`block_profile`, `unblock_profile`, `report_profile`), blocage
+  appliqué dans les messages, matchs, statuts, non-lus et photos, dans les deux sens.
+- Invitations « On se capte ce soir ? » par RPC (`send_catch_request`, `respond_to_catch_request`,
+  `list_catch_requests`, `expire_catch_requests`) : une seule invitation en attente par match,
+  envoi idempotent, réponse réservée au destinataire, expiration.
+- Statuts du soir : 12 h maximum, visibles seulement des personnes de la même ville, non bloquées,
+  dont le profil n'est pas masqué.
+- Photos : les deux buckets sont privés ; un profil ne peut pointer que vers un fichier de son
+  propre dossier ; les personnes matchées gardent l'accès aux photos l'une de l'autre.
+- Liste d'attente générique par zone (`get_zone_waitlist_status`, `join_zone_waitlist`) ; les RPC
+  Rennes restent en place.
+- `delete_own_account`, table de quota en lecture seule, plus aucun accès anonyme aux RPC privées.
+- Seule modification de données : les anciennes invitations `pending` en double sont marquées
+  `expired` (nécessaire à l'index « une invitation en attente par match »).
+
+### Ce que fait 0013 (résumé)
+
+- `get_discover_candidates` accepte des filtres optionnels d'âge et de distance approximative
+  (`p_min_age`, `p_max_age`, `p_max_distance_km`) et renvoie une **tranche de distance**
+  (« moins de 5 km », « moins de 10 km »…), jamais de coordonnées. L'ancienne signature à trois
+  arguments est supprimée (deux versions avec valeurs par défaut seraient ambiguës pour
+  PostgREST) ; les appels par nom d'argument continuent de fonctionner.
+- Corrige les positions enregistrées sans date d'expiration, ignorées depuis `0010`.
+- `get_like_quota()` indique combien des 25 likes gratuits restent sur la fenêtre glissante de
+  24 h et quand une place se libère. La limite reste appliquée par `record_swipe`.
+- Les positions privées sont **arrondies à environ 1 km à l'écriture**, quel que soit l'auteur
+  de l'écriture, et les lignes existantes sont arrondies aussi.
+
+### Ce que fait 0014 (résumé)
+
+- `get_conversation_summaries()` : la liste des conversations en une seule requête (profil du
+  partenaire, aperçu du dernier message, nombre de messages non lus), de la plus récente à la plus
+  ancienne, sans les conversations bloquées. Remplace le téléchargement de tous les messages de
+  tous les matchs.
+- `get_conversation_messages()` : une page de messages (30 par défaut), du plus récent au plus
+  ancien, avec un curseur `(created_at, id)` stable : deux messages au même instant ne sont ni
+  sautés ni répétés. Elle s'exécute avec les droits de l'appelant, donc la RLS (appartenance au
+  match, blocages) décide de ce qui est renvoyé.
+
+## 2. Actions manuelles liées à 0012
+
+1. **Photos existantes** : les fichiers du bucket public `tecap-profile-photos` ne sont plus
+   joignables par URL publique. Il faut les **ré-envoyer** depuis l'app (le nouveau flux écrit
+   dans le bucket privé `profile-photos`). Les avatars du seed de développement (URLs externes
+   écrites par le service role) continuent de s'afficher.
+2. **Fonction edge `expire-statuses`** : la redéployer (elle appelle maintenant aussi
+   `expire_catch_requests`). Vérifier que le cron `0 * * * *` est actif.
+3. **Zones** (l'app propose les zones de `EXPO_PUBLIC_PILOT_ZONES`, par défaut
+   `saint-brieuc,guingamp` ; le serveur reste la source de vérité de `is_open`) : `launch_areas` est la source de vérité. Saint-Brieuc est ouverte ; Guingamp et
+   Rennes sont fermées. Pour ouvrir Guingamp (décision produit, à ne pas faire par défaut) :
+   `update public.launch_areas set is_open = true where slug = 'guingamp';`
+4. **Types** : régénérer `packages/supabase-types` avec la CLI Supabase une fois le projet
+   réactivé (le fichier actuel est écrit à la main et décrit déjà les nouvelles RPC).
+5. **Suppression de compte** : l'app doit supprimer les fichiers de l'utilisateur dans le
+   stockage **avant** d'appeler `delete_own_account` (le SQL ne supprime pas les objets du
+   stockage). Pas encore branché dans l'app (lot Profil).
+
+## 3. Contrôles en lecture seule après application
+
+À lancer dans l'éditeur SQL, un par un. Ce sont des `select` : ils ne modifient rien.
+
+```sql
+-- 3.1 RLS active sur toutes les tables publiques (attendu : 0 ligne)
+select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
+
+-- 3.2 Buckets privés (attendu : public = false pour les deux)
+select id, public from storage.buckets where id in ('profile-photos', 'tecap-profile-photos');
+
+-- 3.3 Aucune fonction SECURITY DEFINER appelable en anonyme, sauf la liste d'attente (attendu : 0 ligne)
+select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.prosecdef
+  and p.proname not in ('get_rennes_waitlist_status','join_rennes_waitlist',
+                        'get_zone_waitlist_status','join_zone_waitlist')
+  and has_function_privilege('anon', p.oid, 'execute');
+
+-- 3.4 Chaque fonction SECURITY DEFINER fixe son search_path (attendu : 0 ligne)
+select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.prosecdef
+  and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%');
+
+-- 3.5 Pas d'écriture directe pour les clients sur les tables pilotées par RPC (attendu : false x6)
+select has_table_privilege('authenticated','public.messages','insert'),
+       has_table_privilege('authenticated','public.swipes','insert'),
+       has_table_privilege('authenticated','public.blocks','insert'),
+       has_table_privilege('authenticated','public.reports','insert'),
+       has_table_privilege('authenticated','public.catch_tonight_requests','insert'),
+       has_table_privilege('authenticated','public.likes_usage','update');
+
+-- 3.6 Tables publiées en temps réel (attendu : au moins messages, matches,
+--     catch_tonight_requests, notifications, evening_statuses, points_of_interest)
+select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1;
+
+-- 3.7 Politiques des statuts (attendu : statuses_read, _insert_own, _update_own, _delete_own, _staff_all)
+select policyname, cmd from pg_policies where schemaname = 'public' and tablename = 'evening_statuses';
+
+-- 3.8b Positions arrondies à 2 décimales (attendu : 0 ligne)
+select user_id from public.user_location_private
+where latitude <> round(latitude, 2) or longitude <> round(longitude, 2);
+
+-- 3.8c Une seule signature de la découverte (attendu : 1 ligne, 6 arguments)
+select pronargs from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname = 'get_discover_candidates';
+
+-- 3.8d Fonctions de conversation présentes (attendu : 2 lignes)
+select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and proname in ('get_conversation_summaries', 'get_conversation_messages');
+
+-- 3.8 Zones et seuils
+select slug, name, is_open, waitlist_threshold from public.launch_areas order by slug;
+```
+
+Complète avec les conseillers Supabase (Dashboard → Advisors → Security et Performance) et
+corrige tout avertissement RLS ou `search_path` restant.
+
+## 4. Parcours à essayer avec deux comptes de test
+
+Utilise **deux adresses de test que tu contrôles**, jamais de vrais comptes. Coche chaque ligne
+seulement si tu l'as réellement fait.
+
+- [ ] Connexion par code email, déconnexion, reconnexion ; session expirée → retour à la connexion.
+- [ ] Premier compte : écran « Crée ton profil » ; une date de naissance de mineur est refusée.
+- [ ] Découvrir : un like ne plante pas ; le 26e like en 24 h est refusé côté serveur ; un
+      dislike reste possible ; un like réciproque crée **un seul** match.
+- [ ] Découvrir : filtres d'âge et de distance (la distance exige d'avoir partagé une position
+      approximative), compteur de likes restants juste, message clair quand les 25 likes sont
+      utilisés, état « tu as fait le tour » utile.
+- [ ] Chat : messages paginés (faire défiler vers le haut charge les plus anciens), message
+      reçu en direct, « Lu » après lecture par l'autre compte, reconnexion réseau sans message
+      manquant ni doublon, composeur visible avec le clavier ouvert.
+- [ ] Invitation reçue : carte dans la conversation, accepter / refuser / « autre chose »,
+      mise à jour visible chez les deux comptes, invitation expirée non répondable.
+- [ ] Chat : message envoyé ; coupure réseau puis retry → un seul message ; badge de non-lus juste.
+- [ ] Blocage : l'autre personne disparaît de Découvrir, des matchs, des messages et des photos.
+- [ ] Signalement : visible seulement du signalant. Blocage : la personne apparaît dans Profil >
+      Personnes bloquées et peut être débloquée.
+- [ ] Suppression de compte : photos supprimées du stockage, puis compte, puis déconnexion ; en cas
+      d'échec, message clair et possibilité de réessayer.
+- [ ] Boutique : bouton d'achat désactivé « Bientôt disponible », aucun avantage accordé.
+- [ ] Invitation : envoi, acceptation / refus / « autre idée », mise à jour chez les deux, expiration.
+- [ ] Statut : durée maximale 12 h, modifiable, supprimable, invisible pour une autre ville.
+- [ ] Photo : envoi dans le bucket privé, affichage par URL signée, personne d'autre ne la voit
+      sans être dans la même zone visible ou matché.
+- [ ] Liste d'attente : choix de la zone (Saint-Brieuc / Guingamp), un seul comptage par email,
+      mineurs refusés, aucun texte « Rennes ».
+- [ ] Invitation : envoi depuis la conversation, une seule en attente par match, nouvelle tentative
+      après coupure sans doublon.
+
+## 5. Tests locaux (sans Supabase)
+
+`supabase/tests/local/run.sh` crée une base PostgreSQL **jetable** (socket local dans un dossier
+temporaire, aucun réseau), applique `stubs.sql` (équivalents minimaux des schémas `auth` et
+`storage`) puis **toutes** les migrations dans l'ordre, puis `rls.test.sql`
+(≈120 contrôles : isolation, blocages, quota, invitations, statuts, photos, intégrité des profils,
+liste d'attente, suppression de compte, droits anonymes). Tout est supprimé à la fin.
+
+```bash
+supabase/tests/local/run.sh                  # migrations + tests
+MAX_MIGRATION=0011 supabase/tests/local/run.sh   # montre ce que 0012 corrige (échoue sur 0009)
+KEEP=1 supabase/tests/local/run.sh           # garde la base pour l'inspecter
+```
+
+Limites : les schémas `auth` et `storage` sont des simulations ; Realtime, Edge Functions et le
+vrai Storage ne sont pas testés. **Ne lance jamais `rls.test.sql` sur un projet réel** : il crée
+des utilisateurs de test (dans une transaction annulée, mais ce n'est pas une raison de le faire
+en production).

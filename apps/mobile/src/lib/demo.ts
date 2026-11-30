@@ -34,9 +34,9 @@ export const demoMessages = [
 ];
 
 export const demoVenues = [
-  { name: 'L’Apsara', count: 12, type: 'bar', emoji: '🍸' },
+  { name: 'Port du Légué', count: 12, type: 'bar', emoji: '🍸' },
   { name: 'Le Tire-Bouchon', count: 8, type: 'bar', emoji: '🍷' },
-  { name: 'Rue de la Soif', count: 18, type: 'quartier animé', emoji: '✨' },
+  { name: 'Rue Saint-Guillaume', count: 18, type: 'quartier animé', emoji: '✨' },
 ];
 
 export const premiumFeatures = [

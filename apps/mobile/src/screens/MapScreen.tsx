@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
   Image,
@@ -10,19 +10,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrandLogo } from '../components/BrandLogo';
 import { NeonIcon } from '../components/NeonIcon';
 import { type MapMarker, MapCanvas } from '../components/MapCanvas';
-import {
-  deletePrivateLocation,
-  fetchBackendHotspots,
-  fetchBackendLaunchAreas,
-  fetchBackendPointsOfInterest,
-  savePrivateLocation,
-  setBackendCity,
-  setBackendMapVisibility,
-} from '../lib/backend';
 import {
   demoPois,
   categoryLabels,
@@ -30,11 +20,20 @@ import {
   SAINT_BRIEUC_CENTER,
   type TecapPoi,
 } from '../lib/mapData';
+import {
+  useDeletePrivateLocation,
+  useHotspots,
+  useLaunchAreas,
+  useMapRealtime,
+  usePointsOfInterest,
+  useSavePrivateLocation,
+  useUpdateOwnProfile,
+} from '../hooks';
+import type { PointOfInterest } from '../services';
 import { isBackendEnabled } from '../lib/runtime';
 import { requestApproximateLocation } from '../lib/geolocation';
 import { goToDiscover } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
-import { supabase } from '../lib/supabase';
 import { colors, glow, radius, spacing } from '../theme';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
@@ -67,10 +66,7 @@ function toCitySlug(name: string) {
   );
 }
 
-function backendPoiToTecap(
-  poi: NonNullable<Awaited<ReturnType<typeof fetchBackendPointsOfInterest>>[number]>,
-  cityNameBySlug: Map<string, string>,
-): TecapPoi {
+function backendPoiToTecap(poi: PointOfInterest, cityNameBySlug: Map<string, string>): TecapPoi {
   const media = poi as typeof poi & {
     photo_url?: string | null;
     image_url?: string | null;
@@ -106,19 +102,12 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
   const setLocationConsent = useAppStore((state) => state.setLocationConsent);
   const setMapVisible = useAppStore((state) => state.setMapVisible);
   const setApproximateLocation = useAppStore((state) => state.setApproximateLocation);
-  const queryClient = useQueryClient();
+  const savePosition = useSavePrivateLocation();
+  const removePosition = useDeletePrivateLocation();
+  const updateProfile = useUpdateOwnProfile();
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedPoi, setSelectedPoi] = useState<TecapPoi | null>(null);
-  const realtimeRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const realtimeRefreshKinds = useRef(new Set<'poi' | 'hotspot'>());
-  const launchAreasQuery = useQuery({
-    queryKey: ['backend-launch-areas'],
-    queryFn: fetchBackendLaunchAreas,
-    enabled: isBackendEnabled,
-    staleTime: 10 * 60_000,
-    gcTime: 30 * 60_000,
-    refetchOnWindowFocus: false,
-  });
+  const launchAreasQuery = useLaunchAreas();
   const activeArea =
     launchAreasQuery.data?.find((area) => area.name === city) ?? launchAreasQuery.data?.[0];
   const citySlug = activeArea?.slug ?? toCitySlug(city);
@@ -126,22 +115,8 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
     () => new Map((launchAreasQuery.data ?? []).map((area) => [area.slug, area.name])),
     [launchAreasQuery.data],
   );
-  const poisQuery = useQuery({
-    queryKey: ['backend-points-of-interest', citySlug],
-    queryFn: () => fetchBackendPointsOfInterest(citySlug),
-    enabled: isBackendEnabled,
-    staleTime: 5 * 60_000,
-    gcTime: 30 * 60_000,
-    refetchOnWindowFocus: false,
-  });
-  const hotspotsQuery = useQuery({
-    queryKey: ['backend-hotspots', citySlug],
-    queryFn: () => fetchBackendHotspots(citySlug),
-    enabled: isBackendEnabled,
-    staleTime: 15_000,
-    gcTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
-  });
+  const poisQuery = usePointsOfInterest(citySlug);
+  const hotspotsQuery = useHotspots(citySlug);
   const mapCenter = useMemo(
     () =>
       activeArea
@@ -197,52 +172,7 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
     [mapCenter],
   );
 
-  useEffect(() => {
-    if (!isBackendEnabled) return;
-    const scheduleRefresh = (kind: 'poi' | 'hotspot') => {
-      realtimeRefreshKinds.current.add(kind);
-      if (realtimeRefreshTimer.current) return;
-      realtimeRefreshTimer.current = setTimeout(() => {
-        realtimeRefreshTimer.current = null;
-        const pendingKinds = realtimeRefreshKinds.current;
-        realtimeRefreshKinds.current = new Set();
-        if (pendingKinds.has('poi')) {
-          void queryClient.invalidateQueries({
-            queryKey: ['backend-points-of-interest', citySlug],
-          });
-        }
-        if (pendingKinds.has('hotspot')) {
-          void queryClient.invalidateQueries({ queryKey: ['backend-hotspots', citySlug] });
-        }
-      }, 250);
-    };
-    const channel = supabase
-      .channel(`tecap-map-pois-${citySlug}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'points_of_interest',
-          filter: `city_slug=eq.${citySlug}`,
-        },
-        () => scheduleRefresh('poi'),
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'evening_statuses', filter: `city=eq.${city}` },
-        () => scheduleRefresh('hotspot'),
-      )
-      .subscribe();
-    return () => {
-      if (realtimeRefreshTimer.current) {
-        clearTimeout(realtimeRefreshTimer.current);
-        realtimeRefreshTimer.current = null;
-      }
-      realtimeRefreshKinds.current.clear();
-      void supabase.removeChannel(channel);
-    };
-  }, [city, citySlug, queryClient]);
+  useMapRealtime(citySlug, city);
 
   const applyApproximateLocation = async () => {
     const result = await requestApproximateLocation();
@@ -267,7 +197,7 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
     setApproximateLocation(next);
     if (isBackendEnabled && Platform.OS !== 'web') {
       try {
-        await savePrivateLocation(next);
+        await savePosition.mutateAsync(next);
       } catch {
         setLocationConsent(previousConsent);
         setApproximateLocation(previousLocation);
@@ -292,7 +222,7 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
       setCity(name);
       if (!isBackendEnabled) return;
       try {
-        await setBackendCity(name, area?.slug ?? toCitySlug(name));
+        await updateProfile.mutateAsync({ city: name, city_slug: area?.slug ?? toCitySlug(name) });
       } catch {
         setCity(previousCity);
         Alert.alert(
@@ -313,8 +243,7 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
     setMapVisible(next);
     if (isBackendEnabled) {
       try {
-        await setBackendMapVisibility(next);
-        await queryClient.invalidateQueries({ queryKey: ['backend-hotspots', citySlug] });
+        await updateProfile.mutateAsync({ discover_visible: next });
       } catch {
         setMapVisible(previous);
         Alert.alert(
@@ -332,7 +261,7 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
     setApproximateLocation(undefined);
     if (isBackendEnabled) {
       try {
-        await deletePrivateLocation();
+        await removePosition.mutateAsync();
       } catch {
         setLocationConsent(previousConsent);
         setApproximateLocation(previousLocation);

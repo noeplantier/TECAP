@@ -2,11 +2,14 @@ import { goToDiscover } from '../navigation/routes';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { demoPhotos } from '../lib/demo';
+import { isBackendEnabled } from '../lib/runtime';
+import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
 export function NightScreen({ navigation }: { navigation: Navigation }) {
   const [joined, setJoined] = useState(false);
+  const city = useAppStore((state) => state.city);
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
@@ -23,18 +26,20 @@ export function NightScreen({ navigation }: { navigation: Navigation }) {
         <Image source={{ uri: demoPhotos.night }} style={styles.image} />
         <View style={styles.shade} />
         <View style={styles.heroCopy}>
-          <Text style={styles.eyebrow}>✦ RENNES · 18+</Text>
+          <Text style={styles.eyebrow}>✦ {city.toLocaleUpperCase('fr-FR')} · 18+</Text>
           <Text style={styles.heroTitle}>On se capte IRL.</Text>
         </View>
       </View>
-      <Text style={styles.date}>Vendredi 23 octobre · 20:00–01:00</Text>
-      <Text style={styles.meta}>L’Apsara · Rennes</Text>
+      <Text style={styles.date}>Date à confirmer</Text>
+      <Text style={styles.meta}>Lieu à confirmer · {city}</Text>
       <Text style={styles.description}>
         Événement exemple · date, lieu et horaires à confirmer.
       </Text>
-      <View style={styles.counter}>
-        <Text style={styles.counterText}>128 personnes partantes · compteur d’exemple</Text>
-      </View>
+      {isBackendEnabled ? null : (
+        <View style={styles.counter}>
+          <Text style={styles.counterText}>128 personnes partantes · compteur d’exemple</Text>
+        </View>
+      )}
       <Text style={styles.section}>Ton bracelet, ton choix.</Text>
       <View style={styles.bracelets}>
         <Text style={styles.bracelet}>OPEN</Text>

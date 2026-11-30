@@ -1,127 +1,136 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   Easing,
   runOnJS,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import type { DemoProfile } from '../lib/seedProfiles';
-import { demoProfiles } from '../lib/demo';
-import { fetchBackendEntitlements, fetchBackendProfiles, recordBackendSwipe } from '../lib/backend';
-import { isBackendEnabled } from '../lib/runtime';
-import { goToShop } from '../navigation/routes';
-import { useAppStore } from '../state/useAppStore';
-import { colors, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
+import { FiltersSheet } from '../components/discover/FiltersSheet';
+import { NoMoreProfiles } from '../components/discover/NoMoreProfiles';
+import { ProfileCard } from '../components/discover/ProfileCard';
+import { QuotaBanner } from '../components/discover/QuotaBanner';
+import { SkeletonCard } from '../components/discover/SkeletonCard';
 import { NeonIcon } from '../components/NeonIcon';
+import { ErrorState } from '../components/StateViews';
+import { useDiscoverProfiles, useLikeQuota, usePrefetchImages, useSwipe } from '../hooks';
+import { demoProfiles } from '../lib/demo';
 import { rankDiscoveryProfiles } from '../lib/discoveryRanking';
+import { activeFilterCount, applyDemoFilters } from '../lib/discoveryFilters';
+import { isBackendEnabled } from '../lib/runtime';
+import { goToOutings, goToShop } from '../navigation/routes';
+import { describeError, type SwipeDirection } from '../services';
+import { useAppStore } from '../state/useAppStore';
+import { colors, spacing } from '../theme';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
-type SwipeDirection = 'like' | 'pass';
 
 export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
   const swipeThreshold = Math.min(140, Math.max(72, width * 0.28));
-  const queryClient = useQueryClient();
-  const [index, setIndex] = useState(0);
-  const [swiping, setSwiping] = useState(false);
-  const [backendSwipedIds, setBackendSwipedIds] = useState<string[]>([]);
   const translateX = useSharedValue(0);
-  const pendingProfileRef = useRef<DemoProfile | null>(null);
+  const lock = useRef(false);
+  const [swiping, setSwiping] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [quotaHit, setQuotaHit] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const filters = useAppStore((state) => state.discoverFilters);
+  const setFilters = useAppStore((state) => state.setDiscoverFilters);
+  const locationConsent = useAppStore((state) => state.locationConsent);
   const likedProfileIds = useAppStore((state) => state.likedProfileIds);
   const passedProfileIds = useAppStore((state) => state.passedProfileIds);
   const blockedProfileIds = useAppStore((state) => state.blockedProfileIds);
   const city = useAppStore((state) => state.city);
   const outingActivity = useAppStore((state) => state.outingStatus?.activityType);
   const subscription = useAppStore((state) => state.subscription);
-  const likesRemaining = useAppStore((state) => state.likesRemaining());
+  const demoLikesRemaining = useAppStore((state) => state.likesRemaining());
   const likeProfile = useAppStore((state) => state.likeProfile);
   const passProfile = useAppStore((state) => state.passProfile);
-  const remoteProfiles = useQuery({
-    queryKey: ['discover-profiles', isBackendEnabled],
-    queryFn: () => fetchBackendProfiles(),
-    enabled: isBackendEnabled,
-  });
-  const entitlementsQuery = useQuery({
-    queryKey: ['backend-entitlements'],
-    queryFn: fetchBackendEntitlements,
-    enabled: isBackendEnabled,
-    staleTime: 60_000,
-  });
-  const isPremium = isBackendEnabled
-    ? (entitlementsQuery.data?.premium ?? false)
-    : subscription === 'premium';
-  const sourceProfiles = isBackendEnabled ? (remoteProfiles.data ?? []) : demoProfiles;
+
+  const remote = useDiscoverProfiles(filters);
+  const quota = useLikeQuota();
+  const { swipe: sendSwipe, pendingIds } = useSwipe();
+
+  const filterCount = activeFilterCount(filters);
+  const isPremium = isBackendEnabled ? (quota.data?.premium ?? false) : subscription === 'premium';
+  const likesLeft = isBackendEnabled ? quota.data?.remaining : demoLikesRemaining;
+  const quotaExhausted = !isPremium && likesLeft === 0;
 
   const visibleProfiles = useMemo(() => {
-    const excludedIds = isBackendEnabled
-      ? new Set([...backendSwipedIds, ...blockedProfileIds])
-      : new Set([...likedProfileIds, ...passedProfileIds, ...blockedProfileIds]);
+    const source = isBackendEnabled ? (remote.data ?? []) : applyDemoFilters(demoProfiles, filters);
+    const excluded = new Set(
+      isBackendEnabled
+        ? [...pendingIds, ...blockedProfileIds]
+        : [...likedProfileIds, ...passedProfileIds, ...blockedProfileIds],
+    );
     return rankDiscoveryProfiles(
-      sourceProfiles.filter((profile) => !excludedIds.has(profile.id)),
+      source.filter((profile) => !excluded.has(profile.id)),
       { city, activityType: outingActivity },
     );
   }, [
-    backendSwipedIds,
     blockedProfileIds,
     city,
+    filters,
     likedProfileIds,
     outingActivity,
     passedProfileIds,
-    sourceProfiles,
+    pendingIds,
+    remote.data,
   ]);
-  const current = visibleProfiles[index];
+  const current = visibleProfiles[0];
+  usePrefetchImages(visibleProfiles.slice(1, 4).map((profile) => profile.photo));
+
+  // The server returns at most 20 profiles. When the deck runs out, ask once for the next batch;
+  // if it is empty the "nothing left" state is shown instead of looping.
+  const autoRefreshed = useRef(false);
+  const refetchDeck = remote.refetch;
+  useEffect(() => {
+    if (current || pendingIds.length) {
+      autoRefreshed.current = false;
+      return;
+    }
+    if (!isBackendEnabled || !remote.isSuccess || remote.isFetching || autoRefreshed.current)
+      return;
+    autoRefreshed.current = true;
+    void refetchDeck();
+  }, [current, pendingIds.length, refetchDeck, remote.isFetching, remote.isSuccess]);
 
   useEffect(() => {
-    setIndex(0);
-  }, [visibleProfiles.length]);
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   const cardStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }, { rotate: `${translateX.value / 22}deg` }],
   }));
   const likeLabelStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, Math.max(0, translateX.value / 90)),
-    transform: [
-      { rotate: '-12deg' },
-      { scale: 0.86 + Math.min(0.16, Math.max(0, translateX.value / 800)) },
-    ],
   }));
   const passLabelStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, Math.max(0, -translateX.value / 90)),
-    transform: [
-      { rotate: '12deg' },
-      { scale: 0.86 + Math.min(0.16, Math.max(0, -translateX.value / 800)) },
-    ],
   }));
 
-  const resetSwipe = useCallback(() => {
-    pendingProfileRef.current = null;
-    setSwiping(false);
-    translateX.value = withSpring(0, { damping: 18, stiffness: 180 });
-  }, [translateX]);
+  const snapBack = useCallback(() => {
+    if (reduceMotion) translateX.value = 0;
+    else translateX.value = withSpring(0, { damping: 20, stiffness: 210 });
+  }, [reduceMotion, translateX]);
 
-  const finishSwipe = useCallback(
-    async (direction: SwipeDirection) => {
-      const profile = pendingProfileRef.current;
-      if (!profile) {
-        resetSwipe();
-        return;
-      }
+  const release = useCallback(() => {
+    lock.current = false;
+    setSwiping(false);
+  }, []);
+
+  const commit = useCallback(
+    async (direction: SwipeDirection, profile: NonNullable<typeof current>) => {
       const openMatch = (matchId?: string) =>
         navigation.navigate('Match', {
           matchId,
@@ -131,72 +140,68 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
           venue: profile.venue,
           status: profile.status,
         });
-      try {
-        if (isBackendEnabled) {
-          const result = await recordBackendSwipe(profile.id, direction);
-          if (!result.allowed) {
-            resetSwipe();
-            goToShop(navigation);
-            return;
-          }
-          setBackendSwipedIds((prev) => (prev.includes(profile.id) ? prev : [...prev, profile.id]));
-          pendingProfileRef.current = null;
-          setSwiping(false);
-          translateX.value = 0;
-          if (result.matched) {
-            void queryClient.invalidateQueries({ queryKey: ['backend-matches'] });
-            openMatch(result.matchId);
-          }
-          return;
-        }
-
-        if (direction === 'pass') {
-          passProfile(profile.id);
-        } else {
+      if (!isBackendEnabled) {
+        if (direction === 'pass') passProfile(profile.id);
+        else {
           const result = likeProfile(profile.id, profile.willMatchOnLike);
           if (!result.allowed) {
-            resetSwipe();
-            goToShop(navigation);
+            setQuotaHit(true);
+            snapBack();
+            release();
             return;
           }
-          if (result.matched) {
-            pendingProfileRef.current = null;
-            setSwiping(false);
-            translateX.value = 0;
-            openMatch(`match-${profile.id}`);
-            return;
-          }
+          if (result.matched) openMatch(`match-${profile.id}`);
         }
-
-        pendingProfileRef.current = null;
-        setSwiping(false);
         translateX.value = 0;
+        release();
+        return;
+      }
+      // Backend: the card leaves the deck at once; the server decides if it stays recorded.
+      const sending = sendSwipe(profile, direction);
+      translateX.value = 0;
+      release();
+      try {
+        const outcome = await sending;
+        if (outcome.status === 'quota_reached') setQuotaHit(true);
+        else if (outcome.status === 'unavailable')
+          setNotice('Ce profil n’est plus disponible, il a été retiré.');
+        else if (outcome.newMatch) openMatch(outcome.matchId);
       } catch (error) {
-        resetSwipe();
         Alert.alert(
-          'Action indisponible',
-          error instanceof Error ? error.message : 'Réessaie dans un instant.',
+          'Action non enregistrée',
+          `${describeError(error).message} Le profil est revenu dans ta pile.`,
         );
       }
     },
-    [likeProfile, navigation, passProfile, queryClient, resetSwipe, translateX],
+    [likeProfile, navigation, passProfile, release, sendSwipe, snapBack, translateX],
   );
 
-  const swipe = useCallback(
+  /** One entry point for the swipe gesture, the buttons and the screen-reader actions. */
+  const act = useCallback(
     (direction: SwipeDirection) => {
-      if (!current || swiping || pendingProfileRef.current) return;
-      pendingProfileRef.current = current;
+      const profile = current;
+      if (!profile || lock.current) return;
+      if (direction === 'like' && quotaExhausted) {
+        setQuotaHit(true);
+        snapBack();
+        return;
+      }
+      lock.current = true;
       setSwiping(true);
       cancelAnimation(translateX);
+      if (reduceMotion) {
+        void commit(direction, profile);
+        return;
+      }
       translateX.value = withTiming(
         direction === 'like' ? 520 : -520,
-        { duration: 230, easing: Easing.out(Easing.cubic) },
+        { duration: 220, easing: Easing.out(Easing.cubic) },
         (finished) => {
-          if (finished) runOnJS(finishSwipe)(direction);
+          if (finished) runOnJS(commit)(direction, profile);
         },
       );
     },
-    [current, finishSwipe, swiping, translateX],
+    [commit, current, quotaExhausted, reduceMotion, snapBack, translateX],
   );
 
   const panGesture = useMemo(
@@ -210,155 +215,189 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
         })
         .onEnd((event) => {
           if (Math.abs(event.translationX) >= swipeThreshold) {
-            runOnJS(swipe)(event.translationX > 0 ? 'like' : 'pass');
+            runOnJS(act)(event.translationX > 0 ? 'like' : 'pass');
+          } else if (reduceMotion) {
+            translateX.value = 0;
           } else {
             translateX.value = withSpring(0, { damping: 20, stiffness: 210 });
           }
         })
         .onFinalize((_event, success) => {
-          if (!success) translateX.value = withSpring(0, { damping: 20, stiffness: 210 });
+          if (!success) translateX.value = reduceMotion ? 0 : withSpring(0);
         }),
-    [swipe, swiping, swipeThreshold, translateX],
+    [act, reduceMotion, swipeThreshold, swiping, translateX],
   );
+
+  const quotaText = isPremium
+    ? 'Likes illimités'
+    : likesLeft === undefined || likesLeft === null
+      ? 'Quota : 25 likes / 24 h'
+      : `${likesLeft} like${likesLeft > 1 ? 's' : ''} restant${likesLeft > 1 ? 's' : ''} sur 25`;
+  const waitingForFirstBatch =
+    isBackendEnabled && !current && (remote.isLoading || remote.isFetching);
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.navigate('Home')} accessibilityRole='button'>
+        <Pressable
+          onPress={() => navigation.navigate('Home')}
+          accessibilityRole='button'
+          accessibilityLabel='Fermer'
+          style={styles.iconButton}
+        >
           <NeonIcon name='close' size={23} tone='none' color={colors.mutedStrong} />
         </Pressable>
         <View style={styles.brandHeader}>
           <BrandLogo size='small' />
-          <Text style={styles.eyebrow}>{isBackendEnabled ? 'DÉCOUVRIR' : 'DÉCOUVRIR · DÉMO'}</Text>
+          <Text style={styles.eyebrow}>DÉCOUVRIR</Text>
         </View>
-        <NeonIcon name='shield-checkmark-outline' size={21} tone='none' color={colors.muted} />
-      </View>
-      <View style={styles.quotaRow}>
-        <Text style={styles.quota}>
-          {isPremium
-            ? 'Likes illimités'
-            : isBackendEnabled
-              ? 'Quota : 25 likes / 24 h'
-              : `${likesRemaining} likes gratuits restants`}
-        </Text>
-        <Pressable onPress={() => goToShop(navigation)} accessibilityRole='button'>
-          <Text style={styles.quotaLink}>{isPremium ? 'Premium actif' : 'Voir Premium'}</Text>
+        <Pressable
+          onPress={() => setFiltersOpen(true)}
+          accessibilityRole='button'
+          accessibilityLabel={
+            filterCount ? `Filtres, ${filterCount} actif${filterCount > 1 ? 's' : ''}` : 'Filtres'
+          }
+          style={styles.iconButton}
+        >
+          <NeonIcon
+            name='options-outline'
+            size={23}
+            tone='none'
+            color={filterCount ? colors.pinkLight : colors.mutedStrong}
+          />
+          {filterCount ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{filterCount}</Text>
+            </View>
+          ) : null}
         </Pressable>
       </View>
-      <Pressable onPress={() => navigation.navigate('Invitation')} style={styles.eveningLink}>
-        <Text style={styles.eveningLinkText}>T’as quoi de prévu ce soir ?</Text>
-        <Text style={styles.eveningLinkArrow}>›</Text>
-      </Pressable>
-      {isBackendEnabled && remoteProfiles.isLoading && !current ? (
-        <View style={styles.empty}>
-          <ActivityIndicator size='large' color={colors.pink} />
-          <Text style={styles.emptyTitle}>Chargement des profils…</Text>
-          <Text style={styles.emptyBody}>Recherche des membres compatibles autour de {city}.</Text>
-        </View>
-      ) : isBackendEnabled && remoteProfiles.isError && !current ? (
-        <View style={styles.empty} accessibilityRole='alert'>
-          <Text style={styles.emptyIcon}>!</Text>
-          <Text style={styles.emptyTitle}>Profils indisponibles</Text>
-          <Text style={styles.emptyBody}>
-            {remoteProfiles.error instanceof Error
-              ? remoteProfiles.error.message
-              : 'Impossible de charger les profils pour le moment.'}
-          </Text>
-          <Pressable onPress={() => void remoteProfiles.refetch()} style={styles.emptyButton}>
-            <Text style={styles.emptyButtonText}>Réessayer</Text>
+      <View style={styles.quotaRow}>
+        <Text style={styles.quota}>{quotaText}</Text>
+        {isPremium ? (
+          <Text style={styles.premium}>Premium actif</Text>
+        ) : (
+          <Pressable
+            onPress={() => goToShop(navigation)}
+            accessibilityRole='button'
+            style={styles.quotaLink}
+          >
+            <Text style={styles.quotaLinkText}>Voir Premium</Text>
           </Pressable>
+        )}
+      </View>
+      {quotaHit || quotaExhausted ? (
+        <QuotaBanner resetsAt={quota.data?.resetsAt} onOpenShop={() => goToShop(navigation)} />
+      ) : null}
+      {notice ? (
+        <Text style={styles.notice} accessibilityLiveRegion='polite'>
+          {notice}
+        </Text>
+      ) : null}
+
+      {isBackendEnabled && remote.isError && !current ? (
+        <ErrorState
+          error={remote.error}
+          title='Profils indisponibles'
+          onRetry={() => void remote.refetch()}
+        />
+      ) : waitingForFirstBatch ? (
+        <View style={styles.stage}>
+          <SkeletonCard />
         </View>
       ) : current ? (
         <>
-          <View style={styles.cardStage}>
+          <View style={styles.stage}>
             <GestureDetector gesture={panGesture}>
               <Animated.View
-                style={[styles.card, cardStyle, { maxHeight: Math.min(535, height * 0.62) }]}
-                accessibilityLabel={`Profil de ${current.name}, glisse à droite pour aimer ou à gauche pour passer`}
+                style={[styles.card, cardStyle]}
+                accessible
+                accessibilityLabel={`Profil de ${current.name}, ${current.age} ans, ${current.city}${current.status ? `, ${current.status}` : ''}`}
+                accessibilityActions={[
+                  { name: 'like', label: 'J’aime' },
+                  { name: 'pass', label: 'Passer' },
+                ]}
+                onAccessibilityAction={(event) =>
+                  act(event.nativeEvent.actionName === 'like' ? 'like' : 'pass')
+                }
               >
-                <Image source={{ uri: current.photo }} style={styles.photo} />
-                <View style={styles.photoShade} />
-                <Animated.View style={[styles.swipeLabel, styles.likeLabel, likeLabelStyle]}>
+                <ProfileCard profile={current} />
+                <Animated.View
+                  pointerEvents='none'
+                  style={[styles.swipeLabel, styles.likeLabel, likeLabelStyle]}
+                >
                   <Text style={styles.likeLabelText}>J’AIME</Text>
                 </Animated.View>
-                <Animated.View style={[styles.swipeLabel, styles.passLabel, passLabelStyle]}>
+                <Animated.View
+                  pointerEvents='none'
+                  style={[styles.swipeLabel, styles.passLabel, passLabelStyle]}
+                >
                   <Text style={styles.passLabelText}>PASSER</Text>
                 </Animated.View>
-                {current.status ? (
-                  <View style={styles.cardTop}>
-                    <Text style={styles.status}>● {current.status}</Text>
-                  </View>
-                ) : null}
-                <View style={styles.copy}>
-                  <Text style={styles.name}>
-                    {current.name}, {current.age}
-                  </Text>
-                  <Text style={styles.bio}>{current.bio} ✨</Text>
-                  <View style={styles.metaRow}>
-                    <NeonIcon
-                      name='location-outline'
-                      size={13}
-                      tone='none'
-                      color={colors.mutedStrong}
-                    />
-                    <Text style={styles.meta}>
-                      {current.city} · {current.distance} · volontairement partagé
-                    </Text>
-                  </View>
-                  <View style={styles.tags}>
-                    {current.tags.slice(0, 3).map((tag) => (
-                      <Text key={tag} style={styles.tag}>
-                        {tag}
-                      </Text>
-                    ))}
-                  </View>
-                </View>
               </Animated.View>
             </GestureDetector>
           </View>
-          <Text style={styles.swipeHint}>Glisse à droite pour aimer · à gauche pour passer</Text>
           <Pressable
             onPress={() => navigation.navigate('ProfileDetail', { profileId: current.id })}
             style={styles.detailLink}
             accessibilityRole='button'
           >
-            <Text style={styles.detailText}>Voir la fiche complète · intérêts et galerie</Text>
+            <Text style={styles.detailText}>Voir la fiche complète</Text>
           </Pressable>
           <View style={styles.actions}>
             <Pressable
               disabled={swiping}
-              onPress={() => void swipe('pass')}
+              onPress={() => act('pass')}
               style={({ pressed }) => [
                 styles.action,
                 styles.reject,
                 pressed && styles.actionPressed,
               ]}
-              accessibilityLabel='Passer à gauche'
+              accessibilityRole='button'
+              accessibilityLabel='Passer'
+              accessibilityState={{ disabled: swiping }}
             >
               <NeonIcon name='close' size={27} tone='none' color={colors.mutedStrong} />
             </Pressable>
             <Pressable
               disabled={swiping}
-              onPress={() => void swipe('like')}
-              style={({ pressed }) => [styles.action, styles.like, pressed && styles.actionPressed]}
-              accessibilityLabel='J’aime à droite'
+              onPress={() => act('like')}
+              style={({ pressed }) => [
+                styles.action,
+                styles.like,
+                quotaExhausted && styles.likeLocked,
+                pressed && styles.actionPressed,
+              ]}
+              accessibilityRole='button'
+              accessibilityLabel={
+                quotaExhausted ? 'J’aime, indisponible : likes gratuits utilisés' : 'J’aime'
+              }
+              accessibilityState={{ disabled: swiping || quotaExhausted }}
             >
               <NeonIcon name='heart' size={33} tone='pink' color={colors.text} />
             </Pressable>
           </View>
         </>
       ) : (
-        <View style={styles.empty}>
-          <Text style={styles.emptyIcon}>✦</Text>
-          <Text style={styles.emptyTitle}>Plus de profils près de toi</Text>
-          <Text style={styles.emptyBody}>
-            Élargis tes préférences ou découvre qui sort ce soir.
-          </Text>
-          <Pressable onPress={() => navigation.navigate('Home')} style={styles.emptyButton}>
-            <Text style={styles.emptyButtonText}>Qui sort ce soir ?</Text>
-          </Pressable>
-        </View>
+        <NoMoreProfiles
+          filtersActive={filterCount > 0}
+          refreshing={isBackendEnabled && remote.isFetching}
+          onRefresh={() => void remote.refetch()}
+          onEditFilters={() => setFiltersOpen(true)}
+          onOpenOutings={() => goToOutings(navigation)}
+        />
       )}
+
+      <FiltersSheet
+        visible={filtersOpen}
+        filters={filters}
+        distanceAvailable={!isBackendEnabled || locationConsent === 'granted'}
+        onApply={(next) => {
+          setFilters(next);
+          setFiltersOpen(false);
+        }}
+        onClose={() => setFiltersOpen(false)}
+      />
     </View>
   );
 }
@@ -369,144 +408,74 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 4,
   },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute',
+    top: 4,
+    right: 2,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.pink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: colors.text, fontSize: 11, fontWeight: '900' },
   brandHeader: { alignItems: 'center', gap: 2 },
-  eyebrow: { color: colors.pinkLight, fontSize: 9, letterSpacing: 1.4, fontWeight: '900' },
+  eyebrow: { color: colors.pinkLight, fontSize: 11, letterSpacing: 1.4, fontWeight: '900' },
   quotaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 6,
   },
-  quota: { color: colors.mutedStrong, fontSize: 10, fontWeight: '700' },
-  quotaLink: {
-    color: colors.pink,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  eveningLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 34,
-    marginBottom: 5,
-  },
-  eveningLinkText: { color: colors.pink, fontSize: 12, fontWeight: '700' },
-  eveningLinkArrow: { color: colors.mutedStrong, fontSize: 21 },
-  cardStage: { flex: 1, minHeight: 250, maxHeight: 535, position: 'relative' },
-  card: {
-    flex: 1,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    position: 'relative',
-    borderColor: colors.line,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  photo: { width: '100%', height: '100%' },
-  photoShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,5,5,0.30)' },
+  quota: { color: colors.mutedStrong, fontSize: 13, fontWeight: '700' },
+  quotaLink: { minHeight: 44, justifyContent: 'center' },
+  quotaLinkText: { color: colors.goldLight, fontSize: 13, fontWeight: '800' },
+  premium: { color: colors.goldLight, fontSize: 13, fontWeight: '800' },
+  notice: { color: colors.mutedStrong, fontSize: 13, marginBottom: 6 },
+  stage: { flex: 1, minHeight: 250 },
+  card: { flex: 1 },
   swipeLabel: {
     position: 'absolute',
-    top: 28,
+    top: 64,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderWidth: 2,
     borderRadius: 9,
+    backgroundColor: 'rgba(5,5,5,0.64)',
   },
-  likeLabel: { left: 20, borderColor: colors.pink, backgroundColor: 'rgba(5,5,5,0.64)' },
-  passLabel: { right: 20, borderColor: colors.text, backgroundColor: 'rgba(5,5,5,0.64)' },
-  likeLabelText: { color: colors.pinkLight, fontSize: 17, fontWeight: '900', letterSpacing: 1.2 },
-  passLabelText: { color: colors.text, fontSize: 17, fontWeight: '800', letterSpacing: 1.2 },
-  cardTop: {
-    position: 'absolute',
-    left: 14,
-    top: 15,
-    backgroundColor: colors.overlay,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: radius.pill,
-    borderColor: colors.lineBright,
-    borderWidth: 1,
-  },
-  status: { color: colors.text, fontSize: 10 },
-  copy: { position: 'absolute', left: 17, right: 17, bottom: 17 },
-  name: { color: colors.text, fontSize: 27, fontWeight: '800' },
-  bio: { color: colors.text, fontSize: 13, marginTop: 7, lineHeight: 18 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 7 },
-  meta: { color: colors.mutedStrong, fontSize: 10 },
-  tags: { flexDirection: 'row', gap: 6, marginTop: 14 },
-  tag: {
-    color: colors.text,
-    backgroundColor: colors.overlay,
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    fontSize: 9,
-  },
-  swipeHint: {
-    color: colors.mutedStrong,
-    fontSize: 9,
-    textAlign: 'center',
-    fontWeight: '600',
-    marginTop: 7,
-  },
-  detailLink: { alignItems: 'center', paddingVertical: 7 },
-  detailText: { color: colors.mutedStrong, fontSize: 10, textDecorationLine: 'underline' },
+  likeLabel: { left: 20, borderColor: colors.pink, transform: [{ rotate: '-12deg' }] },
+  passLabel: { right: 20, borderColor: colors.text, transform: [{ rotate: '12deg' }] },
+  likeLabelText: { color: colors.pinkLight, fontSize: 18, fontWeight: '900', letterSpacing: 1.2 },
+  passLabelText: { color: colors.text, fontSize: 18, fontWeight: '800', letterSpacing: 1.2 },
+  detailLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  detailText: { color: colors.mutedStrong, fontSize: 13, textDecorationLine: 'underline' },
   actions: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 18,
-    paddingVertical: 10,
+    gap: 24,
+    paddingBottom: 12,
   },
   action: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
   },
-  actionPressed: { transform: [{ scale: 0.91 }], opacity: 0.78 },
-  reject: {
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
-  },
+  actionPressed: { transform: [{ scale: 0.94 }], opacity: 0.8 },
+  reject: { borderColor: colors.lineBright, backgroundColor: colors.surface },
   like: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: colors.pink,
     borderColor: colors.pinkLight,
   },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
-  emptyIcon: {
-    color: colors.pink,
-    fontSize: 42,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: 21,
-    fontWeight: '900',
-    textAlign: 'center',
-    marginTop: 14,
-  },
-  emptyBody: {
-    color: colors.muted,
-    fontSize: 13,
-    lineHeight: 19,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  emptyButton: {
-    backgroundColor: colors.pink,
-    borderRadius: radius.pill,
-    padding: 15,
-    paddingHorizontal: 24,
-    marginTop: 18,
-  },
-  emptyButtonText: { color: colors.ivoryText, fontWeight: '900' },
+  likeLocked: { opacity: 0.45 },
 });

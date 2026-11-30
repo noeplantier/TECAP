@@ -1,0 +1,77 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { EventsHubScreen } from '../src/screens/EventsHubScreen';
+import { useAppStore } from '../src/state/useAppStore';
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
+jest.mock('../src/components/MapCanvas', () => ({
+  MapCanvas: () => null,
+}));
+
+const navigation = { navigate: jest.fn(), goBack: jest.fn() };
+const clients: QueryClient[] = [];
+function renderHub() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  clients.push(client);
+  return render(
+    <QueryClientProvider client={client}>
+      <EventsHubScreen navigation={navigation} />
+    </QueryClientProvider>,
+  );
+}
+beforeEach(() => {
+  jest.clearAllMocks();
+  useAppStore.getState().resetDemo();
+});
+afterEach(() => {
+  for (const client of clients.splice(0)) client.clear();
+});
+
+describe('EventsHubScreen (demo)', () => {
+  it('leads with the dominant call to action', () => {
+    renderHub();
+    const cta = screen.getByLabelText('T’as quoi de prévu ce soir ?');
+    expect(cta).toBeTruthy();
+    fireEvent.press(cta);
+    expect(navigation.navigate).toHaveBeenCalledWith('EveningStatus');
+  });
+
+  it("shows the person's own status with its end time and lets them edit or remove it", () => {
+    useAppStore.setState({
+      outingStatus: {
+        activityType: 'Concert',
+        city: 'Saint-Brieuc',
+        venue: 'Port du Légué',
+        expiresAt: Date.now() + 3_600_000,
+      },
+    });
+    renderHub();
+    expect(screen.getByTestId('my-status')).toBeTruthy();
+    expect(screen.getByText(/Concert · Port du Légué · jusqu’à \d{2}:\d{2}/)).toBeTruthy();
+    expect(screen.getByLabelText('T’as quoi de prévu ce soir ? Modifier mon plan')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Modifier mon statut'));
+    expect(navigation.navigate).toHaveBeenCalledWith('EveningStatus');
+    fireEvent.press(screen.getByLabelText('Retirer mon statut'));
+    expect(useAppStore.getState().outingStatus).toBeUndefined();
+  });
+
+  it('shows no status card when nothing is shared, or when it has expired', () => {
+    renderHub();
+    expect(screen.queryByTestId('my-status')).toBeNull();
+    act(() => {
+      useAppStore.setState({
+        outingStatus: { activityType: 'Club', city: 'Saint-Brieuc', expiresAt: Date.now() - 1000 },
+      });
+    });
+    expect(screen.queryByTestId('my-status')).toBeNull();
+  });
+
+  it('lists who goes out tonight and keeps the venue list', () => {
+    renderHub();
+    expect(screen.getByText('Qui sort ce soir ?')).toBeTruthy();
+    expect(screen.getByText('Les lieux du soir')).toBeTruthy();
+  });
+});

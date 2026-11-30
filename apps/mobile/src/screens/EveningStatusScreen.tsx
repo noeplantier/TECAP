@@ -1,73 +1,54 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View, TextInput } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
+import { ErrorState } from '../components/StateViews';
 import {
-  fetchBackendLaunchAreas,
-  fetchBackendPointsOfInterest,
-  fetchBackendStatus,
-  publishBackendStatus,
-  removeBackendStatus,
-} from '../lib/backend';
+  useLaunchAreas,
+  useOwnStatus,
+  usePointsOfInterest,
+  usePublishStatus,
+  useRemoveStatus,
+} from '../hooks';
+import {
+  clockTime,
+  durationLabel,
+  OUTING_OPTIONS,
+  STATUS_DURATIONS,
+  statusTypeLabel,
+} from '../lib/outings';
 import { isBackendEnabled } from '../lib/runtime';
+import { DEFAULT_ZONE } from '../lib/zones';
 import { goToDiscover } from '../navigation/routes';
+import { describeError } from '../services';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing } from '../theme';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
 type StatusRoute = { params?: { venue?: string } };
-const options = [
-  'Rien de prévu',
-  'Verre / bar',
-  'Restaurant',
-  'Concert',
-  'Club',
-  'Match',
-  'Plage',
-  'Chill',
-  'Entre amis',
-  'Autre',
-];
+
 const demoVenueSuggestionsByCity: Record<string, string[]> = {
   'Saint-Brieuc': ['Place du Chai', 'Port du Légué', 'La Passerelle', 'Les Rosaires'],
   Guingamp: ['Place du Centre', 'Champ-au-Roy', 'Vallée du Trieux'],
 };
-const durationOptions = [30, 60, 120, 240];
-
-function statusTypeToLabel(statusType: string) {
-  switch (statusType) {
-    case 'bar':
-      return 'Verre / bar';
-    case 'restaurant':
-      return 'Restaurant';
-    case 'concert':
-      return 'Concert';
-    case 'club':
-      return 'Club';
-    case 'match':
-      return 'Match';
-    case 'beach':
-      return 'Plage';
-    case 'chill':
-      return 'Chill';
-    case 'other':
-      return 'Autre';
-    default:
-      return options.includes(statusType) ? statusType : 'Autre';
-  }
-}
 
 function toCitySlug(name: string) {
   return (
     name
       .toLowerCase()
       .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[̀-ͯ]/g, '')
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'saint-brieuc'
+      .replace(/^-|-$/g, '') || DEFAULT_ZONE.slug
   );
 }
 
+type Feedback = { kind: 'success' | 'error'; text: string };
+
+/**
+ * "T'as quoi de prévu ce soir ?" — a voluntary, temporary status. The place is shared only if
+ * the person chooses one; the status disappears by itself (12 hours at most) and can be changed
+ * or removed at any time. Results are shown on the page, never as a pop-up that web ignores.
+ */
 export function EveningStatusScreen({
   navigation,
   route,
@@ -79,36 +60,22 @@ export function EveningStatusScreen({
   const outingStatus = useAppStore((state) => state.outingStatus);
   const publishOutingStatus = useAppStore((state) => state.publishOutingStatus);
   const removeOutingStatus = useAppStore((state) => state.removeOutingStatus);
-  const queryClient = useQueryClient();
-  const remoteStatus = useQuery({
-    queryKey: ['backend-evening-status'],
-    queryFn: fetchBackendStatus,
-    enabled: isBackendEnabled,
-  });
-  const launchAreasQuery = useQuery({
-    queryKey: ['backend-launch-areas'],
-    queryFn: fetchBackendLaunchAreas,
-    enabled: isBackendEnabled,
-    staleTime: 10 * 60_000,
-  });
+  const publishRemote = usePublishStatus();
+  const removeRemote = useRemoveStatus();
+  const remoteStatus = useOwnStatus();
+  const launchAreasQuery = useLaunchAreas();
   const activeArea =
     launchAreasQuery.data?.find((area) => area.name === city) ?? launchAreasQuery.data?.[0];
   const citySlug = activeArea?.slug ?? toCitySlug(city);
-  const poisQuery = useQuery({
-    queryKey: ['backend-points-of-interest', citySlug],
-    queryFn: () => fetchBackendPointsOfInterest(citySlug),
-    enabled: isBackendEnabled,
-    staleTime: 5 * 60_000,
-  });
-  const [selected, setSelected] = useState(outingStatus?.activityType ?? 'Verre / bar');
+  const poisQuery = usePointsOfInterest(citySlug);
+  const [selected, setSelected] = useState<string>(outingStatus?.activityType ?? OUTING_OPTIONS[0]);
   const [venue, setVenue] = useState(outingStatus?.venue ?? route?.params?.venue ?? '');
-  const [duration, setDuration] = useState(120);
+  const [duration, setDuration] = useState<number>(120);
   const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   const venueSuggestions = useMemo(() => {
-    if (isBackendEnabled) {
-      return (poisQuery.data ?? []).map((poi) => poi.name).slice(0, 6);
-    }
+    if (isBackendEnabled) return (poisQuery.data ?? []).map((poi) => poi.name).slice(0, 6);
     return demoVenueSuggestionsByCity[city] ?? demoVenueSuggestionsByCity['Saint-Brieuc'] ?? [];
   }, [city, poisQuery.data]);
 
@@ -119,49 +86,55 @@ export function EveningStatusScreen({
 
   useEffect(() => {
     if (!remoteStatus.data) return;
-    if (!route?.params?.venue) {
-      setVenue(remoteStatus.data.venue ?? '');
-    }
-    setSelected(statusTypeToLabel(remoteStatus.data.status_type));
+    if (!route?.params?.venue) setVenue(remoteStatus.data.venue ?? '');
+    setSelected(statusTypeLabel(remoteStatus.data.status_type));
   }, [remoteStatus.data, route?.params?.venue]);
 
-  const hasStatus = isBackendEnabled
-    ? Boolean(remoteStatus.data && new Date(remoteStatus.data.expires_at).getTime() > Date.now())
-    : Boolean(outingStatus && outingStatus.expiresAt > Date.now());
+  const currentExpiry = isBackendEnabled
+    ? remoteStatus.data
+      ? Date.parse(remoteStatus.data.expires_at)
+      : null
+    : (outingStatus?.expiresAt ?? null);
+  const hasStatus = currentExpiry !== null && currentExpiry > Date.now();
+  const currentLabel = isBackendEnabled
+    ? remoteStatus.data
+      ? statusTypeLabel(remoteStatus.data.status_type)
+      : null
+    : (outingStatus?.activityType ?? null);
+  const currentVenue = isBackendEnabled ? remoteStatus.data?.venue : outingStatus?.venue;
+  const newExpiry = Date.now() + duration * 60_000;
 
   const publish = async () => {
     if (busy) return;
     setBusy(true);
+    setFeedback(null);
     try {
       const cleanVenue = venue.trim() || undefined;
       if (isBackendEnabled) {
-        await publishBackendStatus({
+        await publishRemote.mutateAsync({
           activityType: selected,
           city,
           venue: cleanVenue,
           durationMinutes: duration,
         });
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['backend-evening-status'] }),
-          queryClient.invalidateQueries({ queryKey: ['discover-profiles'] }),
-          queryClient.invalidateQueries({ queryKey: ['backend-hotspots'] }),
-        ]);
-        Alert.alert('Statut publié', 'Ton intention est visible pendant la durée choisie.');
       } else {
         publishOutingStatus({
           activityType: selected,
           city,
           venue: cleanVenue,
           timeWindow: 'Ce soir',
-          expiresAt: Date.now() + duration * 60 * 1000,
+          expiresAt: newExpiry,
         });
-        Alert.alert('Statut publié', 'Ton intention est visible pendant la durée choisie.');
       }
+      setFeedback({
+        kind: 'success',
+        text: `${hasStatus ? 'Statut mis à jour' : 'Statut publié'} · visible jusqu’à ${clockTime(newExpiry)}.`,
+      });
     } catch (error) {
-      Alert.alert(
-        'Publication impossible',
-        error instanceof Error ? error.message : 'Réessaie dans un instant.',
-      );
+      setFeedback({
+        kind: 'error',
+        text: `${describeError(error).message} Ton statut n’a pas été enregistré.`,
+      });
     } finally {
       setBusy(false);
     }
@@ -170,28 +143,23 @@ export function EveningStatusScreen({
   const remove = async () => {
     if (busy) return;
     setBusy(true);
+    setFeedback(null);
     try {
-      if (isBackendEnabled) {
-        await removeBackendStatus();
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['backend-evening-status'] }),
-          queryClient.invalidateQueries({ queryKey: ['discover-profiles'] }),
-          queryClient.invalidateQueries({ queryKey: ['backend-hotspots'] }),
-        ]);
-      } else removeOutingStatus();
-      Alert.alert('Statut retiré', 'Ton intention n’est plus visible.');
+      if (isBackendEnabled) await removeRemote.mutateAsync();
+      else removeOutingStatus();
+      setFeedback({ kind: 'success', text: 'Statut retiré · il n’est plus visible.' });
     } catch (error) {
-      Alert.alert(
-        'Retrait impossible',
-        error instanceof Error ? error.message : 'Réessaie dans un instant.',
-      );
+      setFeedback({
+        kind: 'error',
+        text: `${describeError(error).message} Ton statut est toujours visible.`,
+      });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps='handled'>
       <View style={styles.header}>
         <Pressable
           onPress={() =>
@@ -199,6 +167,7 @@ export function EveningStatusScreen({
           }
           accessibilityRole='button'
           accessibilityLabel='Retour'
+          style={styles.iconButton}
         >
           <Text style={styles.back}>‹</Text>
         </Pressable>
@@ -206,26 +175,40 @@ export function EveningStatusScreen({
           <BrandLogo size='small' />
           <Text style={styles.context}>MON SOIR · {city.toUpperCase()}</Text>
         </View>
-        <Text style={styles.more}>•••</Text>
+        <View style={styles.iconButton} />
       </View>
       <Text style={styles.heroTitle}>T’as quoi de prévu ce soir ?</Text>
       <Text style={styles.meta}>Partage une intention, sans GPS automatique.</Text>
-      {isBackendEnabled && remoteStatus.isError && (
-        <View style={styles.errorBanner} accessibilityRole='alert'>
-          <Text style={styles.errorBannerText}>
-            Impossible de récupérer ton statut actuel depuis le serveur.
+
+      {isBackendEnabled && remoteStatus.isError ? (
+        <ErrorState
+          error={remoteStatus.error}
+          title='Statut actuel indisponible'
+          onRetry={() => void remoteStatus.refetch()}
+        />
+      ) : null}
+
+      {hasStatus ? (
+        <View style={styles.current} testID='current-status'>
+          <Text style={styles.currentTitle}>● Ton statut est visible</Text>
+          <Text style={styles.currentBody}>
+            {currentLabel}
+            {currentVenue ? ` · ${currentVenue}` : ' · sans lieu'} · jusqu’à{' '}
+            {clockTime(currentExpiry!)}
           </Text>
-          <Pressable onPress={() => void remoteStatus.refetch()} style={styles.retryChip}>
-            <Text style={styles.retryChipText}>Réessayer</Text>
-          </Pressable>
         </View>
-      )}
-      <Text style={styles.question}>Choisis ton plan du soir</Text>
-      <View style={styles.options}>
-        {options.map((option) => (
+      ) : null}
+
+      <Text style={styles.question}>
+        {hasStatus ? 'Modifier mon plan' : 'Choisis ton plan du soir'}
+      </Text>
+      <View style={styles.options} accessibilityRole='radiogroup'>
+        {OUTING_OPTIONS.map((option) => (
           <Pressable
             key={option}
             onPress={() => setSelected(option)}
+            accessibilityRole='radio'
+            accessibilityState={{ selected: selected === option }}
             style={[styles.option, selected === option && styles.optionActive]}
           >
             <Text style={[styles.optionText, selected === option && styles.optionTextActive]}>
@@ -239,9 +222,10 @@ export function EveningStatusScreen({
         <TextInput
           value={venue}
           onChangeText={setVenue}
-          placeholder='Où es-tu ?'
+          placeholder='Où es-tu ? (facultatif)'
           placeholderTextColor={colors.muted}
           style={styles.venueInput}
+          maxLength={120}
           accessibilityLabel='Où es-tu ? lieu facultatif'
         />
         {venueSuggestions.length > 0 && (
@@ -252,6 +236,7 @@ export function EveningStatusScreen({
                 <Pressable
                   key={item}
                   onPress={() => setVenue(item)}
+                  accessibilityRole='button'
                   style={[styles.suggestion, venue === item && styles.suggestionActive]}
                 >
                   <Text
@@ -263,35 +248,58 @@ export function EveningStatusScreen({
               ))}
           </View>
         )}
+        {venue ? (
+          <Pressable
+            onPress={() => setVenue('')}
+            accessibilityRole='button'
+            style={styles.clearVenue}
+          >
+            <Text style={styles.clearVenueText}>Ne pas partager de lieu</Text>
+          </Pressable>
+        ) : null}
       </View>
       <Text style={styles.durationTitle}>Visible pendant</Text>
-      <View style={styles.durations}>
-        {durationOptions.map((minutes) => (
+      <View style={styles.durations} accessibilityRole='radiogroup'>
+        {STATUS_DURATIONS.map((minutes) => (
           <Pressable
             key={minutes}
             onPress={() => setDuration(minutes)}
+            accessibilityRole='radio'
+            accessibilityState={{ selected: duration === minutes }}
             style={[styles.durationChip, duration === minutes && styles.durationChipActive]}
           >
             <Text style={[styles.durationText, duration === minutes && styles.durationTextActive]}>
-              {minutes < 60 ? `${minutes} min` : `${minutes / 60} h`}
+              {durationLabel(minutes)}
             </Text>
           </Pressable>
         ))}
       </View>
       <View style={styles.info}>
         <Text style={styles.infoRow}>
-          ◷ <Text style={styles.infoStrong}>Expire cette nuit</Text>
-          {`\n`}Ton statut disparaîtra automatiquement après{' '}
-          {duration < 60 ? `${duration} minutes` : `${duration / 60} heure(s)`}.
+          ◷ <Text style={styles.infoStrong}>Disparaît à {clockTime(newExpiry)}</Text>
+          {`\n`}Ton statut s’efface tout seul, au plus tard après 12 heures.
         </Text>
         <Text style={styles.infoRow}>
           ♧ <Text style={styles.infoStrong}>Tu gardes le contrôle</Text>
           {`\n`}Tu peux modifier ou retirer ton statut à tout moment.
         </Text>
       </View>
+
+      {feedback ? (
+        <Text
+          style={[styles.feedback, feedback.kind === 'error' && styles.feedbackError]}
+          accessibilityRole={feedback.kind === 'error' ? 'alert' : undefined}
+          accessibilityLiveRegion='polite'
+          testID='status-feedback'
+        >
+          {feedback.text}
+        </Text>
+      ) : null}
+
       <Pressable
         disabled={busy}
         onPress={() => void publish()}
+        accessibilityRole='button'
         style={[styles.primary, busy && styles.buttonDisabled]}
       >
         <Text style={styles.primaryText}>
@@ -302,6 +310,7 @@ export function EveningStatusScreen({
         <Pressable
           disabled={busy}
           onPress={() => void remove()}
+          accessibilityRole='button'
           style={[styles.secondary, busy && styles.buttonDisabled]}
         >
           <Text style={styles.secondaryText}>Retirer mon statut</Text>
@@ -328,48 +337,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 17,
+    marginBottom: 12,
   },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   back: { color: colors.text, fontSize: 32 },
   brandHeader: { alignItems: 'center', gap: 2 },
-  context: { color: colors.pink, fontSize: 8, letterSpacing: 0.8, fontWeight: '700' },
-  more: { color: colors.mutedStrong },
-  heroTitle: { color: colors.text, fontSize: 23, lineHeight: 29, fontWeight: '800', marginTop: 3 },
-  meta: { color: colors.mutedStrong, fontSize: 11, marginTop: 5 },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    backgroundColor: colors.surface,
-    borderColor: colors.danger,
+  context: { color: colors.pinkLight, fontSize: 11, letterSpacing: 0.8, fontWeight: '700' },
+  heroTitle: { color: colors.text, fontSize: 26, lineHeight: 32, fontWeight: '900', marginTop: 3 },
+  meta: { color: colors.mutedStrong, fontSize: 14, marginTop: 5 },
+  current: {
+    backgroundColor: colors.pinkWash,
+    borderColor: colors.pinkSoft,
     borderWidth: 1,
     borderRadius: radius.md,
-    padding: 11,
-    marginTop: 12,
+    padding: 13,
+    marginTop: 14,
   },
-  errorBannerText: { color: colors.text, fontSize: 11, flex: 1 },
-  retryChip: {
-    borderColor: colors.pink,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: colors.pinkWash,
-  },
-  retryChipText: { color: colors.text, fontSize: 10, fontWeight: '800' },
-  question: { color: colors.text, fontSize: 18, fontWeight: '900', marginTop: 18 },
+  currentTitle: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
+  currentBody: { color: colors.text, fontSize: 14, marginTop: 4 },
+  question: { color: colors.text, fontSize: 18, fontWeight: '900', marginTop: 20 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 11 },
   option: {
+    minHeight: 44,
+    justifyContent: 'center',
     borderColor: colors.line,
     borderWidth: 1,
     borderRadius: radius.pill,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
+    paddingHorizontal: 14,
     backgroundColor: colors.surface,
   },
   optionActive: { borderColor: colors.pink, backgroundColor: colors.pinkWash },
-  optionText: { color: colors.mutedStrong, fontSize: 10 },
+  optionText: { color: colors.mutedStrong, fontSize: 14 },
   optionTextActive: { color: colors.text, fontWeight: '800' },
   venuePicker: {
     backgroundColor: colors.surface,
@@ -377,60 +375,76 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.md,
     padding: 13,
-    marginTop: 14,
+    marginTop: 16,
   },
-  venueLabel: { color: colors.muted, fontSize: 9 },
-  venueInput: { color: colors.text, fontSize: 13, paddingVertical: 8, marginTop: 4 },
+  venueLabel: { color: colors.mutedStrong, fontSize: 12 },
+  venueInput: { color: colors.text, fontSize: 16, minHeight: 44, marginTop: 2 },
   suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   suggestion: {
+    minHeight: 40,
+    justifyContent: 'center',
     borderColor: colors.line,
     borderWidth: 1,
     borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
   },
   suggestionActive: { borderColor: colors.pink, backgroundColor: colors.pinkWash },
-  suggestionText: { color: colors.mutedStrong, fontSize: 9 },
-  suggestionTextActive: { color: colors.pink, fontWeight: '700' },
-  durationTitle: { color: colors.text, fontSize: 12, fontWeight: '800', marginTop: 14 },
-  durations: { flexDirection: 'row', gap: 7, marginTop: 8 },
+  suggestionText: { color: colors.mutedStrong, fontSize: 13 },
+  suggestionTextActive: { color: colors.pinkLight, fontWeight: '700' },
+  clearVenue: { minHeight: 44, justifyContent: 'center' },
+  clearVenueText: { color: colors.mutedStrong, fontSize: 13, textDecorationLine: 'underline' },
+  durationTitle: { color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 16 },
+  durations: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   durationChip: {
-    flex: 1,
+    minHeight: 44,
+    minWidth: 62,
+    justifyContent: 'center',
     borderColor: colors.line,
     borderWidth: 1,
     borderRadius: radius.pill,
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingHorizontal: 14,
     backgroundColor: colors.surface,
   },
   durationChipActive: { borderColor: colors.pink, backgroundColor: colors.pinkWash },
-  durationText: { color: colors.mutedStrong, fontSize: 9, fontWeight: '700' },
+  durationText: { color: colors.mutedStrong, fontSize: 14, fontWeight: '700' },
   durationTextActive: { color: colors.pinkLight, fontWeight: '900' },
   info: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     padding: 15,
     gap: 14,
-    marginTop: 13,
+    marginTop: 14,
   },
-  infoRow: { color: colors.mutedStrong, fontSize: 11, lineHeight: 18 },
+  infoRow: { color: colors.mutedStrong, fontSize: 14, lineHeight: 21 },
   infoStrong: { color: colors.text, fontWeight: '700' },
-  primary: {
-    backgroundColor: colors.ivory,
-    borderRadius: radius.pill,
-    padding: 15,
-    alignItems: 'center',
-    marginTop: 15,
+  feedback: {
+    color: colors.green,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 14,
   },
-  primaryText: { color: colors.ivoryText, fontWeight: '900' },
-  secondary: {
-    backgroundColor: colors.surface,
+  feedbackError: { color: colors.danger },
+  primary: {
+    minHeight: 52,
+    backgroundColor: colors.pink,
     borderRadius: radius.pill,
-    padding: 15,
     alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 16,
+  },
+  primaryText: { color: colors.text, fontWeight: '900', fontSize: 16 },
+  secondary: {
+    minHeight: 48,
+    backgroundColor: colors.surface,
+    borderColor: colors.lineBright,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 8,
   },
-  secondaryText: { color: colors.text, fontWeight: '700', fontSize: 12 },
+  secondaryText: { color: colors.text, fontWeight: '700', fontSize: 15 },
   buttonDisabled: { opacity: 0.55 },
-  note: { color: colors.muted, textAlign: 'center', fontSize: 9, lineHeight: 15, marginTop: 18 },
+  note: { color: colors.muted, textAlign: 'center', fontSize: 12, lineHeight: 17, marginTop: 18 },
 });

@@ -272,11 +272,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  tileErrorTitle: { color: colors.text, fontSize: 11, fontWeight: '900', textAlign: 'center' },
+  tileErrorTitle: { color: colors.text, fontSize: 14, fontWeight: '900', textAlign: 'center' },
   tileErrorText: {
     color: colors.mutedStrong,
-    fontSize: 9,
-    lineHeight: 13,
+    fontSize: 12,
+    lineHeight: 17,
     marginTop: 4,
     textAlign: 'center',
   },
@@ -295,10 +295,11 @@ const styles = StyleSheet.create({
     ...glow.gold,
   },
   recenterText: { color: colors.goldLight, fontSize: 23, fontWeight: '900' },
+  // Sits above the OpenStreetMap attribution (bottom right of the map) so it never hides it.
   privacyBadge: {
     position: 'absolute',
     left: 10,
-    bottom: 10,
+    bottom: 34,
     backgroundColor: colors.overlay,
     borderColor: colors.lineBright,
     borderWidth: 1,
@@ -306,5 +307,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  privacyText: { color: colors.text, fontSize: 9, fontWeight: '700' },
+  privacyText: { color: colors.text, fontSize: 11, fontWeight: '700' },
 });

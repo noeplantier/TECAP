@@ -10,12 +10,11 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useQuery } from '@tanstack/react-query';
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
+  useReducedMotion,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
@@ -24,10 +23,11 @@ import {
   getEveningReminderEnabled,
   scheduleEveningReminder,
 } from '../lib/notifications';
-import { fetchBackendNotifications, fetchBackendProfiles } from '../lib/backend';
+import { useDiscoverProfiles, useNotifications } from '../hooks';
 import { demoPhotos, demoProfiles, type DemoProfile } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToDiscover, goToOutings } from '../navigation/routes';
+import { pilotZoneNames } from '../lib/zones';
 import { colors, gradients, glow, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
 import { NeonIcon, type NeonIconName } from '../components/NeonIcon';
@@ -84,12 +84,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
   const localUnreadNotifications = useAppStore(
     (state) => state.notifications.filter((notification) => !notification.read).length,
   );
-  const remoteNotifications = useQuery({
-    queryKey: ['backend-notifications'],
-    queryFn: fetchBackendNotifications,
-    enabled: isBackendEnabled,
-    staleTime: 30_000,
-  });
+  const remoteNotifications = useNotifications();
   const unreadNotifications = isBackendEnabled
     ? (remoteNotifications.data ?? []).filter((item) => item.read_at === null).length
     : localUnreadNotifications;
@@ -99,12 +94,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
   const [reminderBusy, setReminderBusy] = useState(false);
   const [reminderFeedback, setReminderFeedback] = useState<string | null>(null);
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  const remoteProfiles = useQuery({
-    queryKey: ['discover-profiles', isBackendEnabled],
-    queryFn: () => fetchBackendProfiles(),
-    enabled: isBackendEnabled,
-    staleTime: 30_000,
-  });
+  const remoteProfiles = useDiscoverProfiles();
   const activeMembers = useMemo(
     () =>
       (isBackendEnabled ? (remoteProfiles.data ?? []) : demoProfiles).filter((profile) =>
@@ -119,14 +109,19 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
   const featuredProfile = visibleMembers[0];
   const secondaryProfiles = visibleMembers.slice(1, 3);
 
+  // One short pulse when the screen opens, never a permanent animation; none with reduce-motion.
+  const reduceMotion = useReducedMotion();
   useEffect(() => {
-    pulse.value = withRepeat(
-      withSequence(withTiming(1.08, { duration: 900 }), withTiming(1, { duration: 900 })),
-      -1,
-      true,
+    if (reduceMotion) {
+      pulse.value = 1;
+      return;
+    }
+    pulse.value = withSequence(
+      withTiming(1.08, { duration: 350 }),
+      withTiming(1, { duration: 350 }),
     );
     return () => cancelAnimation(pulse);
-  }, [pulse]);
+  }, [pulse, reduceMotion]);
 
   useFocusEffect(
     useCallback(() => {
@@ -158,7 +153,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
         }
         return;
       }
-      const result = await scheduleEveningReminder();
+      const result = await scheduleEveningReminder(useAppStore.getState().reminderHour);
       if (result.status === 'scheduled') {
         setReminderEnabled(true);
       } else if (result.status === 'denied') {
@@ -474,13 +469,13 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
 
       <Pressable
         style={styles.waitlistCard}
-        onPress={() => navigation.navigate('RennesWaitlist')}
+        onPress={() => navigation.navigate('ZoneWaitlist')}
         accessibilityRole='button'
       >
         <NeonIcon name='sparkles-outline' size={21} tone='gold' />
         <View style={styles.rowCopy}>
-          <Text style={styles.rowName}>Débloque TÉCAP à Rennes</Text>
-          <Text style={styles.rowMeta}>Préinscriptions · Launch Night à venir</Text>
+          <Text style={styles.rowName}>Ta ville n’est pas encore ouverte ?</Text>
+          <Text style={styles.rowMeta}>Préinscriptions · {pilotZoneNames()}</Text>
         </View>
         <NeonIcon name='chevron-forward' size={19} tone='none' color={colors.mutedStrong} />
       </Pressable>

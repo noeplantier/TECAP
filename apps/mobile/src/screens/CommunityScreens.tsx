@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
   Image,
@@ -9,18 +9,20 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import { BrandLogo } from '../components/BrandLogo';
 import { demoPhotos, demoProfiles } from '../lib/demo';
 import {
-  fetchBackendEntitlements,
-  fetchBackendLaunchAreas,
-  fetchBackendPointsOfInterest,
-  fetchBackendProfiles,
-  fetchRennesWaitlistStatus,
-  joinRennesWaitlist,
-  type RennesWaitlistStatus,
-} from '../lib/backend';
+  useDiscoverProfiles,
+  useEntitlements,
+  useJoinWaitlist,
+  useLaunchAreas,
+  useOwnStatus,
+  usePointsOfInterest,
+  useWaitlistStatus,
+} from '../hooks';
+import { ErrorState } from '../components/StateViews';
+import { describeError, type ZoneWaitlistStatus } from '../services';
+import { DEFAULT_ZONE, pilotZoneNames, PILOT_ZONES, type PilotZone } from '../lib/zones';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToDiscover, goToOutings, goToShop } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
@@ -83,26 +85,14 @@ export function VenueDetailScreen({
   route?: VenueRoute;
 }) {
   const city = useAppStore((state) => state.city);
-  const launchAreasQuery = useQuery({
-    queryKey: ['backend-launch-areas'],
-    queryFn: fetchBackendLaunchAreas,
-    enabled: isBackendEnabled,
-    staleTime: 10 * 60_000,
-  });
+  const launchAreasQuery = useLaunchAreas();
   const activeArea =
     launchAreasQuery.data?.find((area) => area.name === city) ?? launchAreasQuery.data?.[0];
   const citySlug = activeArea?.slug ?? toCitySlug(city);
-  const poisQuery = useQuery({
-    queryKey: ['backend-points-of-interest', citySlug],
-    queryFn: () => fetchBackendPointsOfInterest(citySlug),
-    enabled: isBackendEnabled,
-    staleTime: 5 * 60_000,
-  });
-  const remoteProfiles = useQuery({
-    queryKey: ['discover-profiles', isBackendEnabled],
-    queryFn: () => fetchBackendProfiles(),
-    enabled: isBackendEnabled,
-  });
+  const poisQuery = usePointsOfInterest(citySlug);
+  const remoteProfiles = useDiscoverProfiles();
+  const remoteStatus = useOwnStatus();
+  const outingStatus = useAppStore((state) => state.outingStatus);
 
   const venue = route?.params?.venue ?? (isBackendEnabled ? 'Lieu du soir' : 'Place du Chai');
   const matchingPoi = useMemo(
@@ -123,6 +113,23 @@ export function VenueDetailScreen({
     return atVenue.length > 0 || isBackendEnabled ? atVenue : demoProfiles.slice(0, 4);
   }, [remoteProfiles.data, venue]);
 
+  const myVenue = isBackendEnabled ? remoteStatus.data?.venue : outingStatus?.venue;
+  const myExpiry = isBackendEnabled
+    ? remoteStatus.data
+      ? Date.parse(remoteStatus.data.expires_at)
+      : 0
+    : (outingStatus?.expiresAt ?? 0);
+  const alreadyThere =
+    Boolean(myVenue) &&
+    myExpiry > Date.now() &&
+    myVenue!.trim().toLowerCase() === venue.trim().toLowerCase();
+  const poiMedia = matchingPoi as
+    (typeof matchingPoi & { photo_url?: string | null; image_url?: string | null }) | undefined;
+  // Backend mode shows the venue's own photo, or a neutral card: never a stock photo that would
+  // pass for the real place.
+  const heroPhoto = isBackendEnabled
+    ? (poiMedia?.photo_url ?? poiMedia?.image_url ?? undefined)
+    : demoPhotos.night;
   const count = route?.params?.count ?? matchingPoi?.participant_count ?? people.length;
   const type = route?.params?.kind ?? matchingPoi?.subtitle ?? 'Lieu partagé';
 
@@ -130,7 +137,13 @@ export function VenueDetailScreen({
     <ScrollView contentContainerStyle={styles.page}>
       <Header eyebrow={isBackendEnabled ? 'FICHE LIEU' : 'FICHE LIEU · DÉMO'} />
       <View style={styles.venueHero}>
-        <Image source={{ uri: demoPhotos.night }} style={StyleSheet.absoluteFillObject} />
+        {heroPhoto ? (
+          <Image
+            source={{ uri: heroPhoto }}
+            style={StyleSheet.absoluteFillObject}
+            testID='venue-hero-photo'
+          />
+        ) : null}
         <View style={styles.venueShade} />
         <Text style={styles.heroEyebrow}>
           ✦ {city.toLocaleUpperCase('fr-FR')} · {type.toLocaleUpperCase('fr-FR')}
@@ -193,10 +206,12 @@ export function VenueDetailScreen({
         onPress={() => navigation.navigate('EveningStatus', { venue })}
         style={[styles.primaryButton, glow.pink]}
       >
-        <Text style={styles.primaryButtonText}>J’y vais · publier mon statut</Text>
+        <Text style={styles.primaryButtonText}>
+          {alreadyThere ? 'Tu y es déjà · modifier mon statut' : 'J’y vais · publier mon statut'}
+        </Text>
       </Pressable>
-      <Pressable onPress={() => goToOutings(navigation, 'EveningStatus')} style={styles.textButton}>
-        <Text style={styles.textButtonLabel}>Modifier mon statut de sortie</Text>
+      <Pressable onPress={() => goToOutings(navigation)} style={styles.textButton}>
+        <Text style={styles.textButtonLabel}>Retour à Qui sort ce soir ?</Text>
       </Pressable>
     </ScrollView>
   );
@@ -236,11 +251,7 @@ export function CrewScreen({ navigation }: { navigation: Navigation }) {
 export function WhoLikedMeScreen({ navigation }: { navigation: Navigation }) {
   const [selected, setSelected] = useState(false);
   const localPremium = useAppStore((state) => state.subscription === 'premium');
-  const entitlements = useQuery({
-    queryKey: ['backend-entitlements'],
-    queryFn: fetchBackendEntitlements,
-    enabled: isBackendEnabled,
-  });
+  const entitlements = useEntitlements();
   const premium = isBackendEnabled ? Boolean(entitlements.data?.premium) : localPremium;
 
   if (isBackendEnabled) {
@@ -334,30 +345,43 @@ export function WhoLikedMeScreen({ navigation }: { navigation: Navigation }) {
   );
 }
 
-const DEMO_WAITLIST: RennesWaitlistStatus = { count: 374, threshold: 500, cityOpen: false };
-export function RennesWaitlistScreen({ navigation }: { navigation: Navigation }) {
+/** Demo mode only: sample counters per zone, clearly labelled. */
+function demoWaitlist(zone: PilotZone): ZoneWaitlistStatus {
+  return {
+    citySlug: zone.slug,
+    cityName: zone.name,
+    count: zone.slug === 'saint-brieuc' ? 512 : 374,
+    threshold: 500,
+    cityOpen: zone.slug === 'saint-brieuc',
+  };
+}
+
+export function ZoneWaitlistScreen({ navigation }: { navigation: Navigation }) {
+  const [zone, setZone] = useState<PilotZone>(DEFAULT_ZONE);
   const [firstName, setFirstName] = useState('');
   const [age, setAge] = useState('');
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);
   const [joined, setJoined] = useState(false);
-  const [mockCount, setMockCount] = useState(DEMO_WAITLIST.count);
-  const status = useQuery({
-    queryKey: ['rennes-waitlist'],
-    queryFn: fetchRennesWaitlistStatus,
-    enabled: isBackendEnabled,
-    retry: 1,
-  });
-  useEffect(() => {
-    if (status.data) setMockCount(status.data.count);
-  }, [status.data]);
-  const remote: RennesWaitlistStatus | undefined = status.data;
-  const count = remote?.count ?? mockCount;
-  const threshold = remote?.threshold ?? DEMO_WAITLIST.threshold;
-  const open = remote?.cityOpen ?? false;
+  const [demoExtra, setDemoExtra] = useState(0);
+  const status = useWaitlistStatus(zone.slug);
+  const joinWaitlist = useJoinWaitlist();
+  // Backend mode only ever shows server numbers; the sample counters belong to the demo.
+  const current: ZoneWaitlistStatus | undefined = isBackendEnabled
+    ? status.data
+    : demoWaitlist(zone);
+  const count = (current?.count ?? 0) + (isBackendEnabled ? 0 : demoExtra);
+  const threshold = current?.threshold ?? 500;
+  const open = current?.cityOpen ?? false;
   const progress = Math.min(1, count / threshold);
+  const zoneName = zone.name;
+  const chooseZone = (next: PilotZone) => {
+    setZone(next);
+    setJoined(false);
+    setDemoExtra(0);
+  };
   const submit = async () => {
-    if (!firstName.trim() || !email.includes('@') || Number(age) < 18 || !consent) {
+    if (!firstName.trim() || !email.includes('@') || !(Number(age) >= 18) || !consent) {
       Alert.alert(
         'Presque prêt·e',
         'Renseigne ton prénom, un email valide, confirme tes 18 ans et accepte le contact pour la préinscription.',
@@ -366,37 +390,62 @@ export function RennesWaitlistScreen({ navigation }: { navigation: Navigation })
     }
     try {
       if (isBackendEnabled) {
-        const result = await joinRennesWaitlist({
+        await joinWaitlist.mutateAsync({
+          citySlug: zone.slug,
           firstName: firstName.trim(),
           age: Number(age),
           email: email.trim(),
         });
-        setMockCount(result.count);
-        await status.refetch();
-      } else setMockCount((value) => Math.min(threshold, value + 1));
+      } else setDemoExtra((value) => value + 1);
       setJoined(true);
     } catch (error) {
-      Alert.alert(
-        'Inscription impossible',
-        error instanceof Error ? error.message : 'Réessaie dans un instant.',
-      );
+      Alert.alert('Inscription impossible', describeError(error).message);
     }
   };
   return (
     <ScrollView contentContainerStyle={styles.page}>
-      <Header eyebrow='VILLE PILOTE · ILLE-ET-VILAINE' />
+      <Header eyebrow={`VILLES PILOTES · ${pilotZoneNames().toLocaleUpperCase('fr-FR')}`} />
+      <View style={styles.zoneChips}>
+        {PILOT_ZONES.map((item) => (
+          <Pressable
+            key={item.slug}
+            onPress={() => chooseZone(item)}
+            accessibilityRole='radio'
+            accessibilityState={{ selected: item.slug === zone.slug }}
+            style={[styles.zoneChip, item.slug === zone.slug && styles.zoneChipOn]}
+          >
+            <Text style={[styles.zoneChipText, item.slug === zone.slug && styles.zoneChipTextOn]}>
+              {item.name}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
       <View style={styles.waitlistHero}>
         <View style={styles.waitlistGlow} />
-        <Text style={styles.waitlistEyebrow}>LA PROCHAINE VILLE À ALLUMER</Text>
-        <Text style={styles.waitlistTitle}>Rennes{`\n`}va se capter.</Text>
+        <Text style={styles.waitlistEyebrow}>
+          {open ? 'VILLE OUVERTE' : 'LA PROCHAINE VILLE À ALLUMER'}
+        </Text>
+        <Text style={styles.waitlistTitle}>
+          {zoneName}
+          {`\n`}va se capter.
+        </Text>
         <Text style={styles.waitlistSlogan}>Tes où ? On se capte.</Text>
-        <Text style={styles.copy}>Rencontres, sorties et soirées, au rythme des Rennais·es.</Text>
+        <Text style={styles.copy}>Rencontres, sorties et soirées, au rythme de ta ville.</Text>
       </View>
+      {isBackendEnabled && status.isError && !status.data ? (
+        <ErrorState
+          error={status.error}
+          title='Compteur indisponible'
+          onRetry={() => void status.refetch()}
+        />
+      ) : null}
       <View style={styles.counterCard}>
         <View style={styles.counterTop}>
           <View>
             <Text style={styles.counterLabel}>
-              {open ? 'RENNES EST OUVERTE' : 'DÉBLOQUE TÉCAP À RENNES'}
+              {open
+                ? `${zoneName.toLocaleUpperCase('fr-FR')} EST OUVERTE`
+                : `DÉBLOQUE TÉCAP À ${zoneName.toLocaleUpperCase('fr-FR')}`}
             </Text>
             <Text style={styles.counterValue}>
               {count.toLocaleString('fr-FR')}{' '}
@@ -410,7 +459,7 @@ export function RennesWaitlistScreen({ navigation }: { navigation: Navigation })
         </View>
         <Text style={styles.progressText}>
           {open
-            ? 'La ville est débloquée. À très vite pour la Launch Night !'
+            ? 'La ville est débloquée. À très vite !'
             : `${Math.max(0, threshold - count)} préinscriptions avant le lancement`}
         </Text>
       </View>
@@ -419,20 +468,22 @@ export function RennesWaitlistScreen({ navigation }: { navigation: Navigation })
           <Text style={styles.successIcon}>✦</Text>
           <Text style={styles.section}>Tu es sur la liste !</Text>
           <Text style={styles.copy}>
-            On te prévient dès que Rennes s’allume. Ton numéro de préinscription est bien
-            enregistré.
+            On te prévient dès que {zoneName} s’allume. Ta préinscription est bien enregistrée.
           </Text>
-          <Text style={styles.waitlistNumber}>RENNES · #{String(count).padStart(4, '0')}</Text>
+          <Text style={styles.waitlistNumber}>
+            {zoneName.toLocaleUpperCase('fr-FR')} · #{String(count).padStart(4, '0')}
+          </Text>
         </View>
       ) : (
         <View style={styles.formCard}>
-          <Text style={styles.section}>Réserve ta place pour la Launch Night</Text>
+          <Text style={styles.section}>Réserve ta place à {zoneName}</Text>
           <TextInput
             value={firstName}
             onChangeText={setFirstName}
             placeholder='Ton prénom'
             placeholderTextColor={colors.muted}
             style={styles.input}
+            accessibilityLabel='Ton prénom'
           />
           <View style={styles.inputRow}>
             <TextInput
@@ -442,6 +493,7 @@ export function RennesWaitlistScreen({ navigation }: { navigation: Navigation })
               placeholder='Âge'
               placeholderTextColor={colors.muted}
               style={[styles.input, styles.ageInput]}
+              accessibilityLabel='Ton âge'
             />
             <TextInput
               value={email}
@@ -451,19 +503,31 @@ export function RennesWaitlistScreen({ navigation }: { navigation: Navigation })
               placeholder='ton@email.fr'
               placeholderTextColor={colors.muted}
               style={[styles.input, styles.emailInput]}
+              accessibilityLabel='Ton email'
             />
           </View>
-          <Pressable onPress={() => setConsent((value) => !value)} style={styles.consentRow}>
+          <Pressable
+            onPress={() => setConsent((value) => !value)}
+            style={styles.consentRow}
+            accessibilityRole='checkbox'
+            accessibilityState={{ checked: consent }}
+          >
             <View style={[styles.checkbox, consent && styles.checkboxOn]}>
               {consent && <Text style={styles.checkboxText}>✓</Text>}
             </View>
             <Text style={styles.consentText}>
-              J’ai 18 ans ou plus et j’accepte d’être contacté·e pour le lancement de TÉCAP à
-              Rennes.
+              J’ai 18 ans ou plus et j’accepte d’être contacté·e pour le lancement de TÉCAP à{' '}
+              {zoneName}.
             </Text>
           </Pressable>
-          <Pressable onPress={() => void submit()} style={[styles.primaryButton, glow.pink]}>
-            <Text style={styles.primaryButtonText}>Je rejoins la liste ↗</Text>
+          <Pressable
+            onPress={() => void submit()}
+            disabled={joinWaitlist.isPending}
+            style={[styles.primaryButton, glow.pink, joinWaitlist.isPending && { opacity: 0.6 }]}
+          >
+            <Text style={styles.primaryButtonText}>
+              {joinWaitlist.isPending ? 'Envoi…' : 'Je rejoins la liste ↗'}
+            </Text>
           </Pressable>
           <Text style={styles.finePrint}>
             Email utilisé uniquement pour la préinscription. Aucun GPS et aucun historique de
@@ -471,18 +535,10 @@ export function RennesWaitlistScreen({ navigation }: { navigation: Navigation })
           </Text>
         </View>
       )}
-      <View style={styles.launchCard}>
-        <Text style={styles.launchIcon}>🌙</Text>
-        <View style={styles.grow}>
-          <Text style={styles.name}>Launch Night Rennes</Text>
-          <Text style={styles.copy}>
-            Une soirée pour lancer TÉCAP ensemble, dès que le compteur est atteint.
-          </Text>
-        </View>
-      </View>
       {!isBackendEnabled && (
         <Text style={styles.demoNotice}>
-          Aperçu démo · le compteur serveur apparaît lorsque Supabase est activé.
+          Aperçu démo · les compteurs sont des exemples ; le vrai compteur apparaît quand le serveur
+          est activé.
         </Text>
       )}
       <Pressable onPress={() => navigation.goBack?.()} style={styles.textButton}>
@@ -502,6 +558,18 @@ function Header({ eyebrow }: { eyebrow: string }) {
 }
 
 const styles = StyleSheet.create({
+  zoneChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  zoneChip: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    justifyContent: 'center',
+  },
+  zoneChipOn: { backgroundColor: colors.pink, borderColor: colors.pink },
+  zoneChipText: { color: colors.mutedStrong, fontWeight: '700', fontSize: 15 },
+  zoneChipTextOn: { color: colors.text },
   page: {
     flexGrow: 1,
     backgroundColor: colors.canvas,

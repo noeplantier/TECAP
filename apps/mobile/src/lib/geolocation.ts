@@ -8,6 +8,16 @@ export const SAINT_BRIEUC_REGION = {
   longitudeDelta: 0.12,
 };
 
+/** Two decimals is about 1 km: enough for a "near me" filter, never a street or a home. */
+export function roundCoordinate(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/** Coarse accuracy to report alongside a rounded position (at least 1 km). */
+export function coarseAccuracy(accuracyM: number | null | undefined): number {
+  return Math.max(1000, Math.round(accuracyM ?? 0));
+}
+
 export type LocationResult =
   | { status: 'granted'; latitude: number; longitude: number; accuracyM: number | null }
   | { status: 'denied'; reason: 'permission' | 'unavailable' | 'error' };
@@ -22,9 +32,9 @@ export async function requestApproximateLocation(): Promise<LocationResult> {
         (position) =>
           resolve({
             status: 'granted',
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracyM: position.coords.accuracy ?? null,
+            latitude: roundCoordinate(position.coords.latitude),
+            longitude: roundCoordinate(position.coords.longitude),
+            accuracyM: coarseAccuracy(position.coords.accuracy),
           }),
         () => resolve({ status: 'denied', reason: 'permission' }),
         { enableHighAccuracy: false, maximumAge: 300_000, timeout: 8_000 },
@@ -42,9 +52,9 @@ export async function requestApproximateLocation(): Promise<LocationResult> {
     });
     return {
       status: 'granted',
-      latitude: position.coords.latitude,
-      longitude: position.coords.longitude,
-      accuracyM: position.coords.accuracy ?? null,
+      latitude: roundCoordinate(position.coords.latitude),
+      longitude: roundCoordinate(position.coords.longitude),
+      accuracyM: coarseAccuracy(position.coords.accuracy),
     };
   } catch {
     return { status: 'denied', reason: 'error' };

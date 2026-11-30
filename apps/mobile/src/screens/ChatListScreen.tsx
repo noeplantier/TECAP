@@ -1,149 +1,114 @@
-import { useCallback } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
 import { BrandLogo } from '../components/BrandLogo';
-import { fetchBackendMatches } from '../lib/backend';
-import { supabase } from '../lib/supabase';
+import { ErrorState, LoadingState } from '../components/StateViews';
+import { useConversations } from '../hooks';
 import { demoProfiles } from '../lib/demo';
+import {
+  formatConversationTime,
+  groupConversationRows,
+  previewFor,
+  unreadTotal,
+  type ConversationRow,
+} from '../lib/conversationRows';
 import { goToDiscover } from '../navigation/routes';
 import { isBackendEnabled } from '../lib/runtime';
+import { describeError } from '../services';
+import { useSession } from '../state/SessionProvider';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing } from '../theme';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void };
 
-function formatConversationTime(timestamp: number | null) {
-  if (timestamp === null) return 'nouveau';
-  const date = new Date(timestamp);
-  const today = new Date();
-  const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-  const age = startToday - new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  if (age === 0) return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  if (age === 86_400_000) return 'Hier';
-  if (age < 7 * 86_400_000) return date.toLocaleDateString('fr-FR', { weekday: 'short' });
-  return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-}
-
 export function ChatListScreen({ navigation }: { navigation: Navigation }) {
   const matches = useAppStore((state) => state.matches);
   const messages = useAppStore((state) => state.messages);
   const requests = useAppStore((state) => state.catchRequests);
-  const currentUser = useQuery({
-    queryKey: ['chat-list-current-user'],
-    queryFn: async () => {
-      const { data } = await supabase.auth.getUser();
-      return data.user?.id ?? null;
-    },
-    enabled: isBackendEnabled,
-  });
-  const remoteMatches = useQuery({
-    queryKey: ['backend-matches'],
-    queryFn: fetchBackendMatches,
-    enabled: isBackendEnabled,
-  });
-  const refetchMatches = remoteMatches.refetch;
+  const currentUserId = useSession().userId;
+  const conversations = useConversations();
+  const refetchConversations = conversations.refetch;
 
   useFocusEffect(
     useCallback(() => {
-      if (isBackendEnabled) void refetchMatches();
-    }, [refetchMatches]),
+      if (isBackendEnabled) void refetchConversations();
+    }, [refetchConversations]),
   );
 
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-  const weekStartTime = weekStart.getTime();
-  const rows = isBackendEnabled
-    ? (remoteMatches.data ?? []).map((match) => ({
-        id: match.id,
-        name: `${match.profile.name}, ${match.profile.age}`,
-        photo: match.profile.photo,
-        city: `${match.profile.city} · à proximité`,
-        lastAt: match.lastMessage ? new Date(match.lastMessage.createdAt).getTime() : null,
-        text: match.lastMessage?.text ?? null,
-        sent:
-          match.lastMessage && currentUser.data
-            ? match.lastMessage.senderId === currentUser.data
-            : null,
-      }))
-    : matches.flatMap((match) => {
-        const profile = demoProfiles.find((item) => item.id === match.profileId);
-        if (!profile) return [];
-        const thread = messages.filter((message) => message.matchId === match.id);
-        const last = thread.reduce<(typeof thread)[number] | undefined>(
-          (latest, message) => (!latest || message.createdAt > latest.createdAt ? message : latest),
-          undefined,
-        );
-        const pending = requests.some(
-          (request) => request.matchId === match.id && request.status === 'pending',
-        );
-        return [
-          {
-            id: match.id,
-            name: `${profile.name}, ${profile.age}`,
-            photo: profile.photo,
-            city: `${profile.city} · ${profile.venue ?? 'disponible ce soir'}`,
-            lastAt: last?.createdAt ?? null,
-            text: pending ? '✦ Demande On se capte ce soir ?' : (last?.text ?? null),
-            sent: last ? last.sender === 'me' : null,
-          },
-        ];
-      });
-  const categoryFor = (row: (typeof rows)[number]) => {
-    if (row.lastAt === null) return 'Nouveaux matchs';
-    if (row.lastAt >= todayStart) return 'Aujourd’hui';
-    if (row.lastAt >= weekStartTime) return 'Cette semaine';
-    return 'Plus anciens';
-  };
-  const categoryOrder = ['Nouveaux matchs', 'Aujourd’hui', 'Cette semaine', 'Plus anciens'];
-  const groupedRows = categoryOrder
-    .map((category) => ({
-      category,
-      rows: rows
-        .filter((row) => categoryFor(row) === category)
-        .sort((a, b) => (b.lastAt ?? 0) - (a.lastAt ?? 0)),
-    }))
-    .filter((group) => group.rows.length > 0);
-  const hasMatches = rows.length > 0;
+  const rows: ConversationRow[] = useMemo(() => {
+    if (isBackendEnabled)
+      return (conversations.data ?? []).map((conversation) => ({
+        id: conversation.id,
+        name: `${conversation.profile.name}, ${conversation.profile.age}`,
+        photo: conversation.profile.photo,
+        city: conversation.profile.city,
+        lastAt: conversation.lastMessage ? Date.parse(conversation.lastMessage.createdAt) : null,
+        matchedAt: Date.parse(conversation.matchedAt),
+        text: conversation.lastMessage?.text ?? null,
+        sent: conversation.lastMessage ? conversation.lastMessage.senderId === currentUserId : null,
+        unread: conversation.unreadCount,
+      }));
+    return matches.flatMap((match) => {
+      const profile = demoProfiles.find((item) => item.id === match.profileId);
+      if (!profile) return [];
+      const thread = messages.filter((message) => message.matchId === match.id);
+      const last = thread.reduce<(typeof thread)[number] | undefined>(
+        (latest, message) => (!latest || message.createdAt > latest.createdAt ? message : latest),
+        undefined,
+      );
+      const pending = requests.some(
+        (request) => request.matchId === match.id && request.status === 'pending',
+      );
+      return [
+        {
+          id: match.id,
+          name: `${profile.name}, ${profile.age}`,
+          photo: profile.photo,
+          city: `${profile.city} · ${profile.venue ?? 'disponible ce soir'}`,
+          lastAt: last?.createdAt ?? null,
+          matchedAt: match.createdAt,
+          text: pending ? '✦ Demande On se capte ce soir ?' : (last?.text ?? null),
+          sent: last ? last.sender === 'me' : null,
+          unread: thread.filter((message) => message.sender === 'them' && !message.read).length,
+        },
+      ];
+    });
+  }, [conversations.data, currentUserId, matches, messages, requests]);
+
+  const groups = useMemo(() => groupConversationRows(rows), [rows]);
+  const unread = unreadTotal(rows);
+  const hasRows = rows.length > 0;
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView
+      contentContainerStyle={styles.container}
+      refreshControl={
+        isBackendEnabled ? (
+          <RefreshControl
+            refreshing={conversations.isRefetching}
+            onRefresh={() => void conversations.refetch()}
+            tintColor={colors.pink}
+          />
+        ) : undefined
+      }
+    >
       <View style={styles.header}>
         <BrandLogo size='medium' showTagline />
         <Text style={styles.count}>
-          {isBackendEnabled ? (remoteMatches.data?.length ?? 0) : matches.length} match
-          {(isBackendEnabled ? (remoteMatches.data?.length ?? 0) : matches.length) > 1 ? 's' : ''}
+          {rows.length} conversation{rows.length > 1 ? 's' : ''}
+          {unread > 0 ? ` · ${unread} non lu${unread > 1 ? 's' : ''}` : ''}
         </Text>
       </View>
       <Text style={styles.title}>Tes conversations</Text>
-      {isBackendEnabled && remoteMatches.isLoading && !hasMatches ? (
-        <View style={styles.empty}>
-          <ActivityIndicator size='large' color={colors.pink} />
-          <Text style={styles.emptyTitle}>Chargement des conversations…</Text>
-        </View>
-      ) : isBackendEnabled && remoteMatches.isError && !hasMatches ? (
-        <View style={styles.empty} accessibilityRole='alert'>
-          <Text style={styles.emptyIcon}>!</Text>
-          <Text style={styles.emptyTitle}>Conversations indisponibles</Text>
-          <Text style={styles.emptyBody}>
-            {remoteMatches.error instanceof Error
-              ? remoteMatches.error.message
-              : 'Impossible de récupérer tes matchs.'}
-          </Text>
-          <Pressable onPress={() => void remoteMatches.refetch()} style={styles.primary}>
-            <Text style={styles.primaryText}>Réessayer</Text>
-          </Pressable>
-        </View>
-      ) : !hasMatches ? (
+      {isBackendEnabled && conversations.isLoading && !hasRows ? (
+        <LoadingState label='Chargement des conversations…' />
+      ) : isBackendEnabled && conversations.isError && !hasRows ? (
+        <ErrorState
+          error={conversations.error}
+          title='Conversations indisponibles'
+          onRetry={() => void conversations.refetch()}
+        />
+      ) : !hasRows ? (
         <View style={styles.empty}>
           <Text style={styles.emptyIcon}>⌁</Text>
           <Text style={styles.emptyTitle}>Pas encore de conversation</Text>
@@ -151,39 +116,85 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
             Les conversations apparaissent après un like réciproque. La soirée commence par une
             rencontre.
           </Text>
-          <Pressable onPress={() => goToDiscover(navigation)} style={styles.primary}>
+          <Pressable
+            onPress={() => goToDiscover(navigation)}
+            accessibilityRole='button'
+            style={styles.primary}
+          >
             <Text style={styles.primaryText}>Découvrir des profils</Text>
           </Pressable>
         </View>
       ) : (
-        groupedRows.map((group) => (
-          <View key={group.category}>
-            <Text style={styles.sectionTitle}>{group.category}</Text>
-            {group.rows.map((row) => (
-              <Pressable
-                key={row.id}
-                onPress={() => navigation.navigate('Conversation', { matchId: row.id })}
-                style={styles.row}
-                accessibilityRole='button'
-              >
-                <Image source={{ uri: row.photo }} style={styles.avatar} />
-                <View style={styles.copy}>
-                  <View style={styles.nameRow}>
-                    <Text style={styles.name}>{row.name}</Text>
-                    <Text style={styles.time}>{formatConversationTime(row.lastAt)}</Text>
+        <>
+          {isBackendEnabled && conversations.isError ? (
+            <Pressable
+              onPress={() => void conversations.refetch()}
+              accessibilityRole='button'
+              style={styles.staleBanner}
+            >
+              <Text style={styles.staleText}>
+                {describeError(conversations.error).message} Touche pour réessayer.
+              </Text>
+            </Pressable>
+          ) : null}
+          {groups.map((group) => (
+            <View key={group.category}>
+              <Text style={styles.sectionTitle}>{group.category}</Text>
+              {group.rows.map((row) => (
+                <Pressable
+                  key={row.id}
+                  onPress={() => navigation.navigate('Conversation', { matchId: row.id })}
+                  style={styles.row}
+                  accessibilityRole='button'
+                  accessibilityLabel={`${row.name}. ${
+                    row.unread > 0
+                      ? `${row.unread} message${row.unread > 1 ? 's' : ''} non lu${row.unread > 1 ? 's' : ''}. `
+                      : ''
+                  }${previewFor(row)}`}
+                >
+                  {row.photo ? (
+                    <Image source={{ uri: row.photo }} style={styles.avatar} />
+                  ) : (
+                    <View style={[styles.avatar, styles.avatarFallback]}>
+                      <Text style={styles.avatarInitial}>{row.name.slice(0, 1).toUpperCase()}</Text>
+                    </View>
+                  )}
+                  <View style={styles.copy}>
+                    <View style={styles.nameRow}>
+                      <Text
+                        style={[styles.name, row.unread > 0 && styles.nameUnread]}
+                        numberOfLines={1}
+                      >
+                        {row.name}
+                      </Text>
+                      <Text style={styles.time}>
+                        {formatConversationTime(row.lastAt ?? row.matchedAt)}
+                      </Text>
+                    </View>
+                    <View style={styles.previewRow}>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.preview, row.unread > 0 && styles.previewUnread]}
+                      >
+                        {previewFor(row)}
+                      </Text>
+                      {row.unread > 0 ? (
+                        <View style={styles.unreadPill} testID={`unread-${row.id}`}>
+                          <Text style={styles.unreadText}>
+                            {row.unread > 99 ? '99+' : row.unread}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={styles.location} numberOfLines={1}>
+                      ⌖ {row.city}
+                    </Text>
                   </View>
-                  <Text numberOfLines={1} style={styles.preview}>
-                    {row.text === null
-                      ? 'Nouveau match · commence la conversation'
-                      : `${row.sent === null ? '' : row.sent ? 'Vous : ' : 'Reçu : '}${row.text}`}
-                  </Text>
-                  <Text style={styles.location}>⌖ {row.city}</Text>
-                </View>
-                <Text style={styles.chevron}>›</Text>
-              </Pressable>
-            ))}
-          </View>
-        ))
+                </Pressable>
+              ))}
+            </View>
+          ))}
+        </>
       )}
     </ScrollView>
   );
@@ -198,11 +209,11 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
   },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  count: { color: colors.gold, fontSize: 10, fontWeight: '800' },
+  count: { color: colors.mutedStrong, fontSize: 13, fontWeight: '700' },
   title: { color: colors.text, fontSize: 26, fontWeight: '900', marginTop: 28, marginBottom: 14 },
   sectionTitle: {
-    color: colors.gold,
-    fontSize: 11,
+    color: colors.mutedStrong,
+    fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.8,
     marginTop: 8,
@@ -216,16 +227,37 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.md,
     padding: 12,
+    minHeight: 76,
     marginBottom: 9,
   },
   avatar: { width: 54, height: 54, borderRadius: 27, borderColor: colors.pink, borderWidth: 1 },
   copy: { flex: 1, marginLeft: 12 },
   nameRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  name: { color: colors.text, fontSize: 14, fontWeight: '900' },
-  time: { color: colors.muted, fontSize: 9 },
-  preview: { color: colors.mutedStrong, fontSize: 11, marginTop: 6 },
-  location: { color: colors.muted, fontSize: 9, marginTop: 5 },
-  chevron: { color: colors.mutedStrong, fontSize: 24, marginLeft: 8 },
+  name: { color: colors.text, fontSize: 16, fontWeight: '700', flexShrink: 1 },
+  nameUnread: { fontWeight: '900' },
+  time: { color: colors.muted, fontSize: 12, marginLeft: 8 },
+  previewRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5 },
+  preview: { color: colors.mutedStrong, fontSize: 14, flex: 1 },
+  previewUnread: { color: colors.text, fontWeight: '700' },
+  unreadPill: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 6,
+    backgroundColor: colors.pink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadText: { color: colors.text, fontSize: 12, fontWeight: '900' },
+  location: { color: colors.muted, fontSize: 12, marginTop: 4 },
+  avatarFallback: {
+    backgroundColor: colors.surfaceStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: { color: colors.text, fontSize: 22, fontWeight: '900' },
+  staleBanner: { minHeight: 44, justifyContent: 'center', marginBottom: 6 },
+  staleText: { color: colors.goldLight, fontSize: 13 },
   empty: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -250,9 +282,10 @@ const styles = StyleSheet.create({
   primary: {
     backgroundColor: colors.pink,
     borderRadius: radius.pill,
-    padding: 15,
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: 22,
     marginTop: 19,
   },
-  primaryText: { color: colors.ivoryText, fontWeight: '900' },
+  primaryText: { color: colors.text, fontWeight: '900', fontSize: 16 },
 });

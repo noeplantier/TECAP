@@ -5,8 +5,10 @@ import { useFonts } from 'expo-font';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { DemoBanner } from './src/components/DemoBanner';
 import { queryClient } from './src/lib/query-client';
 import { AppNavigator } from './src/navigation/AppNavigator';
+import { SessionProvider } from './src/state/SessionProvider';
 import { colors } from './src/theme';
 
 export default function App() {
@@ -29,8 +31,11 @@ export default function App() {
         <View style={Platform.OS === 'web' ? styles.webApp : styles.nativeApp}>
           <QueryClientProvider client={queryClient}>
             <SafeAreaProvider>
-              <StatusBar style='light' />
-              <AppNavigator />
+              <SessionProvider>
+                <StatusBar style='light' />
+                <DemoBanner />
+                <AppNavigator />
+              </SessionProvider>
             </SafeAreaProvider>
           </QueryClientProvider>
         </View>

@@ -1,6 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import {
+  DEFAULT_DISCOVER_FILTERS,
+  normalizeFilters,
+  type DiscoverFilters,
+} from '../lib/discoveryFilters';
+import { isBackendEnabled } from '../lib/runtime';
 
 export type SubscriptionTier = 'free' | 'premium';
 export type OfferId =
@@ -131,6 +137,11 @@ type AppState = {
   locationConsent: LocationConsent;
   mapVisible: boolean;
   approximateLocation?: ApproximateLocation;
+  discoverFilters: DiscoverFilters;
+  reminderHour: number;
+  setReminderHour: (hour: number) => void;
+  setDiscoverFilters: (filters: DiscoverFilters) => void;
+  resetDiscoverFilters: () => void;
   setCity: (city: string) => void;
   updateDemoProfile: (
     profile: Partial<
@@ -157,6 +168,7 @@ type AppState = {
   ) => { allowed: boolean; matched: boolean };
   passProfile: (profileId: string) => void;
   blockProfile: (profileId: string) => void;
+  unblockProfile: (profileId: string) => void;
   isBlocked: (profileId: string) => boolean;
   likesRemaining: () => number;
   addMessage: (matchId: string, sender: LocalMessage['sender'], text: string) => void;
@@ -201,6 +213,8 @@ const initialState = {
   locationConsent: 'unknown' as LocationConsent,
   mapVisible: false,
   approximateLocation: undefined as ApproximateLocation | undefined,
+  discoverFilters: DEFAULT_DISCOVER_FILTERS,
+  reminderHour: 18,
 };
 
 export const useAppStore = create<AppState>()(
@@ -208,6 +222,9 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       ...initialState,
       setCity: (city) => set({ city }),
+      setReminderHour: (reminderHour) => set({ reminderHour }),
+      setDiscoverFilters: (filters) => set({ discoverFilters: normalizeFilters(filters) }),
+      resetDiscoverFilters: () => set({ discoverFilters: DEFAULT_DISCOVER_FILTERS }),
       updateDemoProfile: (profile) => set(profile),
       setAuthenticated: (isAuthenticated) => set({ isAuthenticated }),
       setAccepted18Plus: (hasAccepted18Plus) => set({ hasAccepted18Plus }),
@@ -265,6 +282,10 @@ export const useAppStore = create<AppState>()(
           catchRequests: state.catchRequests.filter(
             (request) => request.receiverProfileId !== profileId,
           ),
+        })),
+      unblockProfile: (profileId) =>
+        set((state) => ({
+          blockedProfileIds: state.blockedProfileIds.filter((id) => id !== profileId),
         })),
       isBlocked: (profileId) => get().blockedProfileIds.includes(profileId),
       likesRemaining: () => {
@@ -376,8 +397,17 @@ export const useAppStore = create<AppState>()(
       resetDemo: () => set(initialState),
     }),
     {
-      name: 'tecap-demo-state-v2',
+      // Demo data and backend-mode prefs never share a storage key, so fictional matches or
+      // messages cannot leak into a real account (or the reverse).
+      name: isBackendEnabled ? 'tecap-local-prefs-v1' : 'tecap-demo-state-v2',
       storage: createJSONStorage(() => AsyncStorage),
+      // In backend mode "signed in" comes from the Supabase session, never from a stored flag.
+      partialize: (state) => {
+        if (!isBackendEnabled) return state;
+        const persisted: Partial<AppState> = { ...state };
+        delete persisted.isAuthenticated;
+        return persisted;
+      },
       onRehydrateStorage: () => (state) => {
         const expiresAt = state?.outingStatus?.expiresAt;
         if (expiresAt !== undefined) scheduleOutingCleanup(expiresAt);

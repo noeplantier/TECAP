@@ -147,3 +147,23 @@ describe('FiltersSheet', () => {
     expect(onApply).toHaveBeenCalledWith(DEFAULT_DISCOVER_FILTERS);
   });
 });
+
+describe('NoMoreProfiles — premium empty state', () => {
+  it('offers a way back home when the screen provides one', () => {
+    const onOpenHome = jest.fn();
+    render(
+      <NoMoreProfiles
+        filtersActive={false}
+        refreshing={false}
+        onRefresh={jest.fn()}
+        onEditFilters={jest.fn()}
+        onOpenOutings={jest.fn()}
+        onOpenHome={onOpenHome}
+      />,
+    );
+    expect(screen.getByText('Tu as tout vu pour le moment')).toBeTruthy();
+    expect(screen.getByText(/Reviens plus tard pour découvrir qui sort ce soir/)).toBeTruthy();
+    fireEvent.press(screen.getByText('Retour à l’accueil'));
+    expect(onOpenHome).toHaveBeenCalledTimes(1);
+  });
+});

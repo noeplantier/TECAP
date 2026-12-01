@@ -24,7 +24,7 @@ import { demoProfiles } from '../lib/demo';
 import { rankDiscoveryProfiles } from '../lib/discoveryRanking';
 import { activeFilterCount, applyDemoFilters } from '../lib/discoveryFilters';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToOutings, goToShop } from '../navigation/routes';
+import { goToDiscover, goToOutings, goToShop } from '../navigation/routes';
 import { describeError, type SwipeDirection } from '../services';
 import { useAppStore } from '../state/useAppStore';
 import { colors, spacing } from '../theme';
@@ -385,6 +385,7 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
           onRefresh={() => void remote.refetch()}
           onEditFilters={() => setFiltersOpen(true)}
           onOpenOutings={() => goToOutings(navigation)}
+          onOpenHome={() => goToDiscover(navigation, 'Home')}
         />
       )}
 

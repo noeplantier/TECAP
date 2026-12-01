@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatClock } from '../../lib/invitations';
 import type { TimelineMessage } from '../../lib/chatTimeline';
-import { colors, radius } from '../../theme';
+import { colors } from '../../theme';
 
 const STATUS_TEXT = {
   sending: 'Envoi…',
@@ -66,19 +66,24 @@ export function MessageBubble({
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'flex-start', marginBottom: 12, paddingHorizontal: 16 },
+  wrap: { alignItems: 'flex-start', marginBottom: 10, paddingHorizontal: 16 },
   wrapMine: { alignItems: 'flex-end' },
   bubble: {
     backgroundColor: colors.surfaceStrong,
-    maxWidth: '82%',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: radius.md,
+    maxWidth: '80%',
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderBottomLeftRadius: 6,
   },
-  bubbleMine: { backgroundColor: colors.pink, borderBottomRightRadius: 4 },
+  bubbleMine: {
+    backgroundColor: colors.pink,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 6,
+  },
   bubbleFailed: { opacity: 0.7, borderWidth: 1, borderColor: colors.danger },
   text: { color: colors.text, fontSize: 16, lineHeight: 22 },
-  meta: { color: colors.muted, fontSize: 12, marginTop: 4 },
+  meta: { color: colors.muted, fontSize: 12, marginTop: 3, paddingHorizontal: 4 },
   metaFailed: { color: colors.danger },
   actions: { flexDirection: 'row', gap: 4 },
   action: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 10 },

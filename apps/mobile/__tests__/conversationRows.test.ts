@@ -1,6 +1,6 @@
 import {
   formatConversationTime,
-  groupConversationRows,
+  splitInbox,
   previewFor,
   unreadTotal,
   type ConversationRow,
@@ -25,23 +25,24 @@ const row = (
 });
 
 describe('conversation list', () => {
-  it('groups by recency and sorts each group newest first', () => {
+  it('splits the inbox into two tabs without losing or duplicating a conversation', () => {
     const hour = 3_600_000;
-    const groups = groupConversationRows(
-      [
-        row('old', NOW.getTime() - 20 * 24 * hour),
-        row('today-early', NOW.getTime() - 5 * hour),
-        row('today-late', NOW.getTime() - 1 * hour),
-        row('new-match', null),
-      ],
-      NOW,
-    );
-    expect(groups.map((g) => g.category)).toEqual([
-      'Nouveaux matchs',
-      'Aujourd’hui',
-      'Plus anciens',
+    const rows = [
+      row('old-read', NOW.getTime() - 20 * 24 * hour),
+      row('old-unread', NOW.getTime() - 20 * 24 * hour, { unread: 1 }),
+      row('today-early', NOW.getTime() - 5 * hour),
+      row('today-late', NOW.getTime() - 1 * hour),
+      row('new-match', null),
+    ];
+    const tabs = splitInbox(rows, NOW);
+    expect(tabs.primary.map((r) => r.id)).toEqual([
+      'new-match',
+      'today-late',
+      'today-early',
+      'old-unread',
     ]);
-    expect(groups[1]!.rows.map((r) => r.id)).toEqual(['today-late', 'today-early']);
+    expect(tabs.general.map((r) => r.id)).toEqual(['old-read']);
+    expect(tabs.primary.length + tabs.general.length).toBe(rows.length);
   });
 
   it('previews the last message, prefixed when the person sent it, and invites to write otherwise', () => {

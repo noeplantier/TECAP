@@ -1,38 +1,20 @@
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Image,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
 import { NeonIcon } from '../components/NeonIcon';
+import { openPoi, PoiModal } from '../components/PoiModal';
 import { type MapMarker, MapCanvas } from '../components/MapCanvas';
-import {
-  demoPois,
-  categoryLabels,
-  poiPhotoForCategory,
-  SAINT_BRIEUC_CENTER,
-  type TecapPoi,
-} from '../lib/mapData';
+import { type TecapPoi } from '../lib/mapData';
 import {
   useDeletePrivateLocation,
-  useHotspots,
-  useLaunchAreas,
+  toCitySlug,
+  useMapPois,
   useMapRealtime,
-  usePointsOfInterest,
   useSavePrivateLocation,
   useUpdateOwnProfile,
 } from '../hooks';
-import type { PointOfInterest } from '../services';
 import { isBackendEnabled } from '../lib/runtime';
 import { requestApproximateLocation } from '../lib/geolocation';
-import { goToDiscover } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, glow, radius, spacing } from '../theme';
 
@@ -55,44 +37,6 @@ function matchesFilter(poi: TecapPoi, filter: Filter) {
   return poi.category === filter;
 }
 
-function toCitySlug(name: string) {
-  return (
-    name
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'saint-brieuc'
-  );
-}
-
-function backendPoiToTecap(poi: PointOfInterest, cityNameBySlug: Map<string, string>): TecapPoi {
-  const media = poi as typeof poi & {
-    photo_url?: string | null;
-    image_url?: string | null;
-  };
-  return {
-    id: poi.id,
-    category: poi.category,
-    name: poi.name,
-    subtitle: poi.subtitle,
-    description: poi.description,
-    latitude: Number(poi.latitude),
-    longitude: Number(poi.longitude),
-    city:
-      cityNameBySlug.get(poi.city_slug) ??
-      (poi.city_slug === 'saint-brieuc' ? 'Saint-Brieuc' : poi.city_slug),
-    citySlug: poi.city_slug,
-    participantCount: poi.participant_count,
-    accent: poi.accent,
-    icon: poi.icon,
-    isPremium: poi.is_premium,
-    startsAt: poi.starts_at ?? undefined,
-    action: poi.action,
-    photoUrl: media.photo_url ?? media.image_url ?? poiPhotoForCategory(poi.category),
-  };
-}
-
 export function MapScreen({ navigation }: { navigation: Navigation }) {
   const city = useAppStore((state) => state.city);
   const setCity = useAppStore((state) => state.setCity);
@@ -107,54 +51,14 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
   const updateProfile = useUpdateOwnProfile();
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedPoi, setSelectedPoi] = useState<TecapPoi | null>(null);
-  const launchAreasQuery = useLaunchAreas();
-  const activeArea =
-    launchAreasQuery.data?.find((area) => area.name === city) ?? launchAreasQuery.data?.[0];
-  const citySlug = activeArea?.slug ?? toCitySlug(city);
-  const cityNameBySlug = useMemo(
-    () => new Map((launchAreasQuery.data ?? []).map((area) => [area.slug, area.name])),
-    [launchAreasQuery.data],
-  );
-  const poisQuery = usePointsOfInterest(citySlug);
-  const hotspotsQuery = useHotspots(citySlug);
-  const mapCenter = useMemo(
-    () =>
-      activeArea
-        ? { latitude: Number(activeArea.center_lat), longitude: Number(activeArea.center_lng) }
-        : SAINT_BRIEUC_CENTER,
-    [activeArea],
-  );
-  const backendPois = useMemo(
-    () => (poisQuery.data ?? []).map((poi) => backendPoiToTecap(poi, cityNameBySlug)),
-    [poisQuery.data, cityNameBySlug],
-  );
-  const hotspotPois = useMemo(() => {
-    if (!isBackendEnabled) return [];
-    return (hotspotsQuery.data ?? []).map((hotspot, index): TecapPoi => ({
-      id: `backend-hotspot-${hotspot.venue}-${hotspot.activityType}`,
-      category: 'hotspot',
-      name: hotspot.venue,
-      subtitle: `${hotspot.memberCount} personnes · ${hotspot.activityType}`,
-      description: 'Zone agrégée issue des statuts publics expirant ce soir.',
-      latitude: mapCenter.latitude + ((index % 3) - 1) * 0.003,
-      longitude: mapCenter.longitude + ((index % 3) - 1) * 0.004,
-      city,
-      citySlug,
-      participantCount: hotspot.memberCount,
-      accent: index % 2 ? 'magenta' : 'pink',
-      icon: '◎',
-      action: 'outings',
-    }));
-  }, [city, citySlug, hotspotsQuery.data, mapCenter.latitude, mapCenter.longitude]);
-  const allPois = useMemo(() => {
-    if (!isBackendEnabled) return demoPois;
-    if (!backendPois.length) return hotspotPois;
-    const knownNames = new Set(backendPois.map((poi) => poi.name.trim().toLowerCase()));
-    const extraHotspots = hotspotPois.filter(
-      (hotspot) => !knownNames.has(hotspot.name.trim().toLowerCase()),
-    );
-    return [...backendPois, ...extraHotspots];
-  }, [backendPois, hotspotPois]);
+  const {
+    launchAreasQuery,
+    citySlug,
+    mapCenter,
+    pois: allPois,
+    poisQuery,
+    hotspotsQuery,
+  } = useMapPois(city);
   const visiblePois = useMemo(
     () => allPois.filter((poi) => matchesFilter(poi, filter)),
     [allPois, filter],
@@ -277,14 +181,7 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
 
   const openPoiAction = (poi: TecapPoi) => {
     setSelectedPoi(null);
-    if (poi.action === 'event') navigation.navigate('Night');
-    else if (poi.action === 'invite') goToDiscover(navigation, 'Invitation');
-    else
-      navigation.navigate('VenueDetail', {
-        venue: poi.name,
-        count: poi.participantCount,
-        kind: categoryLabels[poi.category],
-      });
+    openPoi(navigation, poi);
   };
 
   const backendError = isBackendEnabled && (poisQuery.isError || hotspotsQuery.isError);
@@ -379,100 +276,7 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
           <Text style={styles.secondaryActionText}>QUI SORT CE SOIR ?</Text>
         </Pressable>
       </View>
-      <Modal
-        visible={selectedPoi !== null}
-        transparent
-        animationType='slide'
-        onRequestClose={() => setSelectedPoi(null)}
-      >
-        {selectedPoi && (
-          <View style={styles.modalRoot}>
-            <Pressable
-              style={StyleSheet.absoluteFillObject}
-              onPress={() => setSelectedPoi(null)}
-              accessibilityRole='button'
-              accessibilityLabel='Fermer la fiche du lieu'
-            />
-            <View
-              style={[
-                styles.poiSheet,
-                selectedPoi.accent === 'gold' ? styles.poiSheetGold : styles.poiSheetPink,
-              ]}
-            >
-              <View style={styles.sheetHandle} />
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.poiSheetContent}
-              >
-                <View style={styles.poiPhotoWrap}>
-                  <Image
-                    source={{
-                      uri: selectedPoi.photoUrl ?? poiPhotoForCategory(selectedPoi.category),
-                    }}
-                    style={styles.poiPhoto}
-                    resizeMode='cover'
-                    accessibilityLabel={`Photo de ${selectedPoi.name}`}
-                  />
-                  <View style={styles.poiPhotoHeader}>
-                    <Text style={styles.poiCategoryPill}>
-                      {categoryLabels[selectedPoi.category]}
-                    </Text>
-                    <Pressable
-                      onPress={() => setSelectedPoi(null)}
-                      style={styles.closeButton}
-                      accessibilityRole='button'
-                      accessibilityLabel='Fermer'
-                    >
-                      <Text style={styles.close}>×</Text>
-                    </Pressable>
-                  </View>
-                  <View style={styles.poiPhotoFooter}>
-                    <NeonIcon name='people-outline' size={15} tone='gold' />
-                    <Text style={styles.poiPhotoCount}>
-                      {selectedPoi.participantCount}{' '}
-                      {selectedPoi.participantCount > 1 ? 'personnes' : 'personne'} ce soir
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.poiInfoHeader}>
-                  <Text style={styles.sheetTitle}>{selectedPoi.name}</Text>
-                  <Text style={styles.sheetSubtitle}>{selectedPoi.subtitle}</Text>
-                </View>
-                <View style={styles.poiFacts}>
-                  <Text style={styles.poiFact}>⌖ {selectedPoi.city}</Text>
-                  <Text style={styles.poiFact}>
-                    ♙ {selectedPoi.participantCount} plans partagés
-                  </Text>
-                  {selectedPoi.startsAt && (
-                    <Text style={styles.poiFact}>◷ {selectedPoi.startsAt}</Text>
-                  )}
-                </View>
-                <Text style={styles.sheetDescription}>{selectedPoi.description}</Text>
-                {selectedPoi.category === 'hotspot' && (
-                  <Text style={styles.poiPrivacyNote}>
-                    Zone agrégée : aucune position individuelle n’est affichée.
-                  </Text>
-                )}
-                <Pressable
-                  onPress={() => openPoiAction(selectedPoi)}
-                  style={[
-                    styles.sheetCta,
-                    selectedPoi.accent === 'gold' ? styles.sheetCtaGold : styles.sheetCtaPink,
-                  ]}
-                >
-                  <Text style={styles.sheetCtaText}>
-                    {selectedPoi.action === 'event'
-                      ? 'Voir l’événement'
-                      : selectedPoi.action === 'invite'
-                        ? 'Proposer de se capter'
-                        : 'Voir qui sort'}
-                  </Text>
-                </Pressable>
-              </ScrollView>
-            </View>
-          </View>
-        )}
-      </Modal>
+      <PoiModal poi={selectedPoi} onClose={() => setSelectedPoi(null)} onAction={openPoiAction} />
       <View style={styles.privacyCard}>
         <View style={styles.privacyCopy}>
           <Text style={styles.privacyTitle}>Visibilité volontaire uniquement</Text>
@@ -625,110 +429,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 0.7,
   },
-  modalRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.72)',
-  },
-  poiSheet: {
-    width: '100%',
-    maxWidth: 560,
-    maxHeight: '89%',
-    alignSelf: 'center',
-    borderWidth: 1,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: 14,
-    backgroundColor: colors.surface,
-  },
-  poiSheetPink: { borderColor: colors.hotPink, ...glow.pink },
-  poiSheetGold: { borderColor: colors.goldHot, ...glow.gold },
-  poiSheetContent: { paddingBottom: 4 },
-  poiPhotoWrap: {
-    height: 174,
-    borderRadius: 15,
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: colors.surfaceStrong,
-  },
-  poiPhoto: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    width: '100%',
-    height: '100%',
-  },
-  poiPhotoHeader: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    right: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  poiCategoryPill: {
-    color: colors.text,
-    backgroundColor: 'rgba(7,7,7,0.82)',
-    borderColor: colors.goldSoft,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    fontSize: 10,
-    fontWeight: '900',
-  },
-  closeButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(7,7,7,0.82)',
-    borderColor: colors.lineBright,
-    borderWidth: 1,
-  },
-  poiPhotoFooter: {
-    position: 'absolute',
-    bottom: 10,
-    left: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(7,7,7,0.84)',
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  poiPhotoCount: { color: colors.text, fontSize: 11, fontWeight: '900' },
-  poiInfoHeader: { marginTop: 13 },
-  poiFacts: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 11 },
-  poiFact: {
-    color: colors.mutedStrong,
-    fontSize: 10,
-    fontWeight: '700',
-    backgroundColor: colors.surfaceSoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 42,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.muted,
-    marginBottom: 12,
-  },
-  sheetTitle: { color: colors.text, fontSize: 17, fontWeight: '900', marginTop: 2 },
-  sheetSubtitle: { color: colors.mutedStrong, fontSize: 10, marginTop: 3 },
-  close: { color: colors.text, fontSize: 26, paddingLeft: 8 },
-  sheetDescription: { color: colors.mutedStrong, fontSize: 11, lineHeight: 16, marginTop: 12 },
-  poiPrivacyNote: { color: colors.goldLight, fontSize: 10, lineHeight: 15, marginTop: 9 },
-  sheetCta: { alignItems: 'center', borderRadius: radius.pill, paddingVertical: 13, marginTop: 13 },
-  sheetCtaPink: { backgroundColor: colors.pinkElectric },
-  sheetCtaGold: { backgroundColor: colors.goldHot },
-  sheetCtaText: { color: colors.ivoryText, fontSize: 12, fontWeight: '900' },
   privacyCard: {
     flexDirection: 'row',
     alignItems: 'center',

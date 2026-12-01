@@ -239,11 +239,13 @@ export function MapCanvas({ initialRegion, markers, onMarkerPress, height = 360 
       <Pressable onPress={recenter} style={styles.recenter} accessibilityLabel='Recentrer la carte'>
         <Text style={styles.recenterText}>⌾</Text>
       </Pressable>
-      <View pointerEvents='none' style={styles.privacyBadge}>
-        <Text style={styles.privacyText}>
-          Carte réelle · hotspots agrégés · aucune adresse privée
-        </Text>
-      </View>
+      {height >= 300 ? (
+        <View pointerEvents='none' style={styles.privacyBadge}>
+          <Text style={styles.privacyText}>
+            Carte réelle · hotspots agrégés · aucune adresse privée
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }

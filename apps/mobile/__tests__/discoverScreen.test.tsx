@@ -71,7 +71,7 @@ describe('DiscoverScreen (demo mode)', () => {
     for (let i = 0; i < 70; i += 1)
       fireEvent.press(screen.getByLabelText('Âge minimum : augmenter'));
     fireEvent.press(screen.getByText('Appliquer'));
-    expect(screen.getByText('Tu as fait le tour pour l’instant')).toBeTruthy();
+    expect(screen.getByText('Tu as tout vu pour le moment')).toBeTruthy();
     expect(screen.getByLabelText('Filtres, 1 actif')).toBeTruthy();
     expect(screen.getByText('Modifier mes filtres')).toBeTruthy();
     fireEvent.press(screen.getByText('Qui sort ce soir ?'));

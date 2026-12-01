@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
 import { BlockedPeople } from '../components/profile/BlockedPeople';
-import { ChoiceField } from '../components/profile/ChoiceField';
+import { EditProfileForm, type ProfileFormValues } from '../components/profile/EditProfileForm';
 import { DeleteAccountSheet } from '../components/profile/DeleteAccountSheet';
-import { InlineTextField } from '../components/profile/InlineTextField';
 import { PhotoManager, type ManagedPhoto } from '../components/profile/PhotoManager';
 import { PublicPreview } from '../components/profile/PublicPreview';
+import { ProfileSection } from '../components/profile/ProfileSection';
 import { ReminderSettings } from '../components/profile/ReminderSettings';
 import { ErrorState, LoadingState } from '../components/StateViews';
+import { ToggleRow } from '../components/ui';
 import {
   useAddGalleryPhoto,
   useDeleteAccount,
@@ -23,15 +24,11 @@ import { ageFromBirthDate } from '../lib/age';
 import { requestPushPermissionAndRegister, triggerDemoNotification } from '../lib/notifications';
 import { pickPhoto } from '../lib/pickPhoto';
 import {
-  BIO_MAX,
   choiceLabel,
   GENDER_CHOICES,
-  NAME_MAX,
   normalizeGender,
   normalizeSeeking,
-  profileCompletion,
   SEEKING_CHOICES,
-  type EditableField,
 } from '../lib/profileFields';
 import { isBackendEnabled } from '../lib/runtime';
 import { PILOT_ZONES } from '../lib/zones';
@@ -75,6 +72,9 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
   const resetDemo = useAppStore((s) => s.resetDemo);
   const clearDrafts = useProfileDrafts((s) => s.clearAll);
 
+  const [editing, setEditing] = useState(false);
+  const hasDrafts = useProfileDrafts((state) => Object.keys(state.drafts).length > 0);
+  const showForm = editing || hasDrafts;
   const [previewOpen, setPreviewOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [photoFeedback, setPhotoFeedback] = useState<Feedback | null>(null);
@@ -117,51 +117,31 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
     [demoPhoto, gallery.data?.photos],
   );
   const mainPhoto = photos.find((photo) => photo.isMain) ?? photos[0];
-  const completion = profileCompletion({
-    firstName: values.firstName,
-    city: values.city,
-    hasPhoto: photos.length > 0,
-    bio: values.bio,
-    seeking: values.seeking,
-  });
-  const missing = [
-    !values.firstName.trim() && 'ton prénom',
-    !values.city.trim() && 'ta zone',
-    photos.length === 0 && 'une photo',
-    !values.bio.trim() && 'une présentation',
-    !values.seeking && 'ce que tu cherches',
-  ].filter(Boolean) as string[];
   const loadingProfile = isBackendEnabled && ownProfile.isLoading;
   const profileFailed = isBackendEnabled && ownProfile.isError && !profile;
 
-  const saveText = async (field: EditableField, value: string) => {
+  const saveProfile = async (changes: Partial<ProfileFormValues>) => {
+    const zone = changes.zoneSlug
+      ? PILOT_ZONES.find((item) => item.slug === changes.zoneSlug)
+      : undefined;
     try {
-      if (isBackendEnabled)
-        await updateProfile.mutateAsync(
-          field === 'first_name' ? { first_name: value } : { bio: value },
-        );
-      else updateDemo(field === 'first_name' ? { profileFirstName: value } : { profileBio: value });
-    } catch (error) {
-      throw notSaved(error);
-    }
-  };
-
-  const saveZone = async (slug: string) => {
-    const zone = PILOT_ZONES.find((item) => item.slug === slug);
-    if (!zone) return;
-    try {
-      if (isBackendEnabled)
-        await updateProfile.mutateAsync({ city: zone.name, city_slug: zone.slug });
-      else updateDemo({ city: zone.name });
-    } catch (error) {
-      throw notSaved(error);
-    }
-  };
-
-  const saveChoice = async (field: 'gender' | 'seeking', value: string) => {
-    try {
-      if (isBackendEnabled) await updateProfile.mutateAsync({ [field]: value });
-      else updateDemo(field === 'gender' ? { profileGender: value } : { profileSeeking: value });
+      if (isBackendEnabled) {
+        await updateProfile.mutateAsync({
+          ...(changes.firstName !== undefined && { first_name: changes.firstName }),
+          ...(changes.bio !== undefined && { bio: changes.bio }),
+          ...(changes.gender !== undefined && { gender: changes.gender }),
+          ...(changes.seeking !== undefined && { seeking: changes.seeking }),
+          ...(zone && { city: zone.name, city_slug: zone.slug }),
+        });
+      } else {
+        updateDemo({
+          ...(changes.firstName !== undefined && { profileFirstName: changes.firstName }),
+          ...(changes.bio !== undefined && { profileBio: changes.bio }),
+          ...(changes.gender !== undefined && { profileGender: changes.gender }),
+          ...(changes.seeking !== undefined && { profileSeeking: changes.seeking }),
+          ...(zone && { city: zone.name }),
+        });
+      }
     } catch (error) {
       throw notSaved(error);
     }
@@ -321,101 +301,85 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
 
       {!loadingProfile && !profileFailed ? (
         <>
-          <View style={styles.identity}>
-            {mainPhoto?.url ? (
-              <View style={styles.avatarWrap}>
+          <View style={styles.card} testID='profile-summary'>
+            <View style={styles.identity}>
+              {mainPhoto?.url ? (
                 <Image
                   source={{ uri: mainPhoto.url }}
-                  style={styles.avatarImage}
+                  style={styles.avatar}
                   resizeMode='cover'
                   accessibilityLabel='Photo de profil'
                 />
-              </View>
-            ) : (
-              <View style={[styles.avatarWrap, styles.avatarFallback]}>
-                <Text style={styles.avatarInitial}>
-                  {(values.firstName || '?').slice(0, 1).toUpperCase()}
+              ) : (
+                <View style={[styles.avatar, styles.avatarFallback]}>
+                  <Text style={styles.avatarInitial}>
+                    {(values.firstName || '?').slice(0, 1).toUpperCase()}
+                  </Text>
+                </View>
+              )}
+              <View style={styles.identityCopy}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {values.firstName || 'Ton prénom'}
+                  {age !== null ? `, ${age}` : ''}
                 </Text>
+                <Text style={styles.location}>⌖ {values.city || 'Zone à renseigner'}</Text>
+                {values.gender && values.seeking ? (
+                  <Text style={styles.meta}>
+                    {choiceLabel(GENDER_CHOICES, values.gender)} · cherche{' '}
+                    {choiceLabel(SEEKING_CHOICES, values.seeking).toLowerCase()}
+                  </Text>
+                ) : null}
               </View>
-            )}
-            <Text style={styles.name}>
-              {values.firstName || 'Ton prénom'}
-              {age !== null ? `, ${age}` : ''}
-            </Text>
-            <Text style={styles.location}>⌖ {values.city || 'Zone à renseigner'}</Text>
-            <View style={styles.progressTrack} accessibilityRole='progressbar'>
-              <View
-                style={[
-                  styles.progressFill,
-                  { width: `${(completion.done / completion.total) * 100}%` },
-                ]}
-              />
             </View>
-            <Text style={styles.completion}>
-              {completion.done === completion.total
-                ? 'Profil complet'
-                : `Profil à ${completion.done}/${completion.total} · il manque ${missing.join(', ')}`}
-            </Text>
-            <Pressable
-              onPress={() => setPreviewOpen(true)}
-              accessibilityRole='button'
-              style={styles.previewButton}
-            >
-              <Text style={styles.previewText}>Voir mon profil comme les autres</Text>
-            </Pressable>
+            {showForm ? (
+              <EditProfileForm
+                initial={{
+                  firstName: values.firstName,
+                  bio: values.bio,
+                  zoneSlug: PILOT_ZONES.find((zone) => zone.name === values.city)?.slug ?? '',
+                  gender: values.gender,
+                  seeking: values.seeking,
+                }}
+                onSave={saveProfile}
+                onClose={() => setEditing(false)}
+              />
+            ) : (
+              <>
+                <Text style={[styles.bio, !values.bio && styles.bioEmpty]} numberOfLines={4}>
+                  {values.bio || 'Ajoute une présentation pour te faire connaître.'}
+                </Text>
+                <View style={styles.buttons}>
+                  <Pressable
+                    onPress={() => setEditing(true)}
+                    accessibilityRole='button'
+                    accessibilityLabel='Modifier mon profil'
+                    testID='edit-profile'
+                    style={styles.primary}
+                  >
+                    <Text style={styles.primaryText}>Modifier le profil</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setPreviewOpen(true)}
+                    accessibilityRole='button'
+                    style={styles.secondary}
+                  >
+                    <Text style={styles.secondaryText}>Voir mon profil comme les autres</Text>
+                  </Pressable>
+                </View>
+                {age !== null ? (
+                  <Text style={styles.readOnly}>
+                    Âge : {age} ans · calculé depuis ta date de naissance, que personne ne voit.
+                  </Text>
+                ) : null}
+              </>
+            )}
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Mes informations</Text>
-            <InlineTextField
-              field='first_name'
-              label='Prénom'
-              value={values.firstName}
-              maxLength={NAME_MAX}
-              onSave={(value) => saveText('first_name', value)}
-            />
-            <ChoiceField
-              label='Ma zone'
-              choices={PILOT_ZONES.map((zone) => ({ value: zone.slug, label: zone.name }))}
-              value={PILOT_ZONES.find((zone) => zone.name === values.city)?.slug ?? ''}
-              onSelect={saveZone}
-            />
-            <InlineTextField
-              field='bio'
-              label='Présentation'
-              value={values.bio}
-              multiline
-              maxLength={BIO_MAX}
-              placeholder='Quelques mots sur toi'
-              onSave={(value) => saveText('bio', value)}
-            />
-            <ChoiceField
-              label='Je suis'
-              choices={GENDER_CHOICES}
-              value={values.gender}
-              onSelect={(value) => saveChoice('gender', value)}
-            />
-            <ChoiceField
-              label='Je cherche'
-              choices={SEEKING_CHOICES}
-              value={values.seeking}
-              onSelect={(value) => saveChoice('seeking', value)}
-            />
-            {age !== null ? (
-              <Text style={styles.readOnly}>
-                Âge : {age} ans · calculé depuis ta date de naissance, que personne ne voit.
-              </Text>
-            ) : null}
-            {values.gender && values.seeking ? (
-              <Text style={styles.readOnly}>
-                {choiceLabel(GENDER_CHOICES, values.gender)} · cherche{' '}
-                {choiceLabel(SEEKING_CHOICES, values.seeking).toLowerCase()}
-              </Text>
-            ) : null}
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Mes photos</Text>
+          <ProfileSection
+            title='Mes photos'
+            summary={`${photos.length} photo${photos.length > 1 ? 's' : ''}`}
+            defaultOpen
+          >
             {isBackendEnabled && gallery.isLoading ? (
               <LoadingState label='Chargement des photos…' />
             ) : isBackendEnabled && gallery.isError && !gallery.data ? (
@@ -435,36 +399,29 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                 onRemove={(path) => void removeOne(path)}
               />
             )}
-          </View>
+          </ProfileSection>
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Visibilité et confidentialité</Text>
-            <Pressable
-              accessibilityRole='switch'
-              accessibilityState={{ checked: values.visible, disabled: updateProfile.isPending }}
-              accessibilityLabel='Apparaître dans Découvrir'
+          <ProfileSection
+            title='Visibilité et confidentialité'
+            summary={values.visible ? 'Visible dans Découvrir' : 'Masqué de Découvrir'}
+          >
+            <ToggleRow
+              label='Apparaître dans Découvrir'
+              hint={
+                values.visible
+                  ? 'Ton profil peut être proposé aux personnes compatibles de ta zone.'
+                  : 'Ton profil est masqué de Découvrir. Tes matchs te voient toujours.'
+              }
+              value={values.visible}
               disabled={updateProfile.isPending}
-              onPress={() => void changeVisibility()}
-              style={styles.switchRow}
-            >
-              <View style={styles.rowCopy}>
-                <Text style={styles.rowTitle}>Apparaître dans Découvrir</Text>
-                <Text style={styles.rowHint}>
-                  {values.visible
-                    ? 'Ton profil peut être proposé aux personnes compatibles de ta zone.'
-                    : 'Ton profil est masqué de Découvrir. Tes matchs te voient toujours.'}
-                </Text>
-              </View>
-              <View style={[styles.switch, values.visible && styles.switchOn]}>
-                <View style={[styles.knob, values.visible && styles.knobOn]} />
-              </View>
-            </Pressable>
+              onChange={() => void changeVisibility()}
+              testID='visibility-toggle'
+            />
             {visibilityError ? (
               <Text style={styles.error} accessibilityRole='alert'>
                 {visibilityError}
               </Text>
             ) : null}
-
             <View style={styles.divider} />
             <Text style={styles.rowTitle}>Position approximative</Text>
             <Text style={styles.rowHint}>
@@ -500,13 +457,11 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                 {locationFeedback.text}
               </Text>
             ) : null}
-
             <View style={styles.divider} />
             <BlockedPeople />
-          </View>
+          </ProfileSection>
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Notifications</Text>
+          <ProfileSection title='Notifications' summary='Rappel du soir, centre de notifications'>
             <ReminderSettings />
             <View style={styles.divider} />
             <Pressable
@@ -530,13 +485,13 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                 {notificationFeedback}
               </Text>
             ) : null}
-          </View>
+          </ProfileSection>
 
           <View style={styles.card}>
             <Pressable
               onPress={() => goToOutings(navigation, 'EveningStatus')}
               accessibilityRole='button'
-              style={styles.linkRow}
+              style={[styles.linkRow, styles.inset]}
             >
               <View style={styles.rowCopy}>
                 <Text style={styles.rowTitle}>Mon statut du soir</Text>
@@ -548,10 +503,11 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
               </View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
+            <View style={styles.rule} />
             <Pressable
               onPress={() => navigation.navigate('Safety')}
               accessibilityRole='button'
-              style={styles.linkRow}
+              style={[styles.linkRow, styles.inset]}
             >
               <View style={styles.rowCopy}>
                 <Text style={styles.rowTitle}>Sécurité TÉCAP</Text>
@@ -641,69 +597,52 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brandHeader: { alignItems: 'center', gap: 2 },
   context: { color: colors.pinkLight, fontSize: 11, letterSpacing: 0.8, fontWeight: '700' },
-  identity: { alignItems: 'center', gap: 4 },
-  avatarWrap: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
-    overflow: 'hidden',
-    borderColor: colors.pink,
-    borderWidth: 2,
-  },
-  avatarImage: { width: '100%', height: '100%' },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatar: { width: 76, height: 76, borderRadius: 38, borderColor: colors.pink, borderWidth: 2 },
   avatarFallback: {
-    backgroundColor: colors.surfaceStrong,
+    backgroundColor: colors.surfaceSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitial: { color: colors.text, fontSize: 40, fontWeight: '900' },
-  name: { color: colors.text, fontSize: 26, fontWeight: '900', marginTop: 8 },
+  avatarInitial: { color: colors.text, fontSize: 30, fontWeight: '900' },
+  identityCopy: { flex: 1, gap: 2 },
+  name: { color: colors.text, fontSize: 22, fontWeight: '900' },
   location: { color: colors.mutedStrong, fontSize: 14 },
-  progressTrack: {
-    alignSelf: 'stretch',
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.surfaceSoft,
-    marginTop: 10,
-    overflow: 'hidden',
+  meta: { color: colors.muted, fontSize: 13 },
+  bio: { color: colors.mutedStrong, fontSize: 15, lineHeight: 22 },
+  bioEmpty: { color: colors.muted },
+  buttons: { gap: 8, marginTop: 2 },
+  primary: {
+    minHeight: 50,
+    borderRadius: radius.pill,
+    backgroundColor: colors.pink,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  progressFill: { height: '100%', backgroundColor: colors.pink },
-  completion: { color: colors.mutedStrong, fontSize: 13, textAlign: 'center' },
-  previewButton: {
-    minHeight: 48,
-    paddingHorizontal: 20,
+  primaryText: { color: colors.text, fontWeight: '900', fontSize: 15 },
+  secondary: {
+    minHeight: 46,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.pink,
+    borderColor: colors.lineBright,
+    alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
   },
-  previewText: { color: colors.text, fontWeight: '800', fontSize: 14 },
+  secondaryText: { color: colors.text, fontWeight: '700', fontSize: 14 },
   card: {
     backgroundColor: colors.surfaceStrong,
     borderColor: colors.line,
     borderWidth: 1,
     borderRadius: radius.lg,
     padding: 16,
-    gap: 6,
+    gap: 14,
   },
-  cardTitle: { color: colors.text, fontSize: 18, fontWeight: '900', marginBottom: 4 },
+  inset: { paddingHorizontal: 0 },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   readOnly: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
   rowCopy: { flex: 1 },
   rowTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
   rowHint: { color: colors.mutedStrong, fontSize: 13, lineHeight: 19, marginTop: 3 },
-  switch: {
-    width: 52,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.surfaceSoft,
-    padding: 3,
-    justifyContent: 'center',
-  },
-  switchOn: { backgroundColor: colors.pink },
-  knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.text },
-  knobOn: { alignSelf: 'flex-end' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line, marginVertical: 10 },
   linkRow: {
     flexDirection: 'row',

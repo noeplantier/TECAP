@@ -24,17 +24,37 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
 });
 
+function chooseOption(dropdown: string, value: string) {
+  fireEvent.press(screen.getByTestId(dropdown));
+  fireEvent.press(screen.getByTestId(`${dropdown}-option-${value}`));
+}
+
 describe('EveningStatusScreen (demo)', () => {
   it('has a dominant question and no "nothing planned" option', () => {
     renderScreen();
     expect(screen.getByText('T’as quoi de prévu ce soir ?')).toBeTruthy();
     expect(screen.queryByText('Rien de prévu')).toBeNull();
     expect(screen.getByText('Verre / bar')).toBeTruthy();
+    expect(screen.getByTestId('status-plan')).toBeTruthy();
+  });
+
+  it('opens the plan dropdown, marks the selection and closes after a choice', () => {
+    renderScreen();
+    fireEvent.press(screen.getByTestId('status-plan'));
+    expect(screen.getByTestId('status-plan-option-Concert')).toBeTruthy();
+    expect(
+      screen.getByTestId('status-plan-option-Verre / bar').props.accessibilityState,
+    ).toMatchObject({
+      selected: true,
+    });
+    fireEvent.press(screen.getByTestId('status-plan-option-Concert'));
+    expect(screen.queryByTestId('status-plan-option-Club')).toBeNull();
+    expect(screen.getByText('Concert')).toBeTruthy();
   });
 
   it('publishes an ephemeral status without a place unless one is chosen', async () => {
     renderScreen();
-    fireEvent.press(screen.getByText('Concert'));
+    chooseOption('status-plan', 'Concert');
     fireEvent.press(screen.getByText('Publier mon statut'));
     await waitFor(() => expect(useAppStore.getState().outingStatus).toBeDefined());
     const status = useAppStore.getState().outingStatus!;
@@ -47,8 +67,9 @@ describe('EveningStatusScreen (demo)', () => {
 
   it('shares the place only when chosen, and lets the person drop it', async () => {
     renderScreen({ venue: 'Place du Chai' });
-    expect(screen.getByDisplayValue('Place du Chai')).toBeTruthy();
-    fireEvent.press(screen.getByText('Ne pas partager de lieu'));
+    expect(screen.getByText('Place du Chai')).toBeTruthy();
+    chooseOption('status-venue', 'none');
+    expect(screen.getByText('Aucun lieu partagé')).toBeTruthy();
     fireEvent.press(screen.getByText('Publier mon statut'));
     await waitFor(() => expect(useAppStore.getState().outingStatus).toBeDefined());
     expect(useAppStore.getState().outingStatus!.venue).toBeUndefined();
@@ -56,9 +77,11 @@ describe('EveningStatusScreen (demo)', () => {
 
   it('offers only durations within 12 hours and shows when the status disappears', () => {
     renderScreen();
+    fireEvent.press(screen.getByTestId('status-duration'));
     for (const label of ['30 min', '1 h', '2 h', '4 h', '8 h'])
-      expect(screen.getByText(label)).toBeTruthy();
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     expect(screen.queryByText('24 h')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Fermer'));
     expect(screen.getByText(/Disparaît à \d{2}:\d{2}/)).toBeTruthy();
   });
 
@@ -67,7 +90,7 @@ describe('EveningStatusScreen (demo)', () => {
     fireEvent.press(screen.getByText('Publier mon statut'));
     await waitFor(() => expect(useAppStore.getState().outingStatus).toBeDefined());
     expect(await screen.findByTestId('current-status')).toBeTruthy();
-    fireEvent.press(screen.getByText('Club'));
+    chooseOption('status-plan', 'Club');
     fireEvent.press(screen.getByText('Mettre à jour mon statut'));
     await waitFor(() => expect(useAppStore.getState().outingStatus!.activityType).toBe('Club'));
     fireEvent.press(screen.getByText('Retirer mon statut'));

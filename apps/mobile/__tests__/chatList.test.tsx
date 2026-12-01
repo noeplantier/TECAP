@@ -99,6 +99,7 @@ describe('ChatListScreen (backend)', () => {
     expect(await screen.findByText('Léa, 28')).toBeTruthy();
     expect(screen.getByText('à ce soir ?')).toBeTruthy();
     expect(screen.getByText('Toi : ok pour 21h')).toBeTruthy();
+    // A new match with no message yet stays in Principal, so it is never hidden.
     expect(screen.getByText('Nouveau match · commence la conversation')).toBeTruthy();
     expect(screen.getByTestId('unread-m1')).toBeTruthy();
     expect(screen.queryByTestId('unread-m2')).toBeNull();
@@ -130,6 +131,56 @@ describe('ChatListScreen (backend)', () => {
     await screen.findByText('Récente, 28');
     const names = screen.getAllByText(/, 28$/).map((node) => node.props.children);
     expect(names.join('|')).toBe('Récente, 28|Ancienne, 28');
+  });
+
+  it('keeps old read conversations in Général and lets the person switch tabs', async () => {
+    const old = new Date(now - 20 * 86_400_000).toISOString();
+    mockFetchSummaries.mockResolvedValue([
+      summary('recent', 'Récente', {
+        lastMessage: {
+          id: 'r',
+          text: 'salut',
+          createdAt: new Date(now - 60_000).toISOString(),
+          senderId: 'x',
+          readAt: null,
+        },
+      }),
+      summary('old', 'Ancienne', {
+        lastMessage: { id: 'o', text: 'vieux message', createdAt: old, senderId: 'x', readAt: old },
+      }),
+    ]);
+    renderList();
+    expect(await screen.findByText('Récente, 28')).toBeTruthy();
+    expect(screen.queryByText('Ancienne, 28')).toBeNull();
+    expect(screen.getByText('2 conversations')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('inbox-tab-general'));
+    expect(screen.getByText('Ancienne, 28')).toBeTruthy();
+    expect(screen.queryByText('Récente, 28')).toBeNull();
+  });
+
+  it('collapses long lists behind Voir plus / Voir moins without dropping any conversation', async () => {
+    mockFetchSummaries.mockResolvedValue(
+      Array.from({ length: 9 }, (_, index) =>
+        summary(`c${index}`, `Contact${index}`, {
+          lastMessage: {
+            id: `m${index}`,
+            text: `message ${index}`,
+            createdAt: new Date(now - (index + 1) * 60_000).toISOString(),
+            senderId: 'x',
+            readAt: null,
+          },
+        }),
+      ),
+    );
+    renderList();
+    expect(await screen.findByText('Contact0, 28')).toBeTruthy();
+    expect(screen.queryByText('Contact8, 28')).toBeNull();
+    expect(screen.getByText('Voir plus (3)')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('inbox-toggle'));
+    expect(screen.getByText('Contact8, 28')).toBeTruthy();
+    expect(screen.getAllByText(/^Contact\d, 28$/)).toHaveLength(9);
+    fireEvent.press(screen.getByText('Voir moins'));
+    expect(screen.queryByText('Contact8, 28')).toBeNull();
   });
 
   it('opens a conversation with its id', async () => {

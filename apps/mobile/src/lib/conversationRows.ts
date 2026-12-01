@@ -12,34 +12,35 @@ export type ConversationRow = {
   unread: number;
 };
 
-export type ConversationGroup = { category: string; rows: ConversationRow[] };
-
-const CATEGORY_ORDER = ['Nouveaux matchs', 'Aujourd’hui', 'Cette semaine', 'Plus anciens'] as const;
-
 function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-/** Groups by recency; inside a group the newest activity comes first. */
-export function groupConversationRows(
+export type InboxTab = 'primary' | 'general';
+
+/** A conversation is "active" for this long after its last message. */
+const ACTIVE_WINDOW_MS = 7 * 86_400_000;
+
+/**
+ * Principal: new matches, anything unread and conversations active in the last 7 days.
+ * Général: older conversations that are fully read. Every conversation lands in exactly one tab,
+ * newest activity first, so nothing is hidden or duplicated.
+ */
+export function splitInbox(
   rows: ConversationRow[],
   now: Date = new Date(),
-): ConversationGroup[] {
-  const todayStart = startOfDay(now).getTime();
-  const weekStart = startOfDay(now);
-  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-  const categoryFor = (row: ConversationRow) => {
-    if (row.lastAt === null) return CATEGORY_ORDER[0];
-    if (row.lastAt >= todayStart) return CATEGORY_ORDER[1];
-    if (row.lastAt >= weekStart.getTime()) return CATEGORY_ORDER[2];
-    return CATEGORY_ORDER[3];
-  };
-  return CATEGORY_ORDER.map((category) => ({
-    category: category as string,
-    rows: rows
-      .filter((row) => categoryFor(row) === category)
-      .sort((a, b) => (b.lastAt ?? b.matchedAt) - (a.lastAt ?? a.matchedAt)),
-  })).filter((group) => group.rows.length > 0);
+): Record<InboxTab, ConversationRow[]> {
+  const result: Record<InboxTab, ConversationRow[]> = { primary: [], general: [] };
+  for (const row of rows) {
+    const active =
+      row.lastAt === null || row.unread > 0 || row.lastAt >= now.getTime() - ACTIVE_WINDOW_MS;
+    result[active ? 'primary' : 'general'].push(row);
+  }
+  const byActivity = (a: ConversationRow, b: ConversationRow) =>
+    (b.lastAt ?? b.matchedAt) - (a.lastAt ?? a.matchedAt);
+  result.primary.sort(byActivity);
+  result.general.sort(byActivity);
+  return result;
 }
 
 export function previewFor(row: ConversationRow): string {

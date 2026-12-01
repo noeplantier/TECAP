@@ -1,9 +1,12 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, type ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
+import { BRAND, LOGO_HEIGHT } from '../lib/brand';
 import { colors } from '../theme';
 
 type BrandLogoProps = {
   size?: 'small' | 'medium' | 'large';
   showTagline?: boolean;
+  /** Overrides the brand logo; omit to use the one configured in `lib/brand`. */
+  logoSource?: ImageSourcePropType | null;
 };
 
 const sizeMap = {
@@ -12,16 +15,29 @@ const sizeMap = {
   large: { logo: 36, tagline: 10, spacing: 2.6 },
 };
 
-export function BrandLogo({ size = 'medium', showTagline = false }: BrandLogoProps) {
+export function BrandLogo({ size = 'medium', showTagline = false, logoSource }: BrandLogoProps) {
   const scale = sizeMap[size];
 
+  const label = `${BRAND.name}, ${BRAND.tagline}`;
+  const official = logoSource === undefined ? BRAND.logoSource : logoSource;
+
   return (
-    <View accessible accessibilityLabel='TÉCAP, T’es où ? On se capte ?'>
-      <Text style={[styles.logo, { fontSize: scale.logo, letterSpacing: scale.spacing }]}>
-        TÉ<Text style={styles.accent}>CAP</Text>
-      </Text>
+    <View accessible accessibilityLabel={label} testID='brand-logo'>
+      {official ? (
+        <Image
+          source={official}
+          resizeMode='contain'
+          accessible={false}
+          style={{ height: LOGO_HEIGHT[size], aspectRatio: BRAND.logoAspectRatio }}
+          testID='brand-logo-image'
+        />
+      ) : (
+        <Text style={[styles.logo, { fontSize: scale.logo, letterSpacing: scale.spacing }]}>
+          TÉ<Text style={styles.accent}>CAP</Text>
+        </Text>
+      )}
       {showTagline && (
-        <Text style={[styles.tagline, { fontSize: scale.tagline }]}>T’es où ? On se capte ?</Text>
+        <Text style={[styles.tagline, { fontSize: scale.tagline }]}>{BRAND.tagline}</Text>
       )}
     </View>
   );

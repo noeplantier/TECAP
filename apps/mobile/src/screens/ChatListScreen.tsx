@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { BrandLogo } from '../components/BrandLogo';
@@ -7,7 +7,8 @@ import { useConversations } from '../hooks';
 import { demoProfiles } from '../lib/demo';
 import {
   formatConversationTime,
-  groupConversationRows,
+  splitInbox,
+  type InboxTab,
   previewFor,
   unreadTotal,
   type ConversationRow,
@@ -18,6 +19,9 @@ import { describeError } from '../services';
 import { useSession } from '../state/SessionProvider';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing } from '../theme';
+
+const VISIBLE_ROWS = 6;
+const TAB_LABELS: Record<InboxTab, string> = { primary: 'Principal', general: 'Général' };
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void };
 
@@ -75,7 +79,22 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
     });
   }, [conversations.data, currentUserId, matches, messages, requests]);
 
-  const groups = useMemo(() => groupConversationRows(rows), [rows]);
+  const tabs = useMemo(() => splitInbox(rows), [rows]);
+  const [chosenTab, setChosenTab] = useState<InboxTab | null>(null);
+  const [expanded, setExpanded] = useState<Record<InboxTab, boolean>>({
+    primary: false,
+    general: false,
+  });
+  // Land on the first tab that has something, unless the person picked one that still has rows.
+  const tab: InboxTab =
+    chosenTab && tabs[chosenTab].length > 0
+      ? chosenTab
+      : tabs.primary.length > 0
+        ? 'primary'
+        : 'general';
+  const tabRows = tabs[tab];
+  const visibleRows = expanded[tab] ? tabRows : tabRows.slice(0, VISIBLE_ROWS);
+  const hiddenCount = tabRows.length - visibleRows.length;
   const unread = unreadTotal(rows);
   const hasRows = rows.length > 0;
 
@@ -93,13 +112,15 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
       }
     >
       <View style={styles.header}>
-        <BrandLogo size='medium' showTagline />
+        <BrandLogo size='small' />
+        <Text style={styles.title} accessibilityRole='header'>
+          Messages
+        </Text>
         <Text style={styles.count}>
           {rows.length} conversation{rows.length > 1 ? 's' : ''}
           {unread > 0 ? ` · ${unread} non lu${unread > 1 ? 's' : ''}` : ''}
         </Text>
       </View>
-      <Text style={styles.title}>Tes conversations</Text>
       {isBackendEnabled && conversations.isLoading && !hasRows ? (
         <LoadingState label='Chargement des conversations…' />
       ) : isBackendEnabled && conversations.isError && !hasRows ? (
@@ -137,63 +158,93 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
               </Text>
             </Pressable>
           ) : null}
-          {groups.map((group) => (
-            <View key={group.category}>
-              <Text style={styles.sectionTitle}>{group.category}</Text>
-              {group.rows.map((row) => (
+          <View style={styles.tabs} accessibilityRole='tablist'>
+            {(['primary', 'general'] as const).map((key) => {
+              const on = tab === key;
+              const tabUnread = unreadTotal(tabs[key]);
+              return (
                 <Pressable
-                  key={row.id}
-                  onPress={() => navigation.navigate('Conversation', { matchId: row.id })}
-                  style={styles.row}
-                  accessibilityRole='button'
-                  accessibilityLabel={`${row.name}. ${
-                    row.unread > 0
-                      ? `${row.unread} message${row.unread > 1 ? 's' : ''} non lu${row.unread > 1 ? 's' : ''}. `
-                      : ''
-                  }${previewFor(row)}`}
+                  key={key}
+                  onPress={() => setChosenTab(key)}
+                  accessibilityRole='tab'
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${TAB_LABELS[key]}, ${tabs[key].length} conversation${tabs[key].length > 1 ? 's' : ''}`}
+                  testID={`inbox-tab-${key}`}
+                  style={[styles.tab, on && styles.tabOn]}
                 >
-                  {row.photo ? (
-                    <Image source={{ uri: row.photo }} style={styles.avatar} />
-                  ) : (
-                    <View style={[styles.avatar, styles.avatarFallback]}>
-                      <Text style={styles.avatarInitial}>{row.name.slice(0, 1).toUpperCase()}</Text>
-                    </View>
-                  )}
-                  <View style={styles.copy}>
-                    <View style={styles.nameRow}>
-                      <Text
-                        style={[styles.name, row.unread > 0 && styles.nameUnread]}
-                        numberOfLines={1}
-                      >
-                        {row.name}
-                      </Text>
-                      <Text style={styles.time}>
-                        {formatConversationTime(row.lastAt ?? row.matchedAt)}
-                      </Text>
-                    </View>
-                    <View style={styles.previewRow}>
-                      <Text
-                        numberOfLines={1}
-                        style={[styles.preview, row.unread > 0 && styles.previewUnread]}
-                      >
-                        {previewFor(row)}
-                      </Text>
-                      {row.unread > 0 ? (
-                        <View style={styles.unreadPill} testID={`unread-${row.id}`}>
-                          <Text style={styles.unreadText}>
-                            {row.unread > 99 ? '99+' : row.unread}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    <Text style={styles.location} numberOfLines={1}>
-                      ⌖ {row.city}
-                    </Text>
-                  </View>
+                  <Text style={[styles.tabText, on && styles.tabTextOn]}>{TAB_LABELS[key]}</Text>
+                  <Text style={[styles.tabCount, on && styles.tabCountOn]}>{tabs[key].length}</Text>
+                  {tabUnread > 0 ? <View style={styles.tabDot} /> : null}
                 </Pressable>
-              ))}
-            </View>
+              );
+            })}
+          </View>
+          {tab === 'general' ? (
+            <Text style={styles.tabHint}>
+              Conversations plus anciennes, sans message non lu. Un nouveau message les remet dans
+              Principal.
+            </Text>
+          ) : null}
+          {visibleRows.map((row) => (
+            <Pressable
+              key={row.id}
+              onPress={() => navigation.navigate('Conversation', { matchId: row.id })}
+              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+              accessibilityRole='button'
+              accessibilityLabel={`${row.name}. ${
+                row.unread > 0
+                  ? `${row.unread} message${row.unread > 1 ? 's' : ''} non lu${row.unread > 1 ? 's' : ''}. `
+                  : ''
+              }${previewFor(row)}`}
+            >
+              {row.photo ? (
+                <Image source={{ uri: row.photo }} style={styles.avatar} />
+              ) : (
+                <View style={[styles.avatar, styles.avatarFallback]}>
+                  <Text style={styles.avatarInitial}>{row.name.slice(0, 1).toUpperCase()}</Text>
+                </View>
+              )}
+              <View style={styles.copy}>
+                <View style={styles.nameRow}>
+                  <Text
+                    style={[styles.name, row.unread > 0 && styles.nameUnread]}
+                    numberOfLines={1}
+                  >
+                    {row.name}
+                  </Text>
+                  <Text style={[styles.time, row.unread > 0 && styles.timeUnread]}>
+                    {formatConversationTime(row.lastAt ?? row.matchedAt)}
+                  </Text>
+                </View>
+                <View style={styles.previewRow}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.preview, row.unread > 0 && styles.previewUnread]}
+                  >
+                    {previewFor(row)}
+                  </Text>
+                  {row.unread > 0 ? (
+                    <View style={styles.unreadPill} testID={`unread-${row.id}`}>
+                      <Text style={styles.unreadText}>{row.unread > 99 ? '99+' : row.unread}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            </Pressable>
           ))}
+          {tabRows.length > VISIBLE_ROWS ? (
+            <Pressable
+              onPress={() => setExpanded((current) => ({ ...current, [tab]: !current[tab] }))}
+              accessibilityRole='button'
+              accessibilityState={{ expanded: expanded[tab] }}
+              testID='inbox-toggle'
+              style={styles.more}
+            >
+              <Text style={styles.moreText}>
+                {expanded[tab] ? 'Voir moins' : `Voir plus (${hiddenCount})`}
+              </Text>
+            </Pressable>
+          ) : null}
         </>
       )}
     </ScrollView>
@@ -208,36 +259,51 @@ const styles = StyleSheet.create({
     paddingTop: 28,
     paddingBottom: 30,
   },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  count: { color: colors.mutedStrong, fontSize: 13, fontWeight: '700' },
-  title: { color: colors.text, fontSize: 26, fontWeight: '900', marginTop: 28, marginBottom: 14 },
-  sectionTitle: {
-    color: colors.mutedStrong,
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-    marginTop: 8,
-    marginBottom: 10,
+  header: { gap: 4, marginBottom: 14 },
+  count: { color: colors.mutedStrong, fontSize: 13, fontWeight: '600' },
+  title: { color: colors.text, fontSize: 30, fontWeight: '900' },
+  tabs: {
+    flexDirection: 'row',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+    marginBottom: 6,
   },
+  tab: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabOn: { borderBottomColor: colors.pink },
+  tabText: { color: colors.muted, fontSize: 15, fontWeight: '700' },
+  tabTextOn: { color: colors.text, fontWeight: '900' },
+  tabCount: { color: colors.muted, fontSize: 13 },
+  tabCountOn: { color: colors.mutedStrong },
+  tabDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.pink },
+  tabHint: { color: colors.muted, fontSize: 12, lineHeight: 17, paddingVertical: 8 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 12,
+    gap: 14,
+    paddingVertical: 12,
     minHeight: 76,
-    marginBottom: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
   },
-  avatar: { width: 54, height: 54, borderRadius: 27, borderColor: colors.pink, borderWidth: 1 },
-  copy: { flex: 1, marginLeft: 12 },
+  rowPressed: { backgroundColor: colors.surface },
+  avatar: { width: 58, height: 58, borderRadius: 29 },
+  copy: { flex: 1, gap: 4 },
   nameRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  name: { color: colors.text, fontSize: 16, fontWeight: '700', flexShrink: 1 },
+  name: { color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
   nameUnread: { fontWeight: '900' },
   time: { color: colors.muted, fontSize: 12, marginLeft: 8 },
-  previewRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5 },
-  preview: { color: colors.mutedStrong, fontSize: 14, flex: 1 },
+  timeUnread: { color: colors.pinkLight, fontWeight: '700' },
+  previewRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  preview: { color: colors.muted, fontSize: 14, flex: 1 },
   previewUnread: { color: colors.text, fontWeight: '700' },
   unreadPill: {
     minWidth: 22,
@@ -249,7 +315,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   unreadText: { color: colors.text, fontSize: 12, fontWeight: '900' },
-  location: { color: colors.muted, fontSize: 12, marginTop: 4 },
+  more: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  moreText: { color: colors.pinkLight, fontSize: 15, fontWeight: '800' },
   avatarFallback: {
     backgroundColor: colors.surfaceStrong,
     alignItems: 'center',

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MAX_MESSAGE_LENGTH } from '../../services/chat';
-import { colors, radius } from '../../theme';
+import { colors } from '../../theme';
 
 /**
  * Message input. The text is cleared as soon as the message is handed over: an unsent message
@@ -74,7 +74,9 @@ const styles = StyleSheet.create({
     minHeight: 48,
     maxHeight: 132,
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.line,
     color: colors.text,
     paddingHorizontal: 16,
     paddingTop: 13,

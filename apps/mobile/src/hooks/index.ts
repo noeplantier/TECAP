@@ -9,3 +9,4 @@ export * from './appState';
 export * from './realtime';
 export * from './photos';
 export * from './prefetch';
+export * from './useMapPois';

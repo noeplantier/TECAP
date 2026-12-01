@@ -43,6 +43,13 @@ const profile = {
   avatar_path: null,
 };
 const clients: QueryClient[] = [];
+async function openForm() {
+  fireEvent.press(await screen.findByTestId('edit-profile'));
+}
+async function chooseOption(dropdown: string, value: string) {
+  fireEvent.press(await screen.findByTestId(dropdown));
+  fireEvent.press(screen.getByTestId(`${dropdown}-option-${value}`));
+}
 function renderProfile() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: 0 } },
@@ -67,19 +74,20 @@ afterEach(() => {
 });
 
 describe('ProfileScreen (backend)', () => {
-  it('shows the real profile, what is missing, and the preview of what others see', async () => {
+  it('shows the real profile without a progress bar, and the preview of what others see', async () => {
     renderProfile();
     expect(await screen.findByText('Camille, 31')).toBeTruthy();
-    expect(screen.getByText(/il manque une photo/)).toBeTruthy();
+    expect(screen.queryByText(/Profil à|Profil complet/)).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
     fireEvent.press(screen.getByText('Voir mon profil comme les autres'));
     expect(await screen.findByText('Aperçu de ton profil')).toBeTruthy();
     expect(screen.getByText(/Jamais ta date de naissance, ton email ni ta position/)).toBeTruthy();
   });
 
-  it('saves a text field inline and clears the draft only once the server confirmed', async () => {
+  it('saves the form with only the changed field and clears the draft only once the server confirmed', async () => {
     mock.updateOwnProfile.mockResolvedValue({ ...profile, first_name: 'Cam' });
     renderProfile();
-    fireEvent.press(await screen.findByLabelText('Modifier prénom'));
+    await openForm();
     fireEvent.changeText(screen.getByLabelText('Prénom'), 'Cam');
     fireEvent.press(screen.getByText('Enregistrer'));
     await waitFor(() => expect(mock.updateOwnProfile).toHaveBeenCalledWith({ first_name: 'Cam' }));
@@ -91,7 +99,7 @@ describe('ProfileScreen (backend)', () => {
       .mockRejectedValueOnce(new TypeError('Network request failed'))
       .mockResolvedValueOnce({ ...profile, bio: 'Nouvelle bio' });
     renderProfile();
-    fireEvent.press(await screen.findByLabelText('Modifier présentation'));
+    await openForm();
     fireEvent.changeText(screen.getByLabelText('Présentation'), 'Nouvelle bio');
     fireEvent.press(screen.getByText('Enregistrer'));
     expect(await screen.findByText(/Ton changement n’a pas été enregistré/)).toBeTruthy();
@@ -104,35 +112,68 @@ describe('ProfileScreen (backend)', () => {
 
   it('keeps an unsaved draft when the person leaves and comes back', async () => {
     const first = renderProfile();
-    fireEvent.press(await screen.findByLabelText('Modifier prénom'));
+    await openForm();
     fireEvent.changeText(screen.getByLabelText('Prénom'), 'Brouillon');
     first.unmount();
     renderProfile();
     expect(await screen.findByDisplayValue('Brouillon')).toBeTruthy();
-    expect(screen.getByText('Brouillon non enregistré')).toBeTruthy();
+    expect(screen.getByText('Modifications non enregistrées')).toBeTruthy();
   });
 
   it('refuses an empty first name without calling the server', async () => {
     renderProfile();
-    fireEvent.press(await screen.findByLabelText('Modifier prénom'));
+    await openForm();
     fireEvent.changeText(screen.getByLabelText('Prénom'), '   ');
     fireEvent.press(screen.getByText('Enregistrer'));
     expect(await screen.findByText('Le prénom ne peut pas être vide.')).toBeTruthy();
     expect(mock.updateOwnProfile).not.toHaveBeenCalled();
   });
 
-  it('puts a choice back and says so when it could not be saved', async () => {
+  it('says so when a dropdown choice could not be saved, and keeps the form open', async () => {
     mock.updateOwnProfile.mockRejectedValue(new TypeError('Network request failed'));
     renderProfile();
-    fireEvent.press(await screen.findByText('Hommes'));
+    await openForm();
+    await chooseOption('edit-seeking', 'men');
+    fireEvent.press(screen.getByText('Enregistrer'));
     expect(await screen.findByText(/Ton changement n’a pas été enregistré/)).toBeTruthy();
-    expect(screen.getByText('Les deux').props.children).toBe('Les deux');
+    expect(mock.updateOwnProfile).toHaveBeenCalledWith({ seeking: 'men' });
+    expect(screen.getByTestId('edit-profile-form')).toBeTruthy();
+    expect(screen.getByText('Réessayer')).toBeTruthy();
+  });
+
+  it('discards the edits on cancel', async () => {
+    renderProfile();
+    await openForm();
+    fireEvent.changeText(screen.getByLabelText('Prénom'), 'Autre');
+    fireEvent.press(screen.getByText('Annuler'));
+    expect(screen.queryByTestId('edit-profile-form')).toBeNull();
+    expect(useProfileDrafts.getState().drafts.first_name).toBeUndefined();
+    expect(mock.updateOwnProfile).not.toHaveBeenCalled();
+    expect(screen.getByText('Camille, 31')).toBeTruthy();
+  });
+
+  it('saves several changed fields in one request', async () => {
+    mock.updateOwnProfile.mockResolvedValue(profile);
+    renderProfile();
+    await openForm();
+    await chooseOption('edit-gender', 'non_binary');
+    fireEvent.changeText(screen.getByLabelText('Présentation'), 'Court et bon.');
+    fireEvent.press(screen.getByText('Enregistrer'));
+    await waitFor(() =>
+      expect(mock.updateOwnProfile).toHaveBeenCalledWith({
+        bio: 'Court et bon.',
+        gender: 'non_binary',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('edit-profile-form')).toBeNull());
   });
 
   it('saves the zone with its slug so discovery keeps matching', async () => {
     mock.updateOwnProfile.mockResolvedValue({ ...profile, city: 'Guingamp' });
     renderProfile();
-    fireEvent.press(await screen.findByText('Guingamp'));
+    await openForm();
+    await chooseOption('edit-zone', 'guingamp');
+    fireEvent.press(screen.getByText('Enregistrer'));
     await waitFor(() =>
       expect(mock.updateOwnProfile).toHaveBeenCalledWith({
         city: 'Guingamp',
@@ -147,6 +188,7 @@ describe('ProfileScreen (backend)', () => {
     ]);
     mock.unblockProfile.mockRejectedValueOnce(new TypeError('Network request failed'));
     renderProfile();
+    fireEvent.press(await screen.findByLabelText('Visibilité et confidentialité'));
     fireEvent.press(await screen.findByLabelText('Débloquer Théo'));
     expect(await screen.findByText(/La personne est toujours bloquée/)).toBeTruthy();
     expect(screen.getByText('Théo')).toBeTruthy();

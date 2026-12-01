@@ -53,21 +53,3 @@ export function validateField(field: EditableField, raw: string): string | null 
     return `La présentation fait ${BIO_MAX} caractères au maximum.`;
   return null;
 }
-
-/** How many of the five key pieces of a profile are filled in (name, zone, photo, bio, preferences). */
-export function profileCompletion(input: {
-  firstName: string;
-  city: string;
-  hasPhoto: boolean;
-  bio: string;
-  seeking: string;
-}): { done: number; total: number } {
-  const parts = [
-    input.firstName.trim().length > 0,
-    input.city.trim().length > 0,
-    input.hasPhoto,
-    input.bio.trim().length > 0,
-    normalizeSeeking(input.seeking) !== '',
-  ];
-  return { done: parts.filter(Boolean).length, total: parts.length };
-}

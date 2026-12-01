@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import {
   cancelEveningReminder,
   getEveningReminderEnabled,
   scheduleEveningReminder,
 } from '../../lib/notifications';
 import { useAppStore } from '../../state/useAppStore';
-import { colors, radius } from '../../theme';
+import { colors } from '../../theme';
+import { Dropdown, ToggleRow } from '../ui';
 
 export const REMINDER_HOURS = [17, 18, 19, 20, 21] as const;
 
@@ -78,40 +79,22 @@ export function ReminderSettings() {
 
   return (
     <View style={styles.box} testID='reminder-settings'>
-      <Pressable
-        onPress={() => void apply(!enabled, hour)}
+      <ToggleRow
+        label='Rappel du soir'
+        hint='Une notification par jour pour te demander ce que tu as de prévu. Sur cet appareil uniquement.'
+        value={enabled}
         disabled={busy}
-        accessibilityRole='switch'
-        accessibilityState={{ checked: enabled, disabled: busy }}
-        accessibilityLabel='Rappel du soir'
-        style={styles.row}
-      >
-        <View style={styles.copy}>
-          <Text style={styles.title}>Rappel du soir</Text>
-          <Text style={styles.hint}>
-            Une notification par jour pour te demander ce que tu as de prévu. Sur cet appareil
-            uniquement.
-          </Text>
-        </View>
-        <View style={[styles.switch, enabled && styles.switchOn]}>
-          <View style={[styles.knob, enabled && styles.knobOn]} />
-        </View>
-      </Pressable>
-      <Text style={styles.label}>Heure du rappel</Text>
-      <View style={styles.chips} accessibilityRole='radiogroup'>
-        {REMINDER_HOURS.map((value) => (
-          <Pressable
-            key={value}
-            onPress={() => (enabled ? void apply(true, value) : setHour(value))}
-            disabled={busy}
-            accessibilityRole='radio'
-            accessibilityState={{ selected: hour === value }}
-            style={[styles.chip, hour === value && styles.chipOn]}
-          >
-            <Text style={[styles.chipText, hour === value && styles.chipTextOn]}>{value} h</Text>
-          </Pressable>
-        ))}
-      </View>
+        onChange={(next) => void apply(next, hour)}
+        testID='reminder-toggle'
+      />
+      <Dropdown
+        label='Heure du rappel'
+        value={String(hour)}
+        options={REMINDER_HOURS.map((value) => ({ value: String(value), label: `${value} h` }))}
+        onChange={(value) => (enabled ? void apply(true, Number(value)) : setHour(Number(value)))}
+        disabled={busy}
+        testID='reminder-hour'
+      />
       {feedback ? (
         <Text
           style={[styles.feedback, feedback.kind === 'error' && styles.error]}
@@ -127,37 +110,8 @@ export function ReminderSettings() {
 
 const styles = StyleSheet.create({
   box: { gap: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
-  copy: { flex: 1 },
   title: { color: colors.text, fontSize: 16, fontWeight: '800' },
   hint: { color: colors.mutedStrong, fontSize: 13, lineHeight: 19, marginTop: 3 },
-  switch: {
-    width: 52,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.surfaceSoft,
-    padding: 3,
-    justifyContent: 'center',
-  },
-  switchOn: { backgroundColor: colors.pink },
-  knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.text },
-  knobOn: { alignSelf: 'flex-end' },
-  label: { color: colors.mutedStrong, fontSize: 13, fontWeight: '700' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    minHeight: 44,
-    minWidth: 56,
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
-  },
-  chipOn: { backgroundColor: colors.pinkWash, borderColor: colors.pink },
-  chipText: { color: colors.mutedStrong, fontSize: 15 },
-  chipTextOn: { color: colors.text, fontWeight: '800' },
   feedback: { color: colors.mutedStrong, fontSize: 13, lineHeight: 19 },
   error: { color: colors.danger },
 });

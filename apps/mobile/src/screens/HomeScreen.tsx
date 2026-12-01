@@ -8,7 +8,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   cancelAnimation,
@@ -23,13 +24,16 @@ import {
   getEveningReminderEnabled,
   scheduleEveningReminder,
 } from '../lib/notifications';
-import { useDiscoverProfiles, useNotifications } from '../hooks';
+import { useDiscoverProfiles, useMapPois, useNotifications } from '../hooks';
 import { demoPhotos, demoProfiles, type DemoProfile } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToDiscover, goToOutings } from '../navigation/routes';
 import { pilotZoneNames } from '../lib/zones';
 import { colors, gradients, glow, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
+import { MapCanvas, type MapMarker } from '../components/MapCanvas';
+import { openPoi, PoiModal } from '../components/PoiModal';
+import type { TecapPoi } from '../lib/mapData';
 import { NeonIcon, type NeonIconName } from '../components/NeonIcon';
 import { useAppStore } from '../state/useAppStore';
 
@@ -88,6 +92,15 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
   const unreadNotifications = isBackendEnabled
     ? (remoteNotifications.data ?? []).filter((item) => item.read_at === null).length
     : localUnreadNotifications;
+  const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
+  const { pois: mapPois, mapCenter } = useMapPois(city);
+  const [selectedPoi, setSelectedPoi] = useState<TecapPoi | null>(null);
+  const mapRegion = useMemo(
+    () => ({ ...mapCenter, latitudeDelta: 0.12, longitudeDelta: 0.12 }),
+    [mapCenter],
+  );
+  const mapPeople = mapPois.reduce((sum, poi) => sum + poi.participantCount, 0);
   const pulse = useSharedValue(1);
   const [selectedFilter, setSelectedFilter] = useState<NightlifeFilter>('all');
   const [reminderEnabled, setReminderEnabled] = useState(false);
@@ -234,7 +247,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
       contentContainerStyle={styles.container}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.hero}>
+      <View style={[styles.hero, { paddingTop: Math.max(insets.top, 12) + 4 }]}>
         <Image
           source={{ uri: demoPhotos.homeBanner }}
           style={styles.heroPhoto}
@@ -343,6 +356,50 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
       </Pressable>
       {reminderFeedback && <Text style={styles.reminderFeedback}>{reminderFeedback}</Text>}
 
+      <View style={styles.mapCard} testID='home-map'>
+        <View style={styles.mapHead}>
+          <View style={styles.mapCopy}>
+            <Text style={styles.sectionTitle}>La carte du soir</Text>
+            <Text style={styles.memberCount}>
+              {mapPois.length} lieu{mapPois.length > 1 ? 'x' : ''}
+              {mapPeople > 0
+                ? ` · ${mapPeople} plan${mapPeople > 1 ? 's' : ''} partagé${mapPeople > 1 ? 's' : ''}`
+                : ''}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => goToOutings(navigation, 'Map')}
+            accessibilityRole='button'
+            accessibilityLabel='Agrandir la carte'
+            style={styles.mapExpand}
+          >
+            <NeonIcon name='expand-outline' size={16} tone='pink' />
+            <Text style={styles.link}>Agrandir</Text>
+          </Pressable>
+        </View>
+        {isFocused ? (
+          <MapCanvas
+            height={210}
+            initialRegion={mapRegion}
+            markers={mapPois as MapMarker[]}
+            onMarkerPress={setSelectedPoi}
+          />
+        ) : (
+          <View style={styles.mapPlaceholder} />
+        )}
+        <Text style={styles.mapNote}>
+          Lieux choisis et zones agrégées · jamais de position exacte.
+        </Text>
+      </View>
+      <PoiModal
+        poi={selectedPoi}
+        onClose={() => setSelectedPoi(null)}
+        onAction={(poi) => {
+          setSelectedPoi(null);
+          openPoi(navigation, poi);
+        }}
+      />
+
       <View
         style={styles.hubGrid}
         onLayout={(event) => setShortcutGridWidth(Math.round(event.nativeEvent.layout.width))}
@@ -381,91 +438,93 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
         })}
       </ScrollView>
 
-      <View style={styles.sectionHead}>
-        <View style={styles.sectionTitleRow}>
-          <Text style={styles.sectionTitle}>Qui sort ce soir ?</Text>
-          {!isBackendEnabled && <Text style={styles.sectionDemo}>DÉMO</Text>}
+      <View style={styles.section}>
+        <View style={styles.sectionHead}>
+          <View style={styles.sectionTitleRow}>
+            <Text style={styles.sectionTitle}>Qui sort ce soir ?</Text>
+            {!isBackendEnabled && <Text style={styles.sectionDemo}>DÉMO</Text>}
+          </View>
+          <Pressable
+            onPress={() => goToOutings(navigation, 'Map')}
+            accessibilityRole='link'
+            style={styles.mapLink}
+          >
+            <NeonIcon name='map-outline' size={19} tone='pink' />
+            <Text style={styles.link}>Voir la carte ↗</Text>
+          </Pressable>
         </View>
-        <Pressable
-          onPress={() => goToOutings(navigation, 'Map')}
-          accessibilityRole='link'
-          style={styles.mapLink}
-        >
-          <NeonIcon name='map-outline' size={19} tone='pink' />
-          <Text style={styles.link}>Voir la carte ↗</Text>
-        </Pressable>
-      </View>
-      <Text style={styles.memberCount}>
-        {visibleMembers.length} plan{visibleMembers.length === 1 ? '' : 's'} partagé
-        {visibleMembers.length === 1 ? '' : 's'} volontairement
-      </Text>
+        <Text style={styles.memberCount}>
+          {visibleMembers.length} plan{visibleMembers.length === 1 ? '' : 's'} partagé
+          {visibleMembers.length === 1 ? '' : 's'} volontairement
+        </Text>
 
-      {isBackendEnabled && remoteProfiles.isError && !featuredProfile ? (
-        <View style={styles.emptyState} accessibilityRole='alert'>
-          <NeonIcon name='alert-circle-outline' size={23} tone='pink' />
-          <Text style={styles.emptyTitle}>Plans indisponibles pour le moment.</Text>
-          <Text style={styles.emptyBody}>
-            Impossible de récupérer les sorties partagées depuis le serveur.
-          </Text>
-          <Pressable onPress={() => void remoteProfiles.refetch()} style={styles.retryPill}>
-            <Text style={styles.retryPillText}>Réessayer</Text>
-          </Pressable>
-        </View>
-      ) : featuredProfile ? (
-        <>
-          <Pressable style={styles.featureCard} onPress={() => goToDiscover(navigation)}>
-            <Image source={{ uri: featuredProfile.photo }} style={styles.featureImage} />
-            <LinearGradient
-              pointerEvents='none'
-              colors={gradients.cardOverlay}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 1 }}
-              style={StyleSheet.absoluteFillObject}
-            />
-            <View style={styles.featureText}>
-              <View style={styles.featureEyebrowRow}>
-                <NeonIcon name='location' size={14} tone='gold' />
-                <Text style={styles.featureEyebrow} numberOfLines={1}>
-                  {featuredProfile.status}
-                </Text>
-              </View>
-              <Text style={styles.featureName}>
-                {featuredProfile.name}, {featuredProfile.age}
-              </Text>
-              <Text style={styles.featureMeta} numberOfLines={1}>
-                {featuredProfile.city} · {featuredProfile.venue ?? 'lieu partagé volontairement'}
-              </Text>
-            </View>
-          </Pressable>
-          {secondaryProfiles.map((profile) => (
-            <Pressable
-              key={profile.id}
-              style={styles.rowCard}
-              onPress={() => goToDiscover(navigation)}
-            >
-              <Image source={{ uri: profile.photo }} style={styles.smallAvatar} />
-              <View style={styles.rowCopy}>
-                <Text style={styles.rowName}>
-                  {profile.name}, {profile.age}
-                </Text>
-                <Text style={styles.rowMeta} numberOfLines={1}>
-                  {profile.status}
-                  {profile.venue ? ` · ${profile.venue}` : ''}
-                </Text>
-              </View>
-              <NeonIcon name='chevron-forward' size={19} tone='none' color={colors.mutedStrong} />
+        {isBackendEnabled && remoteProfiles.isError && !featuredProfile ? (
+          <View style={styles.emptyState} accessibilityRole='alert'>
+            <NeonIcon name='alert-circle-outline' size={23} tone='pink' />
+            <Text style={styles.emptyTitle}>Plans indisponibles pour le moment.</Text>
+            <Text style={styles.emptyBody}>
+              Impossible de récupérer les sorties partagées depuis le serveur.
+            </Text>
+            <Pressable onPress={() => void remoteProfiles.refetch()} style={styles.retryPill}>
+              <Text style={styles.retryPillText}>Réessayer</Text>
             </Pressable>
-          ))}
-        </>
-      ) : (
-        <View style={styles.emptyState}>
-          <NeonIcon name='moon-outline' size={23} tone='pink' />
-          <Text style={styles.emptyTitle}>Pas encore de plan dans cette catégorie.</Text>
-          <Text style={styles.emptyBody}>
-            Publie ton statut; les sorties partagées apparaîtront ici.
-          </Text>
-        </View>
-      )}
+          </View>
+        ) : featuredProfile ? (
+          <>
+            <Pressable style={styles.featureCard} onPress={() => goToDiscover(navigation)}>
+              <Image source={{ uri: featuredProfile.photo }} style={styles.featureImage} />
+              <LinearGradient
+                pointerEvents='none'
+                colors={gradients.cardOverlay}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFillObject}
+              />
+              <View style={styles.featureText}>
+                <View style={styles.featureEyebrowRow}>
+                  <NeonIcon name='location' size={14} tone='gold' />
+                  <Text style={styles.featureEyebrow} numberOfLines={1}>
+                    {featuredProfile.status}
+                  </Text>
+                </View>
+                <Text style={styles.featureName}>
+                  {featuredProfile.name}, {featuredProfile.age}
+                </Text>
+                <Text style={styles.featureMeta} numberOfLines={1}>
+                  {featuredProfile.city} · {featuredProfile.venue ?? 'lieu partagé volontairement'}
+                </Text>
+              </View>
+            </Pressable>
+            {secondaryProfiles.map((profile) => (
+              <Pressable
+                key={profile.id}
+                style={styles.rowCard}
+                onPress={() => goToDiscover(navigation)}
+              >
+                <Image source={{ uri: profile.photo }} style={styles.smallAvatar} />
+                <View style={styles.rowCopy}>
+                  <Text style={styles.rowName}>
+                    {profile.name}, {profile.age}
+                  </Text>
+                  <Text style={styles.rowMeta} numberOfLines={1}>
+                    {profile.status}
+                    {profile.venue ? ` · ${profile.venue}` : ''}
+                  </Text>
+                </View>
+                <NeonIcon name='chevron-forward' size={19} tone='none' color={colors.mutedStrong} />
+              </Pressable>
+            ))}
+          </>
+        ) : (
+          <View style={styles.emptyState}>
+            <NeonIcon name='moon-outline' size={23} tone='pink' />
+            <Text style={styles.emptyTitle}>Pas encore de plan dans cette catégorie.</Text>
+            <Text style={styles.emptyBody}>
+              Publie ton statut; les sorties partagées apparaîtront ici.
+            </Text>
+          </View>
+        )}
+      </View>
 
       <Pressable
         style={styles.waitlistCard}
@@ -556,9 +615,24 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     backgroundColor: colors.canvas,
     paddingHorizontal: spacing.md,
-    paddingTop: 8,
-    paddingBottom: 28,
+    paddingTop: 0,
+    paddingBottom: 120,
+    gap: 16,
   },
+  section: { gap: 10 },
+  mapCard: {
+    gap: 10,
+    padding: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  mapHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  mapCopy: { flex: 1, minWidth: 0 },
+  mapExpand: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 8 },
+  mapNote: { color: colors.muted, fontSize: 12, lineHeight: 16 },
+  mapPlaceholder: { height: 210, borderRadius: radius.md, backgroundColor: colors.surfaceStrong },
   hero: {
     minHeight: 231,
     marginHorizontal: -spacing.md,
@@ -620,7 +694,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 3,
   },
-  demoBadgeText: { color: colors.goldLight, fontSize: 8, fontWeight: '900', letterSpacing: 0.7 },
+  demoBadgeText: { color: colors.goldLight, fontSize: 10, fontWeight: '900', letterSpacing: 0.7 },
   slogan: { alignSelf: 'flex-start', marginTop: 17, maxWidth: '100%' },
   sloganFirst: {
     color: colors.text,
@@ -684,7 +758,7 @@ const styles = StyleSheet.create({
   },
   statusCopy: { flex: 1, minWidth: 0, paddingRight: 5 },
   statusTitle: { color: colors.text, fontSize: 17, lineHeight: 21, fontWeight: '900' },
-  statusSub: { color: 'rgba(255,255,255,0.82)', fontSize: 11, lineHeight: 15, marginTop: 3 },
+  statusSub: { color: 'rgba(255,255,255,0.88)', fontSize: 13, lineHeight: 17, marginTop: 3 },
   plusCircle: {
     width: 38,
     height: 38,
@@ -705,7 +779,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 13,
     paddingVertical: 8,
-    marginTop: 9,
   },
   reminderText: { color: colors.goldLight, flex: 1, fontSize: 13, fontWeight: '800' },
   switchTrack: {
@@ -726,12 +799,12 @@ const styles = StyleSheet.create({
   switchThumbOn: { alignSelf: 'flex-end', backgroundColor: colors.text },
   reminderFeedback: {
     color: colors.goldLight,
-    fontSize: 10,
-    lineHeight: 14,
-    marginTop: 5,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: -8,
     paddingHorizontal: 14,
   },
-  hubGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  hubGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   hubButton: {
     width: '31.3%',
     minHeight: 62,
@@ -763,7 +836,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 2,
   },
-  hubLabel: { color: colors.text, flex: 1, fontSize: 12, fontWeight: '900' },
+  hubLabel: { color: colors.text, flex: 1, fontSize: 13, fontWeight: '900' },
   hubLabelGold: { color: colors.goldLight },
   mapTileTexture: {
     ...StyleSheet.absoluteFillObject,
@@ -791,7 +864,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filters: { gap: 8, paddingVertical: 14, paddingRight: 8 },
+  filters: { gap: 8, paddingRight: 8 },
   filter: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -804,20 +877,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
   },
   filterOn: { borderColor: colors.gold, backgroundColor: colors.goldWash },
-  filterText: { color: colors.mutedStrong, fontSize: 11, fontWeight: '700' },
+  filterText: { color: colors.mutedStrong, fontSize: 13, fontWeight: '700' },
   filterTextOn: { color: colors.text, fontWeight: '900' },
   sectionHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 2,
   },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 },
   sectionTitle: { color: colors.text, fontSize: 21, fontWeight: '900' },
-  sectionDemo: { color: colors.goldLight, fontSize: 8, fontWeight: '900', letterSpacing: 0.7 },
+  sectionDemo: { color: colors.goldLight, fontSize: 10, fontWeight: '900', letterSpacing: 0.7 },
   mapLink: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 6 },
-  link: { color: colors.pink, fontSize: 11, fontWeight: '900' },
-  memberCount: { color: colors.muted, fontSize: 10, marginBottom: 9 },
+  link: { color: colors.pinkLight, fontSize: 13, fontWeight: '900' },
+  memberCount: { color: colors.muted, fontSize: 12 },
   featureCard: {
     height: 172,
     borderRadius: radius.lg,
@@ -830,9 +902,9 @@ const styles = StyleSheet.create({
   featureImage: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
   featureText: { position: 'absolute', left: 14, right: 14, bottom: 13 },
   featureEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 5 },
-  featureEyebrow: { color: colors.goldLight, flex: 1, fontSize: 10, fontWeight: '900' },
+  featureEyebrow: { color: colors.goldLight, flex: 1, fontSize: 12, fontWeight: '900' },
   featureName: { color: colors.text, fontSize: 21, fontWeight: '900' },
-  featureMeta: { color: colors.mutedStrong, fontSize: 10, marginTop: 3 },
+  featureMeta: { color: colors.mutedStrong, fontSize: 12, marginTop: 3 },
   rowCard: {
     minHeight: 62,
     flexDirection: 'row',
@@ -842,7 +914,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.md,
     padding: 9,
-    marginTop: 8,
   },
   smallAvatar: {
     width: 42,
@@ -852,8 +923,8 @@ const styles = StyleSheet.create({
     borderColor: colors.pink,
   },
   rowCopy: { flex: 1, minWidth: 0, marginHorizontal: 10 },
-  rowName: { color: colors.text, fontWeight: '800', fontSize: 12 },
-  rowMeta: { color: colors.mutedStrong, fontSize: 10, marginTop: 3 },
+  rowName: { color: colors.text, fontWeight: '800', fontSize: 15 },
+  rowMeta: { color: colors.mutedStrong, fontSize: 12, marginTop: 3 },
   emptyState: {
     alignItems: 'center',
     gap: 7,
@@ -863,8 +934,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: 18,
   },
-  emptyTitle: { color: colors.text, fontSize: 12, fontWeight: '800', textAlign: 'center' },
-  emptyBody: { color: colors.muted, fontSize: 10, lineHeight: 14, textAlign: 'center' },
+  emptyTitle: { color: colors.text, fontSize: 14, fontWeight: '800', textAlign: 'center' },
+  emptyBody: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   retryPill: {
     marginTop: 4,
     borderRadius: radius.pill,
@@ -874,7 +945,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
   },
-  retryPillText: { color: colors.text, fontSize: 11, fontWeight: '900' },
+  retryPillText: { color: colors.text, fontSize: 13, fontWeight: '900' },
   waitlistCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -883,13 +954,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.md,
     padding: 11,
-    marginTop: 13,
   },
   disclaimer: {
     color: colors.muted,
-    fontSize: 9,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 17,
     textAlign: 'center',
-    marginTop: 14,
   },
 });

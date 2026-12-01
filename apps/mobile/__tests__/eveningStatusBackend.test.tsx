@@ -48,7 +48,8 @@ describe('EveningStatusScreen (backend)', () => {
   it('publishes through the server with the chosen duration and no place by default', async () => {
     mockServices.publishStatus.mockResolvedValue(undefined);
     renderScreen();
-    fireEvent.press(await screen.findByText('4 h'));
+    fireEvent.press(await screen.findByTestId('status-duration'));
+    fireEvent.press(screen.getByTestId('status-duration-option-240'));
     fireEvent.press(screen.getByText('Publier mon statut'));
     await waitFor(() => expect(mockServices.publishStatus).toHaveBeenCalledTimes(1));
     expect(mockServices.publishStatus).toHaveBeenCalledWith({

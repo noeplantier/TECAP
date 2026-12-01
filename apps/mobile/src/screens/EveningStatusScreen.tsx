@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
+import { Dropdown } from '../components/ui';
 import { ErrorState } from '../components/StateViews';
 import {
   useLaunchAreas,
@@ -78,6 +79,19 @@ export function EveningStatusScreen({
     if (isBackendEnabled) return (poisQuery.data ?? []).map((poi) => poi.name).slice(0, 6);
     return demoVenueSuggestionsByCity[city] ?? demoVenueSuggestionsByCity['Saint-Brieuc'] ?? [];
   }, [city, poisQuery.data]);
+
+  const planOptions = useMemo(() => OUTING_OPTIONS.map((o) => ({ value: o, label: o })), []);
+  const durationOptions = useMemo(
+    () => STATUS_DURATIONS.map((m) => ({ value: String(m), label: durationLabel(m) })),
+    [],
+  );
+  const venueOptions = useMemo(
+    () => [
+      { value: '', label: 'Ne pas partager de lieu' },
+      ...venueSuggestions.map((name) => ({ value: name, label: name })),
+    ],
+    [venueSuggestions],
+  );
 
   useEffect(() => {
     if (!isBackendEnabled && outingStatus && outingStatus.expiresAt <= Date.now())
@@ -199,80 +213,32 @@ export function EveningStatusScreen({
         </View>
       ) : null}
 
-      <Text style={styles.question}>
-        {hasStatus ? 'Modifier mon plan' : 'Choisis ton plan du soir'}
-      </Text>
-      <View style={styles.options} accessibilityRole='radiogroup'>
-        {OUTING_OPTIONS.map((option) => (
-          <Pressable
-            key={option}
-            onPress={() => setSelected(option)}
-            accessibilityRole='radio'
-            accessibilityState={{ selected: selected === option }}
-            style={[styles.option, selected === option && styles.optionActive]}
-          >
-            <Text style={[styles.optionText, selected === option && styles.optionTextActive]}>
-              {option}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <View style={styles.venuePicker}>
-        <Text style={styles.venueLabel}>Lieu facultatif · partagé uniquement si tu le choisis</Text>
-        <TextInput
-          value={venue}
-          onChangeText={setVenue}
-          placeholder='Où es-tu ? (facultatif)'
-          placeholderTextColor={colors.muted}
-          style={styles.venueInput}
-          maxLength={120}
-          accessibilityLabel='Où es-tu ? lieu facultatif'
+      <Text style={styles.question}>{hasStatus ? 'Modifier mon plan' : 'Ton plan du soir'}</Text>
+      <View style={styles.form}>
+        <Dropdown
+          label='Ton plan'
+          value={selected}
+          options={planOptions}
+          onChange={setSelected}
+          testID='status-plan'
         />
-        {venueSuggestions.length > 0 && (
-          <View style={styles.suggestions}>
-            {venueSuggestions
-              .filter((item) => !venue || item.toLowerCase().includes(venue.toLowerCase()))
-              .map((item) => (
-                <Pressable
-                  key={item}
-                  onPress={() => setVenue(item)}
-                  accessibilityRole='button'
-                  style={[styles.suggestion, venue === item && styles.suggestionActive]}
-                >
-                  <Text
-                    style={[styles.suggestionText, venue === item && styles.suggestionTextActive]}
-                  >
-                    ⌖ {item}
-                  </Text>
-                </Pressable>
-              ))}
-          </View>
-        )}
-        {venue ? (
-          <Pressable
-            onPress={() => setVenue('')}
-            accessibilityRole='button'
-            style={styles.clearVenue}
-          >
-            <Text style={styles.clearVenueText}>Ne pas partager de lieu</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      <Text style={styles.durationTitle}>Visible pendant</Text>
-      <View style={styles.durations} accessibilityRole='radiogroup'>
-        {STATUS_DURATIONS.map((minutes) => (
-          <Pressable
-            key={minutes}
-            onPress={() => setDuration(minutes)}
-            accessibilityRole='radio'
-            accessibilityState={{ selected: duration === minutes }}
-            style={[styles.durationChip, duration === minutes && styles.durationChipActive]}
-          >
-            <Text style={[styles.durationText, duration === minutes && styles.durationTextActive]}>
-              {durationLabel(minutes)}
-            </Text>
-          </Pressable>
-        ))}
+        <Dropdown
+          label='Lieu (facultatif)'
+          value={venue}
+          options={venueOptions}
+          onChange={setVenue}
+          placeholder='Aucun lieu partagé'
+          helper='Partagé uniquement si tu le choisis.'
+          custom={{ label: 'Autre lieu', placeholder: 'Autre lieu…', maxLength: 120 }}
+          testID='status-venue'
+        />
+        <Dropdown
+          label='Visible pendant'
+          value={String(duration)}
+          options={durationOptions}
+          onChange={(value) => setDuration(Number(value))}
+          testID='status-duration'
+        />
       </View>
       <View style={styles.info}>
         <Text style={styles.infoRow}>
@@ -356,59 +322,7 @@ const styles = StyleSheet.create({
   currentTitle: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
   currentBody: { color: colors.text, fontSize: 14, marginTop: 4 },
   question: { color: colors.text, fontSize: 18, fontWeight: '900', marginTop: 20 },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 11 },
-  option: {
-    minHeight: 44,
-    justifyContent: 'center',
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: 14,
-    backgroundColor: colors.surface,
-  },
-  optionActive: { borderColor: colors.pink, backgroundColor: colors.pinkWash },
-  optionText: { color: colors.mutedStrong, fontSize: 14 },
-  optionTextActive: { color: colors.text, fontWeight: '800' },
-  venuePicker: {
-    backgroundColor: colors.surface,
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 13,
-    marginTop: 16,
-  },
-  venueLabel: { color: colors.mutedStrong, fontSize: 12 },
-  venueInput: { color: colors.text, fontSize: 16, minHeight: 44, marginTop: 2 },
-  suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  suggestion: {
-    minHeight: 40,
-    justifyContent: 'center',
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-  },
-  suggestionActive: { borderColor: colors.pink, backgroundColor: colors.pinkWash },
-  suggestionText: { color: colors.mutedStrong, fontSize: 13 },
-  suggestionTextActive: { color: colors.pinkLight, fontWeight: '700' },
-  clearVenue: { minHeight: 44, justifyContent: 'center' },
-  clearVenueText: { color: colors.mutedStrong, fontSize: 13, textDecorationLine: 'underline' },
-  durationTitle: { color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 16 },
-  durations: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  durationChip: {
-    minHeight: 44,
-    minWidth: 62,
-    justifyContent: 'center',
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    backgroundColor: colors.surface,
-  },
-  durationChipActive: { borderColor: colors.pink, backgroundColor: colors.pinkWash },
-  durationText: { color: colors.mutedStrong, fontSize: 14, fontWeight: '700' },
-  durationTextActive: { color: colors.pinkLight, fontWeight: '900' },
+  form: { gap: 14, marginTop: 12 },
   info: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,

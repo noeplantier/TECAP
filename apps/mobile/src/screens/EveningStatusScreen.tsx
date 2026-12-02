@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
+import { PartnerFeed } from '../components/PartnerFeed';
 import { Dropdown } from '../components/ui';
 import { ErrorState } from '../components/StateViews';
 import {
@@ -240,6 +241,14 @@ export function EveningStatusScreen({
           testID='status-duration'
         />
       </View>
+      <View style={styles.partners}>
+        <PartnerFeed
+          citySlug={citySlug}
+          navigation={navigation}
+          showEmpty
+          title='Idées de sorties chez nos partenaires'
+        />
+      </View>
       <View style={styles.info}>
         <Text style={styles.infoRow}>
           ◷ <Text style={styles.infoStrong}>Disparaît à {clockTime(newExpiry)}</Text>
@@ -323,6 +332,7 @@ const styles = StyleSheet.create({
   currentBody: { color: colors.text, fontSize: 14, marginTop: 4 },
   question: { color: colors.text, fontSize: 18, fontWeight: '900', marginTop: 20 },
   form: { gap: 14, marginTop: 12 },
+  partners: { marginTop: 18 },
   info: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,

@@ -83,3 +83,40 @@ describe('migration 0012', () => {
     }
   });
 });
+
+describe('migration 0016 (TÉCAP PRO)', () => {
+  const m = sql(files.find((name) => name.startsWith('0016'))!);
+
+  it('takes the partner role out of the staff check', () => {
+    const staff = m.slice(
+      m.indexOf('function public.is_staff_or_admin'),
+      m.indexOf('function public.is_platform_admin'),
+    );
+    expect(staff).toMatch(/role in \('admin', 'staff'\)/);
+    expect(staff).not.toMatch(/partner/);
+  });
+
+  it("keeps plan, publication and spotlight out of a partner's hands", () => {
+    expect(m).toMatch(/new\.plan := old\.plan/);
+    expect(m).toMatch(/new\.is_published := old\.is_published/);
+    expect(m).toMatch(/new\.is_promoted := old\.is_promoted/);
+  });
+
+  it('lets only admins attach a venue to a partner', () => {
+    expect(m).toMatch(/revoke insert, update, delete on public\.venue_members from authenticated/);
+    expect((m.match(/raise exception 'admin only'/g) ?? []).length).toBe(3);
+  });
+
+  it('returns no user data in the public feed', () => {
+    const feed = m.slice(
+      m.indexOf('function public.get_partner_feed'),
+      m.indexOf('-- 6. Admin-only'),
+    );
+    expect(feed).not.toMatch(/profiles|user_id|first_name|latitude|longitude/);
+    expect(feed).not.toMatch(/security definer/i);
+  });
+
+  it('stores no price', () => {
+    expect(m).not.toMatch(/\bprice\b|\bamount\b|stripe/i);
+  });
+});

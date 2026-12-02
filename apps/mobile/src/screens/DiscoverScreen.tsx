@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -15,11 +23,18 @@ import { BrandLogo } from '../components/BrandLogo';
 import { FiltersSheet } from '../components/discover/FiltersSheet';
 import { NoMoreProfiles } from '../components/discover/NoMoreProfiles';
 import { ProfileCard } from '../components/discover/ProfileCard';
+import { PartnerFeed } from '../components/PartnerFeed';
 import { QuotaBanner } from '../components/discover/QuotaBanner';
 import { SkeletonCard } from '../components/discover/SkeletonCard';
 import { NeonIcon } from '../components/NeonIcon';
 import { ErrorState } from '../components/StateViews';
-import { useDiscoverProfiles, useLikeQuota, usePrefetchImages, useSwipe } from '../hooks';
+import {
+  toCitySlug,
+  useDiscoverProfiles,
+  useLikeQuota,
+  usePrefetchImages,
+  useSwipe,
+} from '../hooks';
 import { demoProfiles } from '../lib/demo';
 import { rankDiscoveryProfiles } from '../lib/discoveryRanking';
 import { activeFilterCount, applyDemoFilters } from '../lib/discoveryFilters';
@@ -379,14 +394,17 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
           </View>
         </>
       ) : (
-        <NoMoreProfiles
-          filtersActive={filterCount > 0}
-          refreshing={isBackendEnabled && remote.isFetching}
-          onRefresh={() => void remote.refetch()}
-          onEditFilters={() => setFiltersOpen(true)}
-          onOpenOutings={() => goToOutings(navigation)}
-          onOpenHome={() => goToDiscover(navigation, 'Home')}
-        />
+        <ScrollView contentContainerStyle={styles.emptyScroll} showsVerticalScrollIndicator={false}>
+          <NoMoreProfiles
+            filtersActive={filterCount > 0}
+            refreshing={isBackendEnabled && remote.isFetching}
+            onRefresh={() => void remote.refetch()}
+            onEditFilters={() => setFiltersOpen(true)}
+            onOpenOutings={() => goToOutings(navigation)}
+            onOpenHome={() => goToDiscover(navigation, 'Home')}
+          />
+          <PartnerFeed citySlug={toCitySlug(city)} navigation={navigation} />
+        </ScrollView>
       )}
 
       <FiltersSheet
@@ -405,6 +423,7 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.canvas, padding: spacing.lg, paddingTop: 28 },
+  emptyScroll: { paddingBottom: 120, gap: 16 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

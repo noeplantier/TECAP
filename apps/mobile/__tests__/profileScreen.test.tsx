@@ -11,6 +11,7 @@ const mock = {
   fetchBlockedProfiles: jest.fn(),
   unblockProfile: jest.fn(),
   deleteOwnAccount: jest.fn(),
+  fetchMyVenue: jest.fn(),
 };
 jest.mock('../src/lib/runtime', () => ({
   isBackendEnabled: true,
@@ -26,6 +27,7 @@ jest.mock('../src/services', () => ({
   fetchBlockedProfiles: (...a: unknown[]) => mock.fetchBlockedProfiles(...a),
   unblockProfile: (...a: unknown[]) => mock.unblockProfile(...a),
   deleteOwnAccount: (...a: unknown[]) => mock.deleteOwnAccount(...a),
+  fetchMyVenue: (...a: unknown[]) => mock.fetchMyVenue(...a),
 }));
 jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual('react-native-reanimated/mock'),
@@ -68,9 +70,35 @@ beforeEach(() => {
   mock.fetchOwnProfile.mockResolvedValue(profile);
   mock.fetchOwnGallery.mockResolvedValue({ avatarPath: null, photos: [] });
   mock.fetchBlockedProfiles.mockResolvedValue([]);
+  mock.fetchMyVenue.mockResolvedValue(null);
 });
 afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
+});
+
+describe('ProfileScreen — TÉCAP PRO entry', () => {
+  it('is absent for a regular user', async () => {
+    renderProfile();
+    expect(await screen.findByText('Camille, 31')).toBeTruthy();
+    expect(screen.queryByTestId('open-pro')).toBeNull();
+  });
+
+  it('opens the partner area for someone attached to a venue', async () => {
+    mock.fetchMyVenue.mockResolvedValue({ id: 'v1', name: 'Le Chai' });
+    const navigate = jest.fn();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: 0 } },
+    });
+    clients.push(client);
+    render(
+      <QueryClientProvider client={client}>
+        <ProfileScreen navigation={{ navigate }} />
+      </QueryClientProvider>,
+    );
+    fireEvent.press(await screen.findByTestId('open-pro'));
+    expect(navigate).toHaveBeenCalledWith('ProHome');
+    expect(screen.getByText('Le Chai · espace partenaire')).toBeTruthy();
+  });
 });
 
 describe('ProfileScreen (backend)', () => {

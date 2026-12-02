@@ -16,6 +16,7 @@ import {
   useDeletePrivateLocation,
   useOwnGallery,
   useOwnProfile,
+  usePartnerVenue,
   useRemoveGalleryPhoto,
   useSetMainPhoto,
   useUpdateOwnProfile,
@@ -49,6 +50,7 @@ function notSaved(error: unknown): Error {
 export function ProfileScreen({ navigation }: { navigation: Navigation }) {
   const ownProfile = useOwnProfile();
   const gallery = useOwnGallery();
+  const partnerVenue = usePartnerVenue();
   const updateProfile = useUpdateOwnProfile();
   const addPhoto = useAddGalleryPhoto();
   const removePhoto = useRemoveGalleryPhoto();
@@ -503,6 +505,23 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
               </View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
+            {partnerVenue.data ? (
+              <>
+                <View style={styles.rule} />
+                <Pressable
+                  onPress={() => navigation.navigate('ProHome')}
+                  accessibilityRole='button'
+                  testID='open-pro'
+                  style={[styles.linkRow, styles.inset]}
+                >
+                  <View style={styles.rowCopy}>
+                    <Text style={styles.rowTitle}>TÉCAP PRO</Text>
+                    <Text style={styles.rowHint}>{partnerVenue.data.name} · espace partenaire</Text>
+                  </View>
+                  <Text style={styles.chevron}>›</Text>
+                </Pressable>
+              </>
+            ) : null}
             <View style={styles.rule} />
             <Pressable
               onPress={() => navigation.navigate('Safety')}

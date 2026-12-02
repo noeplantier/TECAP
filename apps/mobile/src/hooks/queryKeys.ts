@@ -25,5 +25,9 @@ export const queryKeys = {
   events: ['backend-events'] as const,
   notifications: ['backend-notifications'] as const,
   entitlements: ['backend-entitlements'] as const,
+  myVenue: ['pro-venue'] as const,
+  venueEvents: (venueId: string | undefined) => ['pro-venue-events', venueId] as const,
+  venueOffers: (venueId: string | undefined) => ['pro-venue-offers', venueId] as const,
+  partnerFeed: (citySlug: string) => ['partner-feed', citySlug] as const,
   waitlist: (citySlug: string) => ['zone-waitlist', citySlug] as const,
 };

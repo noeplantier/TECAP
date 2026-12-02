@@ -2,7 +2,7 @@
 
 > **État au moment de l'écriture** : le projet Supabase `bzijrulrqhnwycgmhcti` est volontairement
 > **en pause**. Aucune migration n'a été appliquée à distance, aucun seed n'a été lancé, aucune
-> fonction edge n'a été déployée. Les migrations `0012` à `0015` sont écrites et testées **localement
+> fonction edge n'a été déployée. Les migrations `0012` à `0016` sont écrites et testées **localement
 > seulement** (base PostgreSQL jetable, voir « Tests locaux »). Ce document liste ce qu'il faut
 > faire, dans l'ordre, le jour où tu réactives le projet.
 
@@ -11,23 +11,24 @@
 À appliquer **dans cet ordre exact**, une migration à la fois, sur un projet réactivé (de
 préférence d'abord sur une branche Supabase ou un projet de test) :
 
-| #   | Fichier                                          | Rôle                                                       | Déjà appliqué à distance ? |
-| --- | ------------------------------------------------ | ---------------------------------------------------------- | -------------------------- |
-| 1   | `0001_init.sql`                                  | schéma de base, RLS                                        | à vérifier                 |
-| 2   | `0002_social_mvp.sql`                            | conversations, invitations, achats, blocages, signalements | à vérifier                 |
-| 3   | `0003_backend_actions.sql`                       | première version de `record_swipe`                         | à vérifier                 |
-| 4   | `0004_realtime_geo_discovery.sql`                | zones, position privée, découverte                         | à vérifier                 |
-| 5   | `0005_catch_notifications.sql`                   | notifications d'invitation                                 | à vérifier                 |
-| 6   | `0006_points_of_interest.sql`                    | lieux                                                      | à vérifier                 |
-| 7   | `0007_map_realtime_performance.sql`              | carte, index                                               | à vérifier                 |
-| 8   | `0008_rennes_waitlist.sql`                       | liste d'attente Rennes                                     | à vérifier                 |
-| 9   | `0009_secure_profiles_geo_chat.sql`              | profils privés, chat idempotent, bucket privé              | à vérifier                 |
-| 10  | `0010_discovery_rpc_acl.sql`                     | droits de la découverte                                    | à vérifier                 |
-| 11  | `0011_profile_photos_storage.sql`                | bucket photos **public** (remplacé par 0012)               | à vérifier                 |
-| 12  | **`0012_safety_invitations_private_photos.sql`** | **nouveau, jamais appliqué**                               | non                        |
-| 13  | **`0013_discovery_filters_quota.sql`**           | **nouveau, jamais appliqué** (à appliquer après 0012)      | non                        |
-| 14  | **`0014_conversation_summaries_pages.sql`**      | **nouveau, jamais appliqué** (à appliquer après 0013)      | non                        |
-| 15  | **`0015_blocked_profiles_list.sql`**             | **nouveau, jamais appliqué** (après 0014)                  | non                        |
+| #   | Fichier                                          | Rôle                                                                | Déjà appliqué à distance ? |
+| --- | ------------------------------------------------ | ------------------------------------------------------------------- | -------------------------- |
+| 1   | `0001_init.sql`                                  | schéma de base, RLS                                                 | à vérifier                 |
+| 2   | `0002_social_mvp.sql`                            | conversations, invitations, achats, blocages, signalements          | à vérifier                 |
+| 3   | `0003_backend_actions.sql`                       | première version de `record_swipe`                                  | à vérifier                 |
+| 4   | `0004_realtime_geo_discovery.sql`                | zones, position privée, découverte                                  | à vérifier                 |
+| 5   | `0005_catch_notifications.sql`                   | notifications d'invitation                                          | à vérifier                 |
+| 6   | `0006_points_of_interest.sql`                    | lieux                                                               | à vérifier                 |
+| 7   | `0007_map_realtime_performance.sql`              | carte, index                                                        | à vérifier                 |
+| 8   | `0008_rennes_waitlist.sql`                       | liste d'attente Rennes                                              | à vérifier                 |
+| 9   | `0009_secure_profiles_geo_chat.sql`              | profils privés, chat idempotent, bucket privé                       | à vérifier                 |
+| 10  | `0010_discovery_rpc_acl.sql`                     | droits de la découverte                                             | à vérifier                 |
+| 11  | `0011_profile_photos_storage.sql`                | bucket photos **public** (remplacé par 0012)                        | à vérifier                 |
+| 12  | **`0012_safety_invitations_private_photos.sql`** | **nouveau, jamais appliqué**                                        | non                        |
+| 13  | **`0013_discovery_filters_quota.sql`**           | **nouveau, jamais appliqué** (à appliquer après 0012)               | non                        |
+| 14  | **`0014_conversation_summaries_pages.sql`**      | **nouveau, jamais appliqué** (à appliquer après 0013)               | non                        |
+| 15  | **`0015_blocked_profiles_list.sql`**             | **nouveau, jamais appliqué** (après 0014)                           | non                        |
+| 16  | **`0016_tecap_pro_partners.sql`**                | **nouveau, jamais appliqué** (après 0015, branche `feat/tecap-pro`) | non                        |
 
 Avant de commencer : `select version from supabase_migrations.schema_migrations order by 1;`
 (si les migrations passent par la CLI) pour savoir où en est le projet, puis ne rejouer que ce
@@ -75,6 +76,33 @@ qui manque. Fais une sauvegarde (Dashboard → Database → Backups) avant `0012
   ancien, avec un curseur `(created_at, id)` stable : deux messages au même instant ne sont ni
   sautés ni répétés. Elle s'exécute avec les droits de l'appelant, donc la RLS (appartenance au
   match, blocages) décide de ce qui est renvoyé.
+
+### Ce que fait 0016 (TÉCAP PRO)
+
+- **Correctif de sécurité** : le rôle `partner` n'est plus considéré comme « staff »
+  (`is_staff_or_admin()`). Avant, un compte `partner` pouvait écrire tous les événements et tous les
+  points d'intérêt. Le scan de pass (`scan_pass`) garde sa propre vérification de rôle.
+- `venues` (fiche établissement, formule en simple libellé `launch | premium | evenings`),
+  `venue_members` (qui gère quel lieu), `offers` (offres exclusives), `events.venue_id` et
+  `events.description`.
+- Un partenaire modifie **uniquement** les champs descriptifs de **son** lieu, ses événements et ses
+  offres. Formule, publication, mise en avant (« Sponsorisé ») et ville sont réservées à un admin.
+- Un lieu n'est visible des utilisateurs qu'une fois **publié par un admin** (modération).
+- `get_partner_feed(ville)` : événements à venir et offres actives des lieux publiés. Aucune donnée
+  d'utilisateur. Bucket `venue-photos` (public, 5 Mo, JPG/PNG/WebP), écriture réservée aux membres.
+- Aucune formule n'active ni ne bloque de fonction : décision à prendre avant toute restriction.
+
+**Créer un partenaire (admin, une fois la migration appliquée)** — dans le SQL Editor (rôle service) :
+
+```sql
+-- 1. la personne s'inscrit normalement dans l'application (profil créé, rôle 'user')
+-- 2. rattacher un nouveau lieu à cette personne (elle devient 'partner')
+select public.admin_create_venue('Nom du lieu', 'saint-brieuc', '<uuid du profil>', 'launch');
+-- 3. après vérification de la fiche : publier (et, si voulu, mettre en avant)
+update public.venues set is_published = true where name = 'Nom du lieu';
+-- retirer l'accès : le rôle revient à 'user' quand il ne reste aucun lieu
+select public.admin_remove_venue_member('<uuid du lieu>', '<uuid du profil>');
+```
 
 ## 2. Actions manuelles liées à 0012
 

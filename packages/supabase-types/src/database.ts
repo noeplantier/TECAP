@@ -3,6 +3,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type UserRole = 'user' | 'admin' | 'partner' | 'staff';
 export type LeadStatus =
   'PREINSCRIT' | 'COMPTE_CRÉÉ' | 'INSCRIT TÉCAP NIGHT' | 'PASS GÉNÉRÉ' | 'PASS UTILISÉ';
+export type VenuePlan = 'launch' | 'premium' | 'evenings';
 export type PassState = 'generated' | 'used' | 'invalid';
 export type CatchStatus = 'pending' | 'accepted' | 'declined' | 'alternative' | 'expired';
 
@@ -78,6 +79,8 @@ type Event = Base & {
   ends_at: string;
   cover_path: string | null;
   is_published: boolean;
+  venue_id: string | null;
+  description: string;
 };
 type EventParticipant = {
   event_id: string;
@@ -203,6 +206,30 @@ type PointOfInterest = Base & {
   updated_at: string;
 };
 
+type Venue = Base & {
+  name: string;
+  city_slug: string;
+  description: string;
+  address: string;
+  hours: string;
+  vibe: string;
+  photo_paths: string[];
+  plan: VenuePlan | null;
+  is_published: boolean;
+  is_promoted: boolean;
+  updated_at: string;
+};
+type VenueMember = { venue_id: string; user_id: string; created_at: string };
+type Offer = Base & {
+  venue_id: string;
+  title: string;
+  description: string;
+  valid_from: string;
+  valid_until: string;
+  is_published: boolean;
+  updated_at: string;
+};
+
 type InsertOf<Row extends object> = Partial<Row> & Omit<Row, 'id' | 'created_at'>;
 
 export type Database = {
@@ -242,6 +269,12 @@ export type Database = {
       user_location_private: TableContract<PrivateLocation, PrivateLocation>;
       device_push_tokens: TableContract<DevicePushToken, InsertOf<DevicePushToken>>;
       points_of_interest: TableContract<PointOfInterest, InsertOf<PointOfInterest>>;
+      venues: TableContract<Venue, Pick<Venue, 'name' | 'city_slug'> & Partial<Venue>>;
+      venue_members: TableContract<VenueMember, VenueMember>;
+      offers: TableContract<
+        Offer,
+        Pick<Offer, 'venue_id' | 'title' | 'valid_until'> & Partial<Offer>
+      >;
     };
     Views: Record<string, never>;
     Functions: {
@@ -260,6 +293,13 @@ export type Database = {
       };
       get_like_quota: { Args: Record<string, never>; Returns: Json };
       get_blocked_profiles: { Args: Record<string, never>; Returns: Json };
+      get_partner_feed: { Args: { p_city_slug?: string }; Returns: Json };
+      admin_create_venue: {
+        Args: { p_name: string; p_city_slug: string; p_owner: string; p_plan?: VenuePlan };
+        Returns: string;
+      };
+      admin_add_venue_member: { Args: { p_venue: string; p_user: string }; Returns: undefined };
+      admin_remove_venue_member: { Args: { p_venue: string; p_user: string }; Returns: undefined };
       get_conversation_summaries: { Args: Record<string, never>; Returns: Json };
       get_conversation_messages: {
         Args: { p_match_id: string; p_before_at?: string; p_before_id?: string; p_limit?: number };
@@ -323,7 +363,12 @@ export type Database = {
         Returns: Json;
       };
     };
-    Enums: { user_role: UserRole; lead_status: LeadStatus; pass_state: PassState };
+    Enums: {
+      user_role: UserRole;
+      lead_status: LeadStatus;
+      pass_state: PassState;
+      venue_plan: VenuePlan;
+    };
     CompositeTypes: Record<string, never>;
   };
 };

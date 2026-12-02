@@ -1,10 +1,11 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { usePartnerFeed } from '../hooks';
 import { formatEventWhen } from '../lib/pro';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToOutings, type NavigationProp } from '../navigation/routes';
 import type { PartnerFeedItem } from '../services';
-import { colors, radius } from '../theme';
+import { colors, gradients, radius } from '../theme';
 
 /** "Sponsorisé" only for a venue TÉCAP spotlighted; every other partner item says "Partenaire". */
 export function partnerLabel(item: Pick<PartnerFeedItem, 'promoted'>): 'Sponsorisé' | 'Partenaire' {
@@ -28,12 +29,15 @@ export function PartnerFeed({
   showEmpty = false,
   title = 'Chez nos partenaires',
   limit = 4,
+  variant = 'compact',
 }: {
   citySlug: string;
   navigation: NavigationProp;
   showEmpty?: boolean;
   title?: string;
   limit?: number;
+  /** `large`: one illustrated card per item with its single call to action. */
+  variant?: 'compact' | 'large';
 }) {
   const feed = usePartnerFeed(citySlug);
   const items = [...(feed.data?.events ?? []), ...(feed.data?.offers ?? [])]
@@ -59,36 +63,88 @@ export function PartnerFeed({
       <Text style={styles.sectionTitle} accessibilityRole='header'>
         {title}
       </Text>
-      {items.map((item) => (
-        <Pressable
-          key={`${item.kind}-${item.id}`}
-          onPress={() => goToOutings(navigation, 'VenueDetail', { venue: item.venueName })}
-          accessibilityRole='button'
-          accessibilityLabel={`${partnerLabel(item)} : ${item.title}, ${item.venueName}`}
-          testID={`partner-${item.kind}-${item.id}`}
-          style={styles.card}
-        >
-          {item.photoUrl ? (
-            <Image source={{ uri: item.photoUrl }} style={styles.photo} resizeMode='cover' />
-          ) : (
-            <View style={[styles.photo, styles.noPhoto]} />
-          )}
-          <View style={styles.copy}>
-            <Text style={[styles.label, item.promoted && styles.labelPromoted]}>
-              {partnerLabel(item)}
-            </Text>
-            <Text style={styles.title} numberOfLines={2}>
-              {item.title}
-            </Text>
-            <Text style={styles.meta} numberOfLines={1}>
-              {item.venueName}
-            </Text>
-            <Text style={styles.meta} numberOfLines={1}>
-              {untilText(item)}
-            </Text>
-          </View>
-        </Pressable>
-      ))}
+      {items.map((item) => {
+        const open = () => goToOutings(navigation, 'VenueDetail', { venue: item.venueName });
+        if (variant === 'large')
+          return (
+            <View
+              key={`${item.kind}-${item.id}`}
+              style={styles.largeCard}
+              testID={`partner-${item.kind}-${item.id}`}
+            >
+              <View style={styles.largeMedia}>
+                {item.photoUrl ? (
+                  <Image
+                    source={{ uri: item.photoUrl }}
+                    style={styles.largePhoto}
+                    resizeMode='cover'
+                  />
+                ) : (
+                  <View style={[styles.largePhoto, styles.noPhoto]} />
+                )}
+                <LinearGradient
+                  pointerEvents='none'
+                  colors={gradients.cardOverlay}
+                  start={{ x: 0.5, y: 0.15 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <Text style={[styles.chip, item.promoted && styles.chipPromoted]}>
+                  {partnerLabel(item)}
+                </Text>
+                <View style={styles.largeCopy}>
+                  <Text style={styles.largeTitle} numberOfLines={2}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.largeMeta} numberOfLines={1}>
+                    {item.venueName} · {untilText(item)}
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                onPress={open}
+                accessibilityRole='button'
+                accessibilityLabel={`${item.kind === 'offer' ? 'Voir l’offre' : 'Voir le lieu'} : ${item.title}, ${item.venueName}`}
+                testID={`partner-cta-${item.kind}-${item.id}`}
+                style={({ pressed }) => [styles.largeCta, pressed && styles.pressed]}
+              >
+                <Text style={styles.largeCtaText}>
+                  {item.kind === 'offer' ? 'Voir l’offre' : 'Voir le lieu'}
+                </Text>
+              </Pressable>
+            </View>
+          );
+        return (
+          <Pressable
+            key={`${item.kind}-${item.id}`}
+            onPress={open}
+            accessibilityRole='button'
+            accessibilityLabel={`${partnerLabel(item)} : ${item.title}, ${item.venueName}`}
+            testID={`partner-${item.kind}-${item.id}`}
+            style={styles.card}
+          >
+            {item.photoUrl ? (
+              <Image source={{ uri: item.photoUrl }} style={styles.photo} resizeMode='cover' />
+            ) : (
+              <View style={[styles.photo, styles.noPhoto]} />
+            )}
+            <View style={styles.copy}>
+              <Text style={[styles.label, item.promoted && styles.labelPromoted]}>
+                {partnerLabel(item)}
+              </Text>
+              <Text style={styles.title} numberOfLines={2}>
+                {item.title}
+              </Text>
+              <Text style={styles.meta} numberOfLines={1}>
+                {item.venueName}
+              </Text>
+              <Text style={styles.meta} numberOfLines={1}>
+                {untilText(item)}
+              </Text>
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -120,6 +176,44 @@ const styles = StyleSheet.create({
   labelPromoted: { color: colors.goldLight },
   title: { color: colors.text, fontSize: 16, fontWeight: '800' },
   meta: { color: colors.mutedStrong, fontSize: 13 },
+  largeCard: {
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  largeMedia: { height: 190, justifyContent: 'flex-end', backgroundColor: colors.surfaceStrong },
+  largePhoto: { ...StyleSheet.absoluteFillObject },
+  chip: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    color: colors.text,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    backgroundColor: colors.overlay,
+    borderWidth: 1,
+    borderColor: colors.lineBright,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    overflow: 'hidden',
+  },
+  chipPromoted: { color: colors.goldLight, borderColor: colors.goldSoft },
+  largeCopy: { padding: 14, gap: 2 },
+  largeTitle: { color: colors.text, fontSize: 20, lineHeight: 25, fontWeight: '900' },
+  largeMeta: { color: colors.mutedStrong, fontSize: 13 },
+  largeCta: {
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.pink,
+  },
+  largeCtaText: { color: colors.text, fontSize: 16, fontWeight: '900' },
+  pressed: { opacity: 0.85 },
   empty: {
     gap: 6,
     padding: 14,

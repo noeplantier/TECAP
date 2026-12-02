@@ -208,6 +208,22 @@ describe('partner content for users', () => {
     });
   });
 
+  it('large cards are illustrated and carry a single call to action', async () => {
+    mock.fetchPartnerFeed.mockResolvedValue({
+      events: [item({ photoUrl: 'https://cdn.test/a.jpg' })],
+      offers: [item({ kind: 'offer', id: 'o1', title: 'Cocktail offert' })],
+    });
+    renderWith(<PartnerFeed citySlug='saint-brieuc' navigation={navigation} variant='large' />);
+    expect(await screen.findByText('Voir le lieu')).toBeTruthy();
+    expect(screen.getByText('Voir l’offre')).toBeTruthy();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    fireEvent.press(screen.getByTestId('partner-cta-offer-o1'));
+    expect(navigation.navigate).toHaveBeenCalledWith('MainTabs', {
+      screen: 'OutingsTab',
+      params: { screen: 'VenueDetail', params: { venue: 'Le Chai' } },
+    });
+  });
+
   it('shows an empty state when asked and nothing is published, and nothing otherwise', async () => {
     const quiet = renderWith(<PartnerFeed citySlug='saint-brieuc' navigation={navigation} />);
     await waitFor(() => expect(mock.fetchPartnerFeed).toHaveBeenCalled());

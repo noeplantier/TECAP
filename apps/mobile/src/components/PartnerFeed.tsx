@@ -30,6 +30,7 @@ export function PartnerFeed({
   title = 'Chez nos partenaires',
   limit = 4,
   variant = 'compact',
+  excludeKeys,
 }: {
   citySlug: string;
   navigation: NavigationProp;
@@ -38,9 +39,12 @@ export function PartnerFeed({
   limit?: number;
   /** `large`: one illustrated card per item with its single call to action. */
   variant?: 'compact' | 'large';
+  /** `event-<id>` / `offer-<id>` already shown elsewhere on the page. */
+  excludeKeys?: ReadonlySet<string>;
 }) {
   const feed = usePartnerFeed(citySlug);
   const items = [...(feed.data?.events ?? []), ...(feed.data?.offers ?? [])]
+    .filter((item) => !excludeKeys?.has(`${item.kind}-${item.id}`))
     .sort((a, b) => Number(b.promoted) - Number(a.promoted))
     .slice(0, limit);
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
 import { PartnerFeed } from '../components/PartnerFeed';
+import { TonightSuggestions } from '../components/TonightSuggestions';
 import { Dropdown } from '../components/ui';
 import { ErrorState } from '../components/StateViews';
 import {
@@ -242,11 +243,26 @@ export function EveningStatusScreen({
         />
       </View>
       <View style={styles.partners}>
-        <PartnerFeed
+        <TonightSuggestions
+          plan={selected}
+          city={city}
           citySlug={citySlug}
-          navigation={navigation}
-          showEmpty
-          title='Idées de sorties chez nos partenaires'
+          selectedVenue={venue}
+          onPickVenue={setVenue}
+          onSuggested={(suggestions) => (
+            <PartnerFeed
+              citySlug={citySlug}
+              navigation={navigation}
+              title='Aussi chez nos partenaires'
+              excludeKeys={
+                new Set(
+                  suggestions
+                    .filter((item) => item.key.startsWith('partner-'))
+                    .map((item) => item.key.slice('partner-'.length)),
+                )
+              }
+            />
+          )}
         />
       </View>
       <View style={styles.info}>

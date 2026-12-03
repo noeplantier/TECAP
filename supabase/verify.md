@@ -2,7 +2,7 @@
 
 > **État au moment de l'écriture** : le projet Supabase `bzijrulrqhnwycgmhcti` est volontairement
 > **en pause**. Aucune migration n'a été appliquée à distance, aucun seed n'a été lancé, aucune
-> fonction edge n'a été déployée. Les migrations `0012` à `0017` sont écrites et testées **localement
+> fonction edge n'a été déployée. Les migrations `0012` à `0018` sont écrites et testées **localement
 > seulement** (base PostgreSQL jetable, voir « Tests locaux »). Ce document liste ce qu'il faut
 > faire, dans l'ordre, le jour où tu réactives le projet.
 
@@ -30,6 +30,7 @@ préférence d'abord sur une branche Supabase ou un projet de test) :
 | 15  | **`0015_blocked_profiles_list.sql`**             | **nouveau, jamais appliqué** (après 0014)                           | non                        |
 | 16  | **`0016_tecap_pro_partners.sql`**                | **nouveau, jamais appliqué** (après 0015, branche `feat/tecap-pro`) | non                        |
 | 17  | **`0017_notifications_delete.sql`**              | **nouveau, jamais appliqué** (après 0016, branche `feat/tecap-pro`) | non                        |
+| 18  | **`0018_rich_profiles.sql`**                     | **nouveau, jamais appliqué** (après 0017, branche `feat/tecap-pro`) | non                        |
 
 Avant de commencer : `select version from supabase_migrations.schema_migrations order by 1;`
 (si les migrations passent par la CLI) pour savoir où en est le projet, puis ne rejouer que ce
@@ -110,6 +111,22 @@ select public.admin_remove_venue_member('<uuid du lieu>', '<uuid du profil>');
 - Une règle `delete` sur `notifications` : chacun peut supprimer **ses** notifications (une ou
   toutes), jamais celles d'un autre. La création reste réservée au serveur.
 - Un index `(user_id, created_at desc)` pour la liste paginée.
+
+### Ce que fait 0018
+
+- `profile_photos.caption` : une légende (200 caractères) par photo ; 6 photos au maximum, imposé
+  par la base.
+- `profiles` : `occupation`, `favorite_outing`, `interests` (6 au plus, liste fermée),
+  `favorite_places` (5 au plus). Tout est facultatif.
+- `get_public_profile_details(profil)` : ces champs, avec la même règle de visibilité que les photos.
+- `get_my_visited_places()` : les passages de la personne, tirés des **scans acceptés** uniquement.
+
+**Attention** : l'application lit ces colonnes dès le chargement du profil. Elle ne doit être
+publiée **qu'après** application de la 0018, sinon l'écran Profil échoue.
+
+**Constat hors périmètre** : la règle `passes_self_insert` (0001) laisse un utilisateur créer sa
+propre ligne `passes` (offre et état compris). Les passages n'en dépendent pas, mais la billetterie
+TÉCAP Night mérite d'être durcie avant tout usage réel.
 
 ## 2. Actions manuelles liées à 0012
 

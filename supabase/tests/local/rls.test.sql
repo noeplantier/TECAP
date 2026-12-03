@@ -863,6 +863,74 @@ select tests.check('notifications: anonymous users can delete nothing',
   (select count(*) from public.notifications where title like 'n2-%') = 3);
 
 -- ---------------------------------------------------------------------------------------
+-- Rich profiles (0018): own fields only, visibility like the photos, real visits only
+--   60 owner, 61 same city, 62 other city
+-- ---------------------------------------------------------------------------------------
+select tests.logout();
+insert into auth.users (id, email)
+select tests.u(n), 'user' || n || '@example.test' from unnest(array[60,61,62]) n;
+insert into public.profiles (id, first_name, birth_date, city, city_slug, bio, discover_visible, is_18_plus_verified)
+select tests.u(n), 'P' || n, date '1990-01-01',
+       case n when 62 then 'Guingamp' else 'Saint-Brieuc' end,
+       case n when 62 then 'guingamp' else 'saint-brieuc' end, 'bio', true, true
+from unnest(array[60,61,62]) n;
+
+select tests.login(tests.u(60));
+update public.profiles set occupation = 'Architecte', favorite_outing = 'Concert',
+  interests = array['Surf', 'Cuisine'], favorite_places = array['Le Chai'] where id = tests.u(60);
+select tests.check('profile: a person fills their own info fields',
+  (select occupation from public.profiles where id = tests.u(60)) = 'Architecte');
+select tests.check('profile: invalid values are refused by the database',
+  tests.err(format('update public.profiles set interests = array[''Poker''] where id = %L', tests.u(60))) = '23514'
+  and tests.err(format('update public.profiles set favorite_outing = ''Casino'' where id = %L', tests.u(60))) = '23514'
+  and tests.err(format('update public.profiles set occupation = repeat(''x'', 61) where id = %L', tests.u(60))) = '23514'
+  and tests.err(format('update public.profiles set favorite_places = array[''a'',''b'',''c'',''d'',''e'',''f''] where id = %L', tests.u(60))) = '23514');
+insert into public.profile_photos (user_id, object_path, sort_order)
+select tests.u(60), tests.u(60)::text || '/p' || i || '.jpg', i from generate_series(0, 5) i;
+select tests.check('photos: at most six per person',
+  tests.err(format('insert into public.profile_photos (user_id, object_path, sort_order) values (%L, %L, 6)',
+                   tests.u(60), tests.u(60)::text || '/p7.jpg')) = '22023');
+update public.profile_photos set caption = 'À la plage' where object_path = tests.u(60)::text || '/p0.jpg';
+select tests.check('photos: a person captions their own photo',
+  (select caption from public.profile_photos where object_path = tests.u(60)::text || '/p0.jpg') = 'À la plage');
+select tests.check('photos: a caption has at most 200 characters',
+  tests.err(format('update public.profile_photos set caption = repeat(''x'', 201) where user_id = %L', tests.u(60))) = '23514');
+
+select tests.login(tests.u(61));
+update public.profile_photos set caption = 'piraté' where user_id = tests.u(60);
+select tests.check('photos: nobody else can change a caption',
+  (select count(*) from public.profile_photos where user_id = tests.u(60) and caption = 'piraté') = 0
+  and (select count(*) from public.profile_photos where user_id = tests.u(60) and caption = 'À la plage') = 1);
+select tests.check('profile: details are visible to a person of the same city',
+  (select occupation from public.get_public_profile_details(tests.u(60))) = 'Architecte');
+select tests.login(tests.u(62));
+select tests.check('profile: details are hidden from another city',
+  tests.n(format('select * from public.get_public_profile_details(%L)', tests.u(60))) = 0);
+
+-- Visits: only an accepted scan counts, never a self-declared pass.
+select tests.logout();
+insert into public.events (name, city, venue, starts_at, ends_at, is_published)
+values ('Night scannée', 'Saint-Brieuc', 'Le Scan', now() - interval '2 days', now() - interval '1 day', true),
+       ('Night déclarée', 'Saint-Brieuc', 'Le Faux', now() - interval '2 days', now() - interval '1 day', true);
+insert into public.passes (event_id, user_id, qr_token_hash, state)
+select id, tests.u(60), 'hash-' || venue, 'used' from public.events where venue in ('Le Scan', 'Le Faux');
+insert into public.pass_scans (pass_id, scanned_by, outcome)
+select p.id, tests.u(52), 'accepted' from public.passes p where p.qr_token_hash = 'hash-Le Scan';
+select tests.login(tests.u(60));
+select tests.check('visits: only scanned passes are places the person went to',
+  (select string_agg(venue, ',') from public.get_my_visited_places()) = 'Le Scan');
+select tests.check('visits: a person cannot write a scan record themselves',
+  tests.err(format('insert into public.pass_scans (pass_id, scanned_by, outcome) select id, %L, ''accepted'' from public.passes where qr_token_hash = ''hash-Le Faux''', tests.u(60))) = '42501');
+select tests.login(tests.u(61));
+select tests.check('visits: nobody sees someone else''s visits',
+  tests.n('select * from public.get_my_visited_places()') = 0);
+select tests.anon();
+select tests.check('profile: anonymous users can call neither function',
+  tests.err(format('select * from public.get_public_profile_details(%L)', tests.u(60))) = '42501'
+  and tests.err('select * from public.get_my_visited_places()') = '42501');
+select tests.logout();
+
+-- ---------------------------------------------------------------------------------------
 -- Result
 -- ---------------------------------------------------------------------------------------
 select tests.logout();

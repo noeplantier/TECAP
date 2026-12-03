@@ -38,12 +38,17 @@ type Profile = Base & {
   discover_visible: boolean;
   location_consent: boolean;
   updated_at: string;
+  occupation: string;
+  favorite_outing: string | null;
+  interests: string[];
+  favorite_places: string[];
 };
 type ProfilePhoto = {
   id: string;
   user_id: string;
   object_path: string;
   sort_order: number;
+  caption: string;
   created_at: string;
 };
 type LaunchArea = {
@@ -245,7 +250,7 @@ export type Database = {
       profile_photos: TableContract<
         ProfilePhoto,
         Pick<ProfilePhoto, 'user_id' | 'object_path'> &
-          Partial<Pick<ProfilePhoto, 'id' | 'sort_order'>>
+          Partial<Pick<ProfilePhoto, 'id' | 'sort_order' | 'caption'>>
       >;
       launch_areas: TableContract<LaunchArea, Omit<LaunchArea, 'created_at'>>;
       preinscriptions: TableContract<Preinscription, InsertOf<Preinscription>>;
@@ -293,6 +298,8 @@ export type Database = {
       };
       get_like_quota: { Args: Record<string, never>; Returns: Json };
       get_blocked_profiles: { Args: Record<string, never>; Returns: Json };
+      get_public_profile_details: { Args: { p_profile: string }; Returns: Json };
+      get_my_visited_places: { Args: Record<string, never>; Returns: Json };
       get_partner_feed: { Args: { p_city_slug?: string }; Returns: Json };
       admin_create_venue: {
         Args: { p_name: string; p_city_slug: string; p_owner: string; p_plan?: VenuePlan };

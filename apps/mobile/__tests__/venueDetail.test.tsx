@@ -60,8 +60,20 @@ describe('VenueDetailScreen (demo)', () => {
 });
 
 describe('IncomingRequestScreen (demo)', () => {
-  it('stays a labelled sample in demo mode', () => {
+  it('sends people to their conversations instead of a made-up request', () => {
     render(<IncomingRequestScreen navigation={navigation} />);
-    expect(screen.getByText(/Alex t’a envoyé/)).toBeTruthy();
+    expect(screen.getByText('Tes invitations sont dans tes conversations')).toBeTruthy();
+    expect(screen.queryByText(/Alex|en ligne|IL Y A/)).toBeNull();
+    fireEvent.press(screen.getByText('Voir mes messages'));
+    expect(navigation.navigate).toHaveBeenCalled();
+  });
+});
+
+describe('VenueDetailScreen (demo) — attendance', () => {
+  it('lists nobody for a place no one shared, instead of stand-in people', () => {
+    renderVenue('Lieu que personne n’a partagé');
+    expect(
+      screen.getByText('Aucun profil public n’a encore partagé ce lieu pour ce soir.'),
+    ).toBeTruthy();
   });
 });

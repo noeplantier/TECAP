@@ -1,3 +1,4 @@
+import { PrimaryButton, SecondaryButton } from '../components/ui';
 import { useMemo, useState } from 'react';
 import {
   Alert,
@@ -104,13 +105,13 @@ export function VenueDetailScreen({
   );
   const people = useMemo(() => {
     const source = isBackendEnabled ? (remoteProfiles.data ?? []) : demoProfiles;
-    const atVenue = source.filter(
+    // Only people who shared this very place: never a stand-in list.
+    return source.filter(
       (person) =>
         person.status &&
         person.venue &&
         person.venue.trim().toLowerCase() === venue.trim().toLowerCase(),
     );
-    return atVenue.length > 0 || isBackendEnabled ? atVenue : demoProfiles.slice(0, 4);
   }, [remoteProfiles.data, venue]);
 
   const myVenue = isBackendEnabled ? remoteStatus.data?.venue : outingStatus?.venue;
@@ -202,17 +203,16 @@ export function VenueDetailScreen({
           </Text>
         </View>
       )}
-      <Pressable
+      <PrimaryButton
+        label={
+          alreadyThere ? 'Tu y es déjà · modifier mon statut' : 'J’y vais · publier mon statut'
+        }
         onPress={() => navigation.navigate('EveningStatus', { venue })}
-        style={[styles.primaryButton, glow.pink]}
-      >
-        <Text style={styles.primaryButtonText}>
-          {alreadyThere ? 'Tu y es déjà · modifier mon statut' : 'J’y vais · publier mon statut'}
-        </Text>
-      </Pressable>
-      <Pressable onPress={() => goToOutings(navigation)} style={styles.textButton}>
-        <Text style={styles.textButtonLabel}>Retour à Qui sort ce soir ?</Text>
-      </Pressable>
+      />
+      <SecondaryButton
+        label='Retour à Qui sort ce soir ?'
+        onPress={() => goToOutings(navigation)}
+      />
     </ScrollView>
   );
 }
@@ -615,7 +615,7 @@ const styles = StyleSheet.create({
   outlineButton: {
     minHeight: 44,
     justifyContent: 'center',
-    borderColor: colors.hotPink,
+    borderColor: colors.pink,
     borderWidth: 1,
     borderRadius: radius.pill,
     alignItems: 'center',
@@ -630,10 +630,10 @@ const styles = StyleSheet.create({
     padding: 17,
     justifyContent: 'flex-end',
     marginBottom: 12,
-    borderColor: colors.goldHot,
+    borderColor: colors.gold,
     borderWidth: 1,
   },
-  venueShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,3,8,0.5)' },
+  venueShade: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.scrim },
   heroEyebrow: { color: colors.gold, fontSize: 12, fontWeight: '900', letterSpacing: 1 },
   heroTitle: { color: colors.text, fontSize: 28, fontWeight: '900', marginTop: 7 },
   heroMeta: { color: colors.mutedStrong, fontSize: 12, marginTop: 4 },
@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     backgroundColor: colors.pinkWash,
-    borderColor: colors.hotPink,
+    borderColor: colors.pink,
     borderWidth: 1,
     borderRadius: radius.md,
     padding: 14,
@@ -688,7 +688,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 14,
   },
-  primaryButtonText: { color: '#180914', fontSize: 12, fontWeight: '900' },
+  primaryButtonText: { color: colors.onAccent, fontSize: 12, fontWeight: '900' },
   goldButton: { backgroundColor: colors.gold },
   textButton: {
     minHeight: 44,
@@ -729,7 +729,7 @@ const styles = StyleSheet.create({
   },
   likeImage: { width: '100%', height: '100%' },
   blurred: { opacity: 0.72 },
-  likeShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,3,8,0.16)' },
+  likeShade: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.scrim },
   likeNumber: {
     position: 'absolute',
     alignSelf: 'center',
@@ -742,10 +742,10 @@ const styles = StyleSheet.create({
   },
   waitlistHero: {
     minHeight: 220,
-    borderColor: colors.hotPink,
+    borderColor: colors.pink,
     borderWidth: 1,
     borderRadius: radius.lg,
-    backgroundColor: '#17091B',
+    backgroundColor: colors.surfaceStrong,
     padding: 20,
     justifyContent: 'center',
     overflow: 'hidden',
@@ -822,7 +822,7 @@ const styles = StyleSheet.create({
   },
   successCard: {
     backgroundColor: colors.surface,
-    borderColor: colors.goldHot,
+    borderColor: colors.gold,
     borderWidth: 1,
     borderRadius: radius.lg,
     padding: 18,

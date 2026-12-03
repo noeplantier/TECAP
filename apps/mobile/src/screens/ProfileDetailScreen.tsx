@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ProfileStory } from '../components/profile/ProfileStory';
 import { SafetyMenu } from '../components/SafetyMenu';
+import { PrimaryButton, SecondaryButton } from '../components/ui';
 import { EmptyState } from '../components/StateViews';
 import { useDeckProfile, useProfileGallery, usePublicProfileDetails, useSwipe } from '../hooks';
 import { demoProfiles } from '../lib/demo';
@@ -10,7 +11,7 @@ import { isBackendEnabled } from '../lib/runtime';
 import { goToShop } from '../navigation/routes';
 import { describeError } from '../services';
 import { useAppStore } from '../state/useAppStore';
-import { colors, glow, radius, spacing } from '../theme';
+import { colors, spacing } from '../theme';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
 type Route = { params?: { profileId?: string } };
@@ -129,21 +130,14 @@ export function ProfileDetailScreen({
           {notice}
         </Text>
       ) : null}
-      <Pressable
-        onPress={() => void onLike()}
-        style={[styles.primary, glow.pink]}
-        accessibilityRole='button'
-      >
-        <Text style={styles.primaryText}>♡ J’aime</Text>
-      </Pressable>
+      <PrimaryButton label='♡ J’aime' onPress={() => void onLike()} style={styles.primary} />
       {!isBackendEnabled ? (
-        <Pressable
+        <SecondaryButton
+          tone='pink'
+          label='✦ On se capte ce soir ?'
           onPress={() => navigation.navigate('Invitation')}
           style={styles.catchButton}
-          accessibilityRole='button'
-        >
-          <Text style={styles.catchText}>✦ On se capte ce soir ?</Text>
-        </Pressable>
+        />
       ) : null}
       <Text style={styles.safety}>
         Les lieux sont volontaires et approximatifs. Aucun GPS ni rendez-vous garanti.
@@ -179,24 +173,7 @@ const styles = StyleSheet.create({
   headerTitle: { color: colors.mutedStrong, fontSize: 12, letterSpacing: 1.5, fontWeight: '900' },
   more: { color: colors.mutedStrong, fontSize: 18 },
   notice: { color: colors.goldLight, fontSize: 14, lineHeight: 20, marginTop: 16 },
-  primary: {
-    minHeight: 52,
-    backgroundColor: colors.pink,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 22,
-  },
-  primaryText: { color: colors.text, fontSize: 16, fontWeight: '900' },
-  catchButton: {
-    minHeight: 52,
-    borderColor: colors.pink,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 9,
-  },
-  catchText: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  primary: { marginTop: 22 },
+  catchButton: { marginTop: 9 },
   safety: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 14 },
 });

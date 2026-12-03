@@ -6,6 +6,8 @@ import { isBackendEnabled } from '../lib/runtime';
 import { suggestForTonight, type Suggestion } from '../lib/suggestions';
 import { colors, radius } from '../theme';
 import { NeonIcon } from './NeonIcon';
+import { PrimaryButton, SecondaryButton } from './ui/Button';
+import { Card } from './ui/Card';
 
 /**
  * Ideas for the selected plan, taken from existing places, events and partner content. One action
@@ -78,7 +80,11 @@ export function TonightSuggestions({
             item.photoUrl ??
             (!isBackendEnabled && item.category ? poiPhotoForCategory(item.category) : undefined);
           return (
-            <View key={item.key} style={styles.card} testID={`suggestion-${item.key}`}>
+            <Card
+              key={item.key}
+              tone={item.label === 'Sponsorisé' ? 'gold' : 'neutral'}
+              testID={`suggestion-${item.key}`}
+            >
               <View style={styles.row}>
                 {photo ? (
                   <Image source={{ uri: photo }} style={styles.photo} resizeMode='cover' />
@@ -112,20 +118,23 @@ export function TonightSuggestions({
                   </Text>
                 </View>
               </View>
-              <Pressable
-                onPress={() => onPickVenue(item.venueName)}
-                disabled={chosen}
-                accessibilityRole='button'
-                accessibilityState={{ selected: chosen, disabled: chosen }}
-                accessibilityLabel={
-                  chosen ? `${item.venueName}, lieu choisi` : `Choisir ${item.venueName}`
-                }
-                testID={`pick-${item.key}`}
-                style={[styles.cta, chosen && styles.ctaChosen]}
-              >
-                <Text style={styles.ctaText}>{chosen ? 'Lieu choisi ✓' : 'Choisir ce lieu'}</Text>
-              </Pressable>
-            </View>
+              {chosen ? (
+                <SecondaryButton
+                  tone='pink'
+                  label='Lieu choisi ✓'
+                  accessibilityLabel={`${item.venueName}, lieu choisi`}
+                  onPress={() => onPickVenue(item.venueName)}
+                  testID={`pick-${item.key}`}
+                />
+              ) : (
+                <PrimaryButton
+                  label='Choisir ce lieu'
+                  accessibilityLabel={`Choisir ${item.venueName}`}
+                  onPress={() => onPickVenue(item.venueName)}
+                  testID={`pick-${item.key}`}
+                />
+              )}
+            </Card>
           );
         })
       )}
@@ -148,14 +157,6 @@ const styles = StyleSheet.create({
   note: { color: colors.mutedStrong, fontSize: 14, lineHeight: 20 },
   retry: { minHeight: 44, justifyContent: 'center' },
   retryText: { color: colors.pinkLight, fontSize: 15, fontWeight: '800' },
-  card: {
-    gap: 10,
-    padding: 10,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
-  },
   row: { flexDirection: 'row', gap: 12 },
   photo: { width: 84, height: 84, borderRadius: radius.md },
   noPhoto: {
@@ -175,13 +176,4 @@ const styles = StyleSheet.create({
   name: { color: colors.text, fontSize: 16, fontWeight: '900' },
   meta: { color: colors.mutedStrong, fontSize: 13, lineHeight: 18 },
   reason: { color: colors.goldLight, fontSize: 12, lineHeight: 17, fontWeight: '700' },
-  cta: {
-    minHeight: 46,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaChosen: { backgroundColor: colors.pinkWash, borderWidth: 1, borderColor: colors.pink },
-  ctaText: { color: colors.text, fontSize: 15, fontWeight: '900' },
 });

@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: colors.pink,
+    backgroundColor: colors.pinkAction,
     alignItems: 'center',
     justifyContent: 'center',
   },

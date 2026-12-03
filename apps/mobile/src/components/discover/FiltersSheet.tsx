@@ -10,6 +10,8 @@ import {
   type DiscoverFilters,
 } from '../../lib/discoveryFilters';
 import { colors, radius, spacing } from '../../theme';
+import { PrimaryButton, SecondaryButton } from '../ui/Button';
+import { Pill } from '../ui/Pill';
 
 function Stepper({
   label,
@@ -108,24 +110,16 @@ export function FiltersSheet({
           />
           <Text style={styles.section}>Distance approximative</Text>
           <View style={styles.chips}>
-            {DISTANCE_CHOICES.map((km) => {
-              const selected = draft.maxDistanceKm === km;
-              const disabled = !distanceAvailable && km !== null;
-              return (
-                <Pressable
-                  key={km ?? 'all'}
-                  onPress={() => setDraft((d) => ({ ...d, maxDistanceKm: km }))}
-                  disabled={disabled}
-                  accessibilityRole='radio'
-                  accessibilityState={{ selected, disabled }}
-                  style={[styles.chip, selected && styles.chipOn, disabled && styles.disabled]}
-                >
-                  <Text style={[styles.chipText, selected && styles.chipTextOn]}>
-                    {km === null ? 'Toutes' : `${km} km`}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {DISTANCE_CHOICES.map((km) => (
+              <Pill
+                key={km ?? 'all'}
+                role='radio'
+                label={km === null ? 'Toutes' : `${km} km`}
+                selected={draft.maxDistanceKm === km}
+                disabled={!distanceAvailable && km !== null}
+                onPress={() => setDraft((d) => ({ ...d, maxDistanceKm: km }))}
+              />
+            ))}
           </View>
           <Text style={styles.hint}>
             {distanceAvailable
@@ -133,20 +127,16 @@ export function FiltersSheet({
               : 'Partage ta position approximative depuis la carte de Sorties pour filtrer par distance. Rien n’est partagé sans ton accord.'}
           </Text>
           <View style={styles.row}>
-            <Pressable
+            <SecondaryButton
+              label='Réinitialiser'
               onPress={() => setDraft(DEFAULT_DISCOVER_FILTERS)}
-              accessibilityRole='button'
-              style={styles.ghost}
-            >
-              <Text style={styles.ghostText}>Réinitialiser</Text>
-            </Pressable>
-            <Pressable
+              style={styles.half}
+            />
+            <PrimaryButton
+              label='Appliquer'
               onPress={() => onApply(normalizeFilters(draft))}
-              accessibilityRole='button'
-              style={styles.apply}
-            >
-              <Text style={styles.applyText}>Appliquer</Text>
-            </Pressable>
+              style={styles.half}
+            />
           </View>
         </View>
       </View>
@@ -155,7 +145,7 @@ export function FiltersSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrimStrong },
   sheet: {
     backgroundColor: colors.surfaceStrong,
     borderTopLeftRadius: radius.lg,
@@ -187,37 +177,8 @@ const styles = StyleSheet.create({
   roundText: { color: colors.text, fontSize: 22, fontWeight: '700' },
   section: { color: colors.mutedStrong, fontSize: 14, fontWeight: '700', marginTop: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.line,
-    justifyContent: 'center',
-  },
-  chipOn: { backgroundColor: colors.pink, borderColor: colors.pink },
-  chipText: { color: colors.mutedStrong, fontWeight: '700', fontSize: 15 },
-  chipTextOn: { color: colors.text },
   hint: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   disabled: { opacity: 0.4 },
   row: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  ghost: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.lineBright,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ghostText: { color: colors.text, fontWeight: '700', fontSize: 15 },
-  apply: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  applyText: { color: colors.text, fontWeight: '900', fontSize: 15 },
+  half: { flex: 1 },
 });

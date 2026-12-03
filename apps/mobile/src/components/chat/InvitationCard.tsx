@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatClock, INTENT_LABELS, STATUS_LABELS } from '../../lib/invitations';
 import type { CatchRequest } from '../../services/invitations';
 import { colors, radius, spacing } from '../../theme';
+import { PrimaryButton, SecondaryButton } from '../ui/Button';
 
 /** Flips a pending invitation to "expired" at its expiry time, without waiting for a refetch. */
 function useIsExpired(request: CatchRequest): boolean {
@@ -93,30 +94,21 @@ export function InvitationCard({
 
       {canAnswer && !proposing ? (
         <View style={styles.actions}>
-          <Pressable
+          <PrimaryButton
+            label='Accepter'
             disabled={responding}
             onPress={() => onRespond({ status: 'accepted' })}
-            accessibilityRole='button'
-            style={[styles.primary, responding && styles.disabled]}
-          >
-            <Text style={styles.primaryText}>Accepter</Text>
-          </Pressable>
-          <Pressable
+          />
+          <SecondaryButton
+            label='Pas ce soir'
             disabled={responding}
             onPress={() => onRespond({ status: 'declined' })}
-            accessibilityRole='button'
-            style={[styles.secondary, responding && styles.disabled]}
-          >
-            <Text style={styles.secondaryText}>Pas ce soir</Text>
-          </Pressable>
-          <Pressable
+          />
+          <SecondaryButton
+            label='Autre chose'
             disabled={responding}
             onPress={() => setProposing(true)}
-            accessibilityRole='button'
-            style={[styles.secondary, responding && styles.disabled]}
-          >
-            <Text style={styles.secondaryText}>Autre chose</Text>
-          </Pressable>
+          />
         </View>
       ) : null}
 
@@ -132,23 +124,14 @@ export function InvitationCard({
             accessibilityLabel='Ta proposition'
           />
           <View style={styles.actions}>
-            <Pressable
+            <PrimaryButton
+              label='Envoyer'
               disabled={responding || !alternative.trim()}
               onPress={() =>
                 onRespond({ status: 'alternative', alternativeMessage: alternative.trim() })
               }
-              accessibilityRole='button'
-              style={[styles.primary, (responding || !alternative.trim()) && styles.disabled]}
-            >
-              <Text style={styles.primaryText}>Envoyer</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setProposing(false)}
-              accessibilityRole='button'
-              style={styles.secondary}
-            >
-              <Text style={styles.secondaryText}>Annuler</Text>
-            </Pressable>
+            />
+            <SecondaryButton label='Annuler' onPress={() => setProposing(false)} />
           </View>
         </View>
       ) : null}
@@ -168,9 +151,9 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginBottom: 14,
     padding: 14,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.pinkSoft,
+    borderColor: colors.pink,
     backgroundColor: colors.pinkWash,
     gap: 6,
   },
@@ -195,26 +178,6 @@ const styles = StyleSheet.create({
   quote: { color: colors.mutedStrong, fontSize: 14, fontStyle: 'italic' },
   state: { color: colors.mutedStrong, fontSize: 13 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  primary: {
-    minHeight: 44,
-    paddingHorizontal: 18,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryText: { color: colors.text, fontWeight: '900', fontSize: 14 },
-  secondary: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.lineBright,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: { color: colors.text, fontWeight: '700', fontSize: 14 },
-  disabled: { opacity: 0.45 },
   proposal: { gap: 8, marginTop: 4 },
   input: {
     minHeight: 44,

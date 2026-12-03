@@ -78,16 +78,16 @@ function installTecapMapStyles() {
     .tecap-map-root .leaflet-control-zoom { border: 1px solid ${colors.pink}; box-shadow: 0 0 18px ${colors.pinkGlow}; }
     .tecap-map-root .leaflet-control-zoom a { background: ${colors.surface}; color: ${colors.text}; border-color: ${colors.line}; }
     .tecap-map-root .leaflet-control-zoom a:hover { background: ${colors.surfaceSoft}; color: ${colors.gold}; }
-    .tecap-map-root .leaflet-control-attribution { padding: 2px 6px; font-size: 10px; line-height: 1.3; margin: 0; background: ${colors.overlay}; color: ${colors.muted}; }
+    .tecap-map-root .leaflet-control-attribution { padding: 2px 6px; font-size: 11px; line-height: 1.3; margin: 0; background: ${colors.overlay}; color: ${colors.muted}; }
     .tecap-map-root .leaflet-control-attribution a { color: ${colors.pink}; text-decoration: none; }
     .tecap-map-root .leaflet-tooltip { position: absolute; padding: 6px 8px; border-radius: 6px; font-size: 11px; white-space: nowrap; user-select: none; pointer-events: none; background: ${colors.surface}; border: 1px solid ${colors.pink}; color: ${colors.text}; box-shadow: 0 0 16px ${colors.pinkGlow}; }
     .tecap-map-root .leaflet-tooltip-top { margin-top: -6px; }
     .tecap-map-root .leaflet-tooltip-top:before { content: ""; position: absolute; left: 50%; margin-left: -6px; bottom: 0; margin-bottom: -12px; border: 6px solid transparent; border-top-color: ${colors.pink}; }
     .tecap-leaflet-marker { background: transparent; border: 0; }
     .tecap-marker-shell { width: 46px; height: 46px; border-radius: 24px; display: grid; place-items: center; position: relative; box-sizing: border-box; font-size: 17px; color: ${colors.text}; font-weight: 900; border: 2px solid ${colors.text}; background: ${colors.pink}; box-shadow: 0 0 10px ${colors.pink}, 0 0 25px ${colors.pinkGlow}; }
-    .tecap-marker-shell.tecap-marker-gold { background: ${colors.gold}; color: ${colors.ivoryText}; border-color: ${colors.text}; box-shadow: 0 0 10px ${colors.gold}, 0 0 25px ${colors.goldGlow}; }
+    .tecap-marker-shell.tecap-marker-gold { background: ${colors.gold}; color: ${colors.onGold}; border-color: ${colors.text}; box-shadow: 0 0 10px ${colors.gold}, 0 0 25px ${colors.goldGlow}; }
     .tecap-marker-shell.tecap-marker-magenta { background: ${colors.magenta}; border-color: ${colors.text}; }
-    .tecap-marker-count { position: absolute; right: -9px; top: -9px; min-width: 19px; height: 19px; padding: 0 4px; display: grid; place-items: center; border-radius: 12px; box-sizing: border-box; background: ${colors.canvas}; border: 1px solid ${colors.text}; color: ${colors.text}; font-size: 9px; }
+    .tecap-marker-count { position: absolute; right: -9px; top: -9px; min-width: 19px; height: 19px; padding: 0 4px; display: grid; place-items: center; border-radius: 12px; box-sizing: border-box; background: ${colors.canvas}; border: 1px solid ${colors.text}; color: ${colors.text}; font-size: 11px; }
   `;
   document.head.appendChild(style);
 }
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.overlay,
-    borderColor: colors.goldHot,
+    borderColor: colors.gold,
     borderWidth: 1,
     ...glow.gold,
   },

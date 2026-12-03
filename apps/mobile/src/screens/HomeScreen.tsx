@@ -26,7 +26,7 @@ import {
 import { useDiscoverProfiles, useMapPois, useNotifications } from '../hooks';
 import { demoPhotos, demoProfiles, type DemoProfile } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToDiscover, goToOutings } from '../navigation/routes';
+import { goToDiscover, goToOutings, navigateToTab, TAB_ROUTES } from '../navigation/routes';
 import { pilotZoneNames } from '../lib/zones';
 import { colors, gradients, glow, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
@@ -202,28 +202,16 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
       onPress: () => goToOutings(navigation, 'Map'),
     },
     {
-      title: 'Lieu',
-      icon: 'location-outline',
-      image: demoPhotos.night,
-      onPress: () => goToOutings(navigation, 'VenueDetail'),
-    },
-    {
       title: 'Statut',
       icon: 'moon-outline',
       image: demoPhotos.manon,
       onPress: () => goToOutings(navigation, 'EveningStatus'),
     },
     {
-      title: 'Amis',
-      icon: 'people-outline',
+      title: 'Sécurité',
+      icon: 'shield-checkmark-outline',
       image: demoPhotos.friends,
-      onPress: () => goToOutings(navigation, 'Friends'),
-    },
-    {
-      title: 'Crew',
-      icon: 'people-circle-outline',
-      image: demoPhotos.friends,
-      onPress: () => goToOutings(navigation, 'Crew'),
+      onPress: () => navigateToTab(navigation, TAB_ROUTES.profile, 'Safety'),
     },
     {
       title: 'Mes likes',
@@ -254,7 +242,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
         />
         <LinearGradient
           pointerEvents='none'
-          colors={['rgba(5,5,5,0.10)', 'rgba(5,5,5,0.28)', colors.canvas]}
+          colors={gradients.heroShade}
           locations={[0, 0.48, 1]}
           start={{ x: 0.2, y: 0 }}
           end={{ x: 0.8, y: 1 }}
@@ -564,7 +552,7 @@ function FeatureTile({
         {texture === 'map' && <MapTileTexture />}
         {!gold && (
           <LinearGradient
-            colors={['rgba(0,0,0,0.10)', 'rgba(0,0,0,0.78)']}
+            colors={gradients.tileShade}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
             style={StyleSheet.absoluteFillObject}
@@ -653,7 +641,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     borderWidth: 1,
     borderColor: colors.lineBright,
-    backgroundColor: 'rgba(10,10,10,0.62)',
+    backgroundColor: colors.scrimStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -752,12 +740,12 @@ const styles = StyleSheet.create({
   statusDivider: {
     width: 1,
     height: 43,
-    backgroundColor: 'rgba(255,255,255,0.58)',
+    backgroundColor: colors.muted,
     marginHorizontal: 9,
   },
   statusCopy: { flex: 1, minWidth: 0, paddingRight: 5 },
   statusTitle: { color: colors.text, fontSize: 17, lineHeight: 21, fontWeight: '900' },
-  statusSub: { color: 'rgba(255,255,255,0.88)', fontSize: 13, lineHeight: 17, marginTop: 3 },
+  statusSub: { color: colors.onAccent, fontSize: 13, lineHeight: 17, marginTop: 3 },
   plusCircle: {
     width: 38,
     height: 38,
@@ -784,7 +772,7 @@ const styles = StyleSheet.create({
     width: 49,
     height: 27,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: colors.line,
     justifyContent: 'center',
     padding: 3,
   },
@@ -842,7 +830,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceStrong,
     overflow: 'hidden',
   },
-  mapRoad: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 4 },
+  mapRoad: { position: 'absolute', backgroundColor: colors.line, borderRadius: 4 },
   mapRoadOne: { width: '130%', height: 5, left: -8, top: '35%', transform: [{ rotate: '-18deg' }] },
   mapRoadTwo: { width: '140%', height: 3, left: -10, top: '68%', transform: [{ rotate: '15deg' }] },
   mapRoadThree: {

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
+import { Pill, PrimaryButton, SecondaryButton } from '../components/ui';
 import { EmptyState } from '../components/StateViews';
 import { useSendCatchRequest } from '../hooks';
 import { demoProfiles } from '../lib/demo';
@@ -148,32 +149,26 @@ export function InvitationFlowScreen({
       <Text style={styles.section}>Une idée de sortie</Text>
       <View style={styles.chips} accessibilityRole='radiogroup'>
         {INTENTS.map((item) => (
-          <Pressable
+          <Pill
             key={item}
+            role='radio'
+            label={INTENT_LABELS[item]}
+            selected={intent === item}
             onPress={() => setIntent(item)}
-            accessibilityRole='radio'
-            accessibilityState={{ selected: intent === item }}
-            style={[styles.chip, intent === item && styles.chipOn]}
-          >
-            <Text style={[styles.chipText, intent === item && styles.chipTextOn]}>
-              {INTENT_LABELS[item]}
-            </Text>
-          </Pressable>
+          />
         ))}
       </View>
 
       <Text style={styles.section}>Moment (facultatif)</Text>
       <View style={styles.chips}>
         {TIME_OPTIONS.map((item) => (
-          <Pressable
+          <Pill
             key={item}
+            role='radio'
+            label={item}
+            selected={timeOption === item}
             onPress={() => setTimeOption(timeOption === item ? null : item)}
-            accessibilityRole='radio'
-            accessibilityState={{ selected: timeOption === item }}
-            style={[styles.chip, timeOption === item && styles.chipOn]}
-          >
-            <Text style={[styles.chipText, timeOption === item && styles.chipTextOn]}>{item}</Text>
-          </Pressable>
+          />
         ))}
       </View>
 
@@ -213,17 +208,14 @@ export function InvitationFlowScreen({
         </Text>
       ) : null}
 
-      <Pressable
+      <PrimaryButton
+        label='Envoyer l’invitation'
+        busy={sending}
+        busyLabel='Envoi…'
         onPress={() => void send()}
-        disabled={sending}
-        accessibilityRole='button'
-        style={[styles.send, sending && styles.disabled]}
-      >
-        <Text style={styles.sendText}>{sending ? 'Envoi…' : 'Envoyer l’invitation'}</Text>
-      </Pressable>
-      <Pressable onPress={leave} accessibilityRole='button' style={styles.later}>
-        <Text style={styles.laterText}>Plus tard</Text>
-      </Pressable>
+        style={styles.send}
+      />
+      <SecondaryButton label='Plus tard' onPress={leave} style={styles.later} />
     </ScrollView>
   );
 }
@@ -253,18 +245,6 @@ const styles = StyleSheet.create({
   demo: { color: colors.goldLight, fontSize: 13, marginTop: 10 },
   section: { color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 20 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  chip: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
-  },
-  chipOn: { borderColor: colors.pink, backgroundColor: colors.pinkWash },
-  chipText: { color: colors.mutedStrong, fontSize: 15 },
-  chipTextOn: { color: colors.text, fontWeight: '800' },
   input: {
     minHeight: 48,
     marginTop: 10,
@@ -285,16 +265,6 @@ const styles = StyleSheet.create({
   },
   infoText: { color: colors.mutedStrong, fontSize: 14, lineHeight: 20 },
   error: { color: colors.danger, fontSize: 14, lineHeight: 20, marginTop: 14 },
-  send: {
-    minHeight: 52,
-    marginTop: 18,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendText: { color: colors.text, fontWeight: '900', fontSize: 16 },
-  disabled: { opacity: 0.6 },
-  later: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  laterText: { color: colors.mutedStrong, fontSize: 15 },
+  send: { marginTop: 18 },
+  later: { marginTop: 8 },
 });

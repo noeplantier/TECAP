@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { EveningStatusScreen } from '../src/screens/EveningStatusScreen';
 import { useAppStore } from '../src/state/useAppStore';
 

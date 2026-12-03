@@ -27,6 +27,8 @@ export const brand = {
   goldWhite: '#FED176',
   goldDeep: '#FED176',
   violetDeep: '#5B3A78',
+  /** Pink for filled buttons: white text on it reads at 4.9:1 (3.8:1 on the accent pink). */
+  pinkDeep: '#D6127F',
 } as const;
 
 export const status = {
@@ -68,15 +70,35 @@ export const colors = {
   pinkGlow: 'rgba(248,23,149,0.16)',
   goldWash: 'rgba(254,209,118,0.07)',
   goldGlow: 'rgba(254,209,118,0.14)',
+  /** Fill of primary pink buttons, with `onAccent` text. */
+  pinkAction: brand.pinkDeep,
+  onAccent: '#FFFFFF',
+  onGold: '#050505',
+  /** Darkens photos behind text, as the shop hero does. */
+  scrim: 'rgba(5,5,5,0.48)',
+  scrimStrong: 'rgba(5,5,5,0.66)',
+  /** Dark glass for floating surfaces; opaque enough to read when blur is unsupported. */
+  glass: background.glass,
+  violetWash: 'rgba(91,58,120,0.28)',
 } as const;
 
 export const spacing = { xs: 6, sm: 10, md: 14, lg: 20, xl: 28, xxl: 36 };
-export const radius = { sm: 10, md: 14, lg: 20, pill: 999 };
+/** `lg` for cards, `md` for inner tiles, `icon` for square icon tiles, `pill` for buttons. */
+export const radius = { sm: 10, icon: 13, md: 14, lg: 20, pill: 999 };
+/** Smallest touch target. */
+export const touch = { min: 44, button: 52 } as const;
+export const motion = { quick: 160, base: 220 } as const;
+/** One type scale, taken from the shop. Nothing in the app goes under 11 px. */
 export const typography = {
-  display: { fontSize: 32, lineHeight: 36, fontWeight: '900' as const },
-  title: { fontSize: 20, lineHeight: 24, fontWeight: '800' as const },
-  body: { fontSize: 13, lineHeight: 19 },
-  caption: { fontSize: 10, lineHeight: 14 },
+  display: { fontSize: 29, lineHeight: 33, fontWeight: '900' as const },
+  screenTitle: { fontSize: 27, lineHeight: 32, fontWeight: '900' as const },
+  title: { fontSize: 20, lineHeight: 25, fontWeight: '900' as const },
+  cardTitle: { fontSize: 16, lineHeight: 21, fontWeight: '900' as const },
+  button: { fontSize: 16, lineHeight: 21, fontWeight: '900' as const },
+  body: { fontSize: 14, lineHeight: 20 },
+  bodySmall: { fontSize: 13, lineHeight: 18 },
+  caption: { fontSize: 12, lineHeight: 16 },
+  eyebrow: { fontSize: 12, lineHeight: 16, letterSpacing: 1.1, fontWeight: '900' as const },
 };
 
 export const glow = {
@@ -94,11 +116,35 @@ export const glow = {
     shadowOffset: { width: 0, height: 3 },
     elevation: 2,
   },
+  /** The stronger halo of a selected shop tab. Reserved for what is selected or primary. */
+  pinkActive: {
+    shadowColor: brand.pink,
+    shadowOpacity: 0.65,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 9,
+  },
+  goldActive: {
+    shadowColor: brand.gold,
+    shadowOpacity: 0.55,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 9,
+  },
 } as const;
 
 export const gradients = {
-  primaryCta: ['rgba(248,23,149,0.94)', brand.pink, brand.pink],
+  // Deep pink: white words sit on it.
+  primaryCta: ['rgba(214,18,127,0.94)', brand.pinkDeep, brand.pinkDeep],
   premiumCta: ['rgba(254,209,118,0.94)', brand.gold, brand.gold],
   matchHalo: ['rgba(248,23,149,0.30)', 'rgba(248,23,149,0.10)', background.base],
   cardOverlay: ['rgba(0,0,0,0)', 'rgba(0,0,0,0.88)'],
+  /** Over the Home hero photo, ending on the page colour. */
+  heroShade: ['rgba(5,5,5,0.10)', 'rgba(5,5,5,0.28)', background.base],
+  /** Under the words of a picture tile. */
+  tileShade: ['rgba(0,0,0,0.10)', 'rgba(0,0,0,0.78)'],
+  /** Bottom of a full-bleed photo, so the words on it stay readable. */
+  photoFade: ['rgba(5,5,5,0)', 'rgba(5,5,5,0.55)', 'rgba(5,5,5,0.94)'],
+  /** Restrained violet accent behind a header or a celebration. */
+  violetAccent: ['rgba(91,58,120,0.42)', 'rgba(91,58,120,0)'],
 } as const;

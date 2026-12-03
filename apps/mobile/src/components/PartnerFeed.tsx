@@ -214,9 +214,9 @@ const styles = StyleSheet.create({
     minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.pink,
+    backgroundColor: colors.pinkAction,
   },
-  largeCtaText: { color: colors.text, fontSize: 16, fontWeight: '900' },
+  largeCtaText: { color: colors.onAccent, fontSize: 16, fontWeight: '900' },
   pressed: { opacity: 0.85 },
   empty: {
     gap: 6,

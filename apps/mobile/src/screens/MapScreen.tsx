@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
 import { NeonIcon } from '../components/NeonIcon';
+import { Pill, PrimaryButton, SecondaryButton } from '../components/ui';
 import { openPoi, PoiModal } from '../components/PoiModal';
 import { type MapMarker, MapCanvas } from '../components/MapCanvas';
 import { type TecapPoi } from '../lib/mapData';
@@ -234,15 +235,12 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
         contentContainerStyle={styles.filters}
       >
         {filters.map((item) => (
-          <Pressable
+          <Pill
             key={item.id}
+            label={item.label}
+            selected={filter === item.id}
             onPress={() => setFilter(item.id)}
-            style={[styles.filter, filter === item.id && styles.filterActive]}
-          >
-            <Text style={[styles.filterText, filter === item.id && styles.filterTextActive]}>
-              {item.label}
-            </Text>
-          </Pressable>
+          />
         ))}
       </ScrollView>
       {backendError && (
@@ -253,9 +251,7 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
               Impossible de charger les points d’intérêt ou les zones actives depuis le serveur.
             </Text>
           </View>
-          <Pressable onPress={retryBackendQueries} style={styles.retryButton}>
-            <Text style={styles.retryButtonText}>Réessayer</Text>
-          </Pressable>
+          <SecondaryButton tone='pink' label='Réessayer' onPress={retryBackendQueries} />
         </View>
       )}
       <MapCanvas
@@ -264,20 +260,16 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
         onMarkerPress={setSelectedPoi}
       />
       <View style={styles.mapActions}>
-        <Pressable
+        <PrimaryButton
+          label='T’as quoi de prévu ce soir ?'
           onPress={() => navigation.navigate('EveningStatus')}
-          style={[styles.primaryAction, glow.pink]}
-        >
-          <NeonIcon name='heart' size={16} tone='none' color={colors.text} />
-          <Text style={styles.primaryActionText}>T’AS QUOI DE PRÉVU CE SOIR ?</Text>
-        </Pressable>
-        <Pressable
+          icon={<NeonIcon name='heart' size={18} tone='none' color={colors.onAccent} />}
+        />
+        <SecondaryButton
+          tone='gold'
+          label='Qui sort ce soir ?'
           onPress={() => navigation.navigate('OutingsHome')}
-          style={styles.secondaryAction}
-        >
-          <NeonIcon name='location-outline' size={15} tone='gold' />
-          <Text style={styles.secondaryActionText}>QUI SORT CE SOIR ?</Text>
-        </Pressable>
+        />
       </View>
       <PoiModal poi={selectedPoi} onClose={() => setSelectedPoi(null)} onAction={openPoiAction} />
       <View style={styles.privacyCard}>
@@ -308,16 +300,19 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
             : 'La carte reste sur une zone publique tant que tu ne partages rien.'}
         </Text>
         <View style={styles.locationActions}>
-          <Pressable onPress={applyApproximateLocation} style={styles.locationButton}>
-            <Text style={styles.locationButtonText}>Utiliser ma position</Text>
-          </Pressable>
-          <Pressable onPress={chooseCity} style={styles.locationButtonSecondary}>
-            <Text style={styles.locationButtonSecondaryText}>Choisir ma ville</Text>
-          </Pressable>
+          <SecondaryButton
+            tone='gold'
+            label='Utiliser ma position'
+            onPress={() => void applyApproximateLocation()}
+          />
+          <SecondaryButton label='Choisir ma ville' onPress={chooseCity} />
           {locationConsent === 'granted' && (
-            <Pressable onPress={clearPrivateLocation} style={styles.locationButtonSecondary}>
-              <Text style={styles.locationButtonSecondaryText}>Supprimer</Text>
-            </Pressable>
+            <SecondaryButton
+              tone='danger'
+              label='Supprimer'
+              accessibilityLabel='Supprimer ma position'
+              onPress={() => void clearPrivateLocation()}
+            />
           )}
         </View>
       </View>
@@ -364,7 +359,7 @@ const styles = StyleSheet.create({
   peopleBadge: {
     width: 72,
     borderRadius: radius.md,
-    borderColor: colors.goldHot,
+    borderColor: colors.gold,
     borderWidth: 1,
     backgroundColor: colors.goldWash,
     padding: 9,
@@ -374,19 +369,6 @@ const styles = StyleSheet.create({
   peopleCount: { color: colors.goldLight, fontSize: 22, fontWeight: '900' },
   peopleLabel: { color: colors.mutedStrong, fontSize: 11, textAlign: 'center' },
   filters: { gap: 8, paddingBottom: 14 },
-  filter: {
-    minHeight: 44,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: colors.surface,
-  },
-  filterActive: { borderColor: colors.hotPink, backgroundColor: colors.pinkWash, ...glow.pink },
-  filterText: { color: colors.mutedStrong, fontSize: 12, fontWeight: '700' },
-  filterTextActive: { color: colors.text, fontWeight: '900' },
   errorCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -401,47 +383,7 @@ const styles = StyleSheet.create({
   errorCopy: { flex: 1 },
   errorTitle: { color: colors.text, fontSize: 12, fontWeight: '900' },
   errorBody: { color: colors.mutedStrong, fontSize: 12, lineHeight: 17, marginTop: 2 },
-  retryButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.pink,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    backgroundColor: colors.pinkWash,
-  },
-  retryButtonText: { color: colors.text, fontSize: 12, fontWeight: '900' },
   mapActions: { gap: 8, marginTop: 10 },
-  primaryAction: {
-    minHeight: 44,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 8,
-    alignItems: 'center',
-    paddingVertical: 15,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pinkElectric,
-  },
-  primaryActionText: { color: colors.text, fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
-  secondaryAction: {
-    minHeight: 44,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 7,
-    alignItems: 'center',
-    borderColor: colors.goldSoft,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingVertical: 11,
-    backgroundColor: colors.surface,
-  },
-  secondaryActionText: {
-    color: colors.goldLight,
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.7,
-  },
   privacyCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -477,24 +419,5 @@ const styles = StyleSheet.create({
   locationTitle: { color: colors.goldLight, fontSize: 12, fontWeight: '900' },
   locationBody: { color: colors.mutedStrong, fontSize: 12, lineHeight: 17, marginTop: 4 },
   locationActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  locationButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    backgroundColor: colors.gold,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  locationButtonText: { color: colors.ivoryText, fontSize: 12, fontWeight: '900' },
-  locationButtonSecondary: {
-    minHeight: 44,
-    justifyContent: 'center',
-    borderColor: colors.goldSoft,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  locationButtonSecondaryText: { color: colors.goldLight, fontSize: 12, fontWeight: '800' },
   note: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 18 },
 });

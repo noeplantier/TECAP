@@ -117,7 +117,7 @@ export function DeleteAccountSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.65)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrimStrong },
   sheet: {
     maxHeight: '90%',
     backgroundColor: colors.surfaceStrong,
@@ -149,7 +149,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 6,
   },
-  deleteText: { color: colors.ivoryText, fontWeight: '900', fontSize: 16 },
+  // Dark text: white on this red would only reach 3.1:1.
+  deleteText: { color: colors.canvas, fontWeight: '900', fontSize: 16 },
   disabled: { opacity: 0.4 },
   cancel: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   cancelText: { color: colors.text, fontWeight: '700', fontSize: 15 },

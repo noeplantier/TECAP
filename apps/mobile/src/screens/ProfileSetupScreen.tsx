@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     justifyContent: 'center',
   },
-  zoneOn: { backgroundColor: colors.pink, borderColor: colors.pink },
+  zoneOn: { backgroundColor: colors.pinkAction, borderColor: colors.pink },
   zoneText: { color: colors.mutedStrong, fontWeight: '700' },
   zoneTextOn: { color: colors.text },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginTop: 8 },

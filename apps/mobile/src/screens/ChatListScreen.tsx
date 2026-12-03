@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { BrandLogo } from '../components/BrandLogo';
-import { ErrorState, LoadingState } from '../components/StateViews';
+import { EmptyState, ErrorState, LoadingSkeleton, Pill } from '../components/ui';
 import { useConversations } from '../hooks';
 import { demoProfiles } from '../lib/demo';
 import {
@@ -122,7 +122,7 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
         </Text>
       </View>
       {isBackendEnabled && conversations.isLoading && !hasRows ? (
-        <LoadingState label='Chargement des conversations…' />
+        <LoadingSkeleton rows={5} label='Chargement des conversations…' />
       ) : isBackendEnabled && conversations.isError && !hasRows ? (
         <ErrorState
           error={conversations.error}
@@ -130,21 +130,12 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
           onRetry={() => void conversations.refetch()}
         />
       ) : !hasRows ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyIcon}>⌁</Text>
-          <Text style={styles.emptyTitle}>Pas encore de conversation</Text>
-          <Text style={styles.emptyBody}>
-            Les conversations apparaissent après un like réciproque. La soirée commence par une
-            rencontre.
-          </Text>
-          <Pressable
-            onPress={() => goToDiscover(navigation)}
-            accessibilityRole='button'
-            style={styles.primary}
-          >
-            <Text style={styles.primaryText}>Découvrir des profils</Text>
-          </Pressable>
-        </View>
+        <EmptyState
+          icon='⌁'
+          title='Pas encore de conversation'
+          body='Les conversations apparaissent après un like réciproque. La soirée commence par une rencontre.'
+          action={{ label: 'Découvrir des profils', onPress: () => goToDiscover(navigation) }}
+        />
       ) : (
         <>
           {isBackendEnabled && conversations.isError ? (
@@ -160,22 +151,16 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
           ) : null}
           <View style={styles.tabs} accessibilityRole='tablist'>
             {(['primary', 'general'] as const).map((key) => {
-              const on = tab === key;
               const tabUnread = unreadTotal(tabs[key]);
               return (
-                <Pressable
+                <Pill
                   key={key}
+                  role='tab'
+                  label={`${TAB_LABELS[key]} · ${tabs[key].length}${tabUnread > 0 ? ' ●' : ''}`}
+                  selected={tab === key}
                   onPress={() => setChosenTab(key)}
-                  accessibilityRole='tab'
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={`${TAB_LABELS[key]}, ${tabs[key].length} conversation${tabs[key].length > 1 ? 's' : ''}`}
                   testID={`inbox-tab-${key}`}
-                  style={[styles.tab, on && styles.tabOn]}
-                >
-                  <Text style={[styles.tabText, on && styles.tabTextOn]}>{TAB_LABELS[key]}</Text>
-                  <Text style={[styles.tabCount, on && styles.tabCountOn]}>{tabs[key].length}</Text>
-                  {tabUnread > 0 ? <View style={styles.tabDot} /> : null}
-                </Pressable>
+                />
               );
             })}
           </View>
@@ -189,7 +174,11 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
             <Pressable
               key={row.id}
               onPress={() => navigation.navigate('Conversation', { matchId: row.id })}
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+              style={({ pressed }) => [
+                styles.row,
+                row.unread > 0 && styles.rowUnread,
+                pressed && styles.rowPressed,
+              ]}
               accessibilityRole='button'
               accessibilityLabel={`${row.name}. ${
                 row.unread > 0
@@ -262,38 +251,21 @@ const styles = StyleSheet.create({
   header: { gap: 4, marginBottom: 14 },
   count: { color: colors.mutedStrong, fontSize: 13, fontWeight: '600' },
   title: { color: colors.text, fontSize: 30, fontWeight: '900' },
-  tabs: {
-    flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
-    marginBottom: 6,
-  },
-  tab: {
-    flex: 1,
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabOn: { borderBottomColor: colors.pink },
-  tabText: { color: colors.muted, fontSize: 15, fontWeight: '700' },
-  tabTextOn: { color: colors.text, fontWeight: '900' },
-  tabCount: { color: colors.muted, fontSize: 13 },
-  tabCountOn: { color: colors.mutedStrong },
-  tabDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.pink },
+  tabs: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
   tabHint: { color: colors.muted, fontSize: 12, lineHeight: 17, paddingVertical: 8 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingVertical: 12,
-    minHeight: 76,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
+    gap: spacing.md,
+    padding: spacing.sm,
+    minHeight: 80,
+    marginBottom: spacing.sm,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
   },
+  rowUnread: { borderColor: colors.pink, backgroundColor: colors.pinkWash },
   rowPressed: { backgroundColor: colors.surface },
   avatar: { width: 58, height: 58, borderRadius: 29 },
   copy: { flex: 1, gap: 4 },
@@ -310,7 +282,7 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     paddingHorizontal: 6,
-    backgroundColor: colors.pink,
+    backgroundColor: colors.pinkAction,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -325,34 +297,4 @@ const styles = StyleSheet.create({
   avatarInitial: { color: colors.text, fontSize: 22, fontWeight: '900' },
   staleBanner: { minHeight: 44, justifyContent: 'center', marginBottom: 6 },
   staleText: { color: colors.goldLight, fontSize: 13 },
-  empty: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 90,
-    paddingHorizontal: 20,
-  },
-  emptyIcon: { color: colors.pink, fontSize: 62 },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: 21,
-    fontWeight: '900',
-    textAlign: 'center',
-    marginTop: 15,
-  },
-  emptyBody: {
-    color: colors.muted,
-    fontSize: 13,
-    lineHeight: 19,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  primary: {
-    backgroundColor: colors.pink,
-    borderRadius: radius.pill,
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 22,
-    marginTop: 19,
-  },
-  primaryText: { color: colors.text, fontWeight: '900', fontSize: 16 },
 });

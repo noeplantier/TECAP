@@ -196,7 +196,7 @@ function Option({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrimStrong },
   sheet: {
     maxHeight: '85%',
     backgroundColor: colors.surfaceStrong,

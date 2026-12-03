@@ -7,7 +7,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isBackendEnabled } from '../lib/runtime';
 import { useUnreadMessageCount, useUnreadRealtime } from '../hooks';
@@ -69,6 +69,8 @@ export function TecapFloatingTabBar({
   navigation: TabBarNavigation;
 }) {
   const insets = useSafeAreaInsets();
+  // On narrow phones the dock hugs the edges so no label is cut.
+  const narrow = useWindowDimensions().width < 360;
   const [discoverBlinkSignal, setDiscoverBlinkSignal] = useState(0);
   const localUnread = useAppStore(
     (appState) =>
@@ -84,7 +86,13 @@ export function TecapFloatingTabBar({
   const nestedName = nested?.routes[nested.index ?? nested.routes.length - 1]?.name;
   if (focusedRoute?.name === 'MessagesTab' && nestedName === 'Conversation') return null;
   return (
-    <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <View
+      style={[
+        styles.dock,
+        narrow && styles.dockNarrow,
+        { paddingBottom: Math.max(insets.bottom, 8) },
+      ]}
+    >
       <View style={styles.capsule} accessibilityRole='tablist'>
         {state.routes.map((route) => {
           const active = state.routes[state.index]?.name === route.name;
@@ -192,6 +200,7 @@ function DiscoverEyeIcon({
 
 const styles = StyleSheet.create({
   dock: { paddingHorizontal: 14, paddingTop: 6, backgroundColor: 'transparent' },
+  dockNarrow: { paddingHorizontal: 4 },
   capsule: {
     minHeight: 60,
     flexDirection: 'row',
@@ -237,7 +246,7 @@ const styles = StyleSheet.create({
     minWidth: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: colors.pink,
+    backgroundColor: colors.pinkAction,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,

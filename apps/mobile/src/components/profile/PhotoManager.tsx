@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../../theme';
 
-export type ManagedPhoto = { path: string; url?: string; isMain: boolean };
+export type ManagedPhoto = { path: string; url?: string; isMain: boolean; caption?: string };
 
 /**
  * The photo gallery: the main photo (shown first in Découvrir and in chats) and up to six photos

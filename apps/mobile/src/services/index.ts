@@ -18,3 +18,4 @@ export * from './notifications';
 export * from './entitlements';
 export * from './waitlist';
 export * from './partner';
+export * from './profileDetails';

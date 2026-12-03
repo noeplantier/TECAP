@@ -10,19 +10,32 @@ export type OwnProfile = {
   birth_date: string;
   gender: string | null;
   avatar_path: string | null;
+  occupation?: string;
+  favorite_outing?: string | null;
+  interests?: string[];
+  favorite_places?: string[];
 };
 
 export type OwnProfileUpdate = Partial<
   Pick<
     OwnProfile,
-    'first_name' | 'city' | 'bio' | 'seeking' | 'discover_visible' | 'avatar_path'
+    | 'first_name'
+    | 'city'
+    | 'bio'
+    | 'seeking'
+    | 'discover_visible'
+    | 'avatar_path'
+    | 'occupation'
+    | 'favorite_outing'
+    | 'interests'
+    | 'favorite_places'
   > & {
     city_slug: string | null;
   }
 >;
 
 const OWN_PROFILE_SELECT =
-  'first_name, city, bio, seeking, discover_visible, birth_date, gender, avatar_path';
+  'first_name, city, bio, seeking, discover_visible, birth_date, gender, avatar_path, occupation, favorite_outing, interests, favorite_places';
 
 /** Returns null when the signed-in user has no profile yet (first sign-in). */
 export async function fetchOwnProfile(): Promise<OwnProfile | null> {

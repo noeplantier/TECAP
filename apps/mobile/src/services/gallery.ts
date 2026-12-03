@@ -16,16 +16,20 @@ export type GalleryPhoto = {
   /** Short-lived signed URL to display, absent when it could not be signed. */
   url?: string;
   isMain: boolean;
+  caption: string;
 };
 
 export type OwnGallery = { avatarPath: string | null; photos: GalleryPhoto[] };
 
-type PhotoRow = { object_path: string; sort_order: number };
+type PhotoRow = { object_path: string; sort_order: number; caption?: string | null };
+
+/** A photo of someone else's profile: what to show and the words that go with it. */
+export type ProfileGalleryPhoto = { url: string; caption: string };
 
 async function loadRows(userId: string): Promise<PhotoRow[]> {
   const { data, error } = await db()
     .from('profile_photos')
-    .select('object_path, sort_order')
+    .select('object_path, sort_order, caption')
     .eq('user_id', userId)
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: true });
@@ -60,6 +64,7 @@ export async function fetchOwnGallery(): Promise<OwnGallery> {
       path,
       url: isDirectPhotoUrl(path) ? path : signed.get(path),
       isMain: path === avatarPath,
+      caption: rows.find((row) => row.object_path === path)?.caption ?? '',
     })),
   };
 }
@@ -113,17 +118,38 @@ export async function removeGalleryPhoto(path: string): Promise<void> {
 }
 
 /** Another person's gallery, as far as row-level security lets this person see it. */
-export async function fetchProfileGallery(profileId: string): Promise<string[]> {
+export async function fetchProfileGallery(profileId: string): Promise<ProfileGalleryPhoto[]> {
   const { data, error } = await db()
     .from('profile_photos')
-    .select('object_path')
+    .select('object_path, caption')
     .eq('user_id', profileId)
     .order('sort_order', { ascending: true });
   if (error) throw error;
-  const paths = ((data ?? []) as Array<{ object_path: string }>).map((row) => row.object_path);
-  const signed = await signPhotoPaths(paths);
-  return paths.flatMap((path) => {
-    const url = isDirectPhotoUrl(path) ? path : signed.get(path);
-    return url ? [url] : [];
+  const rows = (data ?? []) as Array<{ object_path: string; caption?: string | null }>;
+  const signed = await signPhotoPaths(rows.map((row) => row.object_path));
+  return rows.flatMap((row) => {
+    const url = isDirectPhotoUrl(row.object_path) ? row.object_path : signed.get(row.object_path);
+    return url ? [{ url, caption: row.caption ?? '' }] : [];
   });
+}
+
+/**
+ * Saves the words under one of the person's own photos. A main photo that predates the gallery
+ * has no row yet: one is created for it.
+ */
+export async function setPhotoCaption(path: string, caption: string): Promise<void> {
+  const userId = await requireUserId();
+  const clean = caption.trim();
+  const { data, error } = await db()
+    .from('profile_photos')
+    .update({ caption: clean })
+    .eq('user_id', userId)
+    .eq('object_path', path)
+    .select('object_path');
+  if (error) throw error;
+  if (data?.length) return;
+  const { error: insertError } = await db()
+    .from('profile_photos')
+    .insert({ user_id: userId, object_path: path, sort_order: 0, caption: clean });
+  if (insertError) throw insertError;
 }

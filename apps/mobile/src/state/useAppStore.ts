@@ -118,6 +118,11 @@ type AppState = {
   profileBio: string;
   profileSeeking: string;
   profileGender: string;
+  profileOccupation: string;
+  profileFavoriteOuting: string;
+  profileInterests: string[];
+  profileFavoritePlaces: string[];
+  profilePhotoCaption: string;
   discoverVisible: boolean;
   isAuthenticated: boolean;
   hasAccepted18Plus: boolean;
@@ -152,6 +157,11 @@ type AppState = {
         | 'profileSeeking'
         | 'profileGender'
         | 'profilePhoto'
+        | 'profileOccupation'
+        | 'profileFavoriteOuting'
+        | 'profileInterests'
+        | 'profileFavoritePlaces'
+        | 'profilePhotoCaption'
         | 'city'
         | 'discoverVisible'
       >
@@ -197,6 +207,11 @@ const initialState = {
   profileBio: 'Architecture, surf et cuisine italienne face au coucher de soleil.',
   profileSeeking: 'both',
   profileGender: 'femme',
+  profileOccupation: '',
+  profileFavoriteOuting: '',
+  profileInterests: [] as string[],
+  profileFavoritePlaces: [] as string[],
+  profilePhotoCaption: '',
   discoverVisible: true,
   isAuthenticated: false,
   hasAccepted18Plus: false,

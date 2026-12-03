@@ -177,3 +177,54 @@ describe('account deletion', () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 });
+
+describe('photo captions', () => {
+  it("updates the caption of the person's own row only", async () => {
+    const { services, calls } = captionHarness([{ object_path: 'me/a.jpg' }]);
+    await services.setPhotoCaption('me/a.jpg', '  En mer ');
+    expect(calls).toContainEqual(['update', [{ caption: 'En mer' }]]);
+    expect(calls).toContainEqual(['eq', ['user_id', 'me']]);
+    expect(calls.some(([name]) => name === 'insert')).toBe(false);
+  });
+
+  it('creates the row for a main photo that predates the gallery', async () => {
+    const { services, calls } = captionHarness([]);
+    await services.setPhotoCaption('me/old.jpg', 'Ancienne');
+    expect(calls).toContainEqual([
+      'insert',
+      [{ user_id: 'me', object_path: 'me/old.jpg', sort_order: 0, caption: 'Ancienne' }],
+    ]);
+  });
+});
+
+function captionHarness(updated: unknown[]) {
+  jest.resetModules();
+  const calls: Array<[string, unknown[]]> = [];
+  const proxy: Record<string, unknown> = new Proxy(
+    {},
+    {
+      get(_t, prop: string) {
+        if (prop === 'then')
+          return (resolve: (v: unknown) => void) => resolve({ data: updated, error: null });
+        return (...args: unknown[]) => {
+          calls.push([prop, args]);
+          return proxy;
+        };
+      },
+    },
+  );
+  jest.doMock('../src/lib/runtime', () => ({ isBackendEnabled: true }));
+  jest.doMock('../src/lib/supabase', () => ({
+    supabase: {
+      auth: {
+        getSession: jest
+          .fn()
+          .mockResolvedValue({ data: { session: { user: { id: 'me' } } }, error: null }),
+      },
+      from: () => proxy,
+    },
+  }));
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const services = require('../src/services') as typeof import('../src/services');
+  return { services, calls };
+}

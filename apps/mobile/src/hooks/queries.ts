@@ -8,6 +8,8 @@ import {
   fetchOwnGallery,
   fetchProfileGallery,
   fetchEvents,
+  fetchMyVisitedPlaces,
+  fetchPublicProfileDetails,
   fetchLikeQuota,
   fetchHotspots,
   fetchLaunchAreas,
@@ -118,6 +120,15 @@ export const useProfileGallery = (profileId: string | undefined) =>
     enabled: Boolean(profileId),
     staleTime: 30 * 60_000,
   });
+
+export const usePublicProfileDetails = (profileId: string | undefined) =>
+  useBackendQuery(queryKeys.publicDetails(profileId), () => fetchPublicProfileDetails(profileId!), {
+    enabled: Boolean(profileId),
+    staleTime: 5 * 60_000,
+  });
+
+export const useVisitedPlaces = () =>
+  useBackendQuery(queryKeys.visitedPlaces, fetchMyVisitedPlaces, { staleTime: 5 * 60_000 });
 
 export const useBlockedProfiles = () =>
   useBackendQuery(queryKeys.blockedProfiles, fetchBlockedProfiles);

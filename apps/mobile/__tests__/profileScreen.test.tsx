@@ -12,6 +12,7 @@ const mock = {
   unblockProfile: jest.fn(),
   deleteOwnAccount: jest.fn(),
   fetchMyVenue: jest.fn(),
+  setPhotoCaption: jest.fn(),
 };
 jest.mock('../src/lib/runtime', () => ({
   isBackendEnabled: true,
@@ -28,6 +29,12 @@ jest.mock('../src/services', () => ({
   unblockProfile: (...a: unknown[]) => mock.unblockProfile(...a),
   deleteOwnAccount: (...a: unknown[]) => mock.deleteOwnAccount(...a),
   fetchMyVenue: (...a: unknown[]) => mock.fetchMyVenue(...a),
+  setPhotoCaption: (...a: unknown[]) => mock.setPhotoCaption(...a),
+  fetchLaunchAreas: () => Promise.resolve([]),
+  fetchPointsOfInterest: () =>
+    Promise.resolve([{ id: 'p', name: 'Le Chai', city_slug: 'saint-brieuc', category: 'bar' }]),
+  fetchHotspots: () => Promise.resolve([]),
+  fetchMyVisitedPlaces: () => Promise.resolve([]),
 }));
 jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual('react-native-reanimated/mock'),
@@ -74,6 +81,43 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
+});
+
+describe('ProfileScreen — richer profile', () => {
+  it('saves the new fields chosen in the form, and only those', async () => {
+    mock.updateOwnProfile.mockResolvedValue(profile);
+    renderProfile();
+    await openForm();
+    fireEvent.changeText(screen.getByLabelText('Dans la vie'), 'Architecte');
+    await chooseOption('edit-outing', 'Concert');
+    fireEvent.press(screen.getByTestId('edit-interests'));
+    fireEvent.press(screen.getByTestId('edit-interests-option-Surf'));
+    fireEvent.press(screen.getByTestId('edit-interests-done'));
+    fireEvent.press(await screen.findByTestId('edit-places'));
+    fireEvent.press(await screen.findByTestId('edit-places-option-Le Chai'));
+    fireEvent.press(screen.getByTestId('edit-places-done'));
+    fireEvent.press(screen.getByText('Enregistrer'));
+    await waitFor(() =>
+      expect(mock.updateOwnProfile).toHaveBeenCalledWith({
+        occupation: 'Architecte',
+        favorite_outing: 'Concert',
+        interests: ['Surf'],
+        favorite_places: ['Le Chai'],
+      }),
+    );
+  });
+
+  it('saves a photo caption for that photo', async () => {
+    mock.fetchOwnGallery.mockResolvedValue({
+      avatarPath: 'me/a.jpg',
+      photos: [{ path: 'me/a.jpg', url: 'https://x/a.jpg', isMain: true, caption: '' }],
+    });
+    mock.setPhotoCaption.mockResolvedValue(undefined);
+    renderProfile();
+    fireEvent.changeText(await screen.findByLabelText('Légende de la photo 1'), 'En mer');
+    fireEvent.press(screen.getByText('Enregistrer la légende'));
+    await waitFor(() => expect(mock.setPhotoCaption).toHaveBeenCalledWith('me/a.jpg', 'En mer'));
+  });
 });
 
 describe('ProfileScreen — TÉCAP PRO entry', () => {

@@ -7,6 +7,7 @@ import {
   deleteOwnAccount,
   removeGalleryPhoto,
   setMainPhoto,
+  setPhotoCaption,
   deletePrivateLocation,
   joinZoneWaitlist,
   markNotificationsRead,
@@ -70,6 +71,15 @@ export function useDeleteAllNotifications() {
   return useMutation({
     mutationFn: () => deleteAllNotifications(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+export function useSetPhotoCaption() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ path, caption }: { path: string; caption: string }) =>
+      setPhotoCaption(path, caption),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.ownGallery }),
   });
 }
 

@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 6,
   },
   bubbleMine: {
-    backgroundColor: colors.pink,
+    backgroundColor: colors.pinkAction,
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 6,
   },

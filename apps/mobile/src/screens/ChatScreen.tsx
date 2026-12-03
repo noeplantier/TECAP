@@ -16,6 +16,7 @@ import { Composer } from '../components/chat/Composer';
 import { InvitationCard, type InvitationAnswer } from '../components/chat/InvitationCard';
 import { MessageBubble } from '../components/chat/MessageBubble';
 import { SafetyMenu } from '../components/SafetyMenu';
+import { EmptyState } from '../components/ui';
 import { ErrorState, LoadingState } from '../components/StateViews';
 import {
   useAppActive,
@@ -243,17 +244,12 @@ function DemoChat({ navigation, matchId }: { navigation: Navigation; matchId?: s
   if (!selected || !profile)
     return (
       <Shell onBack={goBack}>
-        <View style={styles.center}>
-          <Text style={styles.emptyIcon}>♡</Text>
-          <Text style={styles.emptyTitle}>Tes matchs apparaîtront ici</Text>
-          <Text style={styles.emptyBody}>
-            Like un profil qui sort ce soir et démarre une conversation quand le like est
-            réciproque.
-          </Text>
-          <Pressable onPress={() => goToDiscover(navigation)} style={styles.primary}>
-            <Text style={styles.primaryText}>Découvrir des profils</Text>
-          </Pressable>
-        </View>
+        <EmptyState
+          icon='♡'
+          title='Tes matchs apparaîtront ici'
+          body='Like un profil qui sort ce soir et démarre une conversation quand le like est réciproque.'
+          action={{ label: 'Découvrir des profils', onPress: () => goToDiscover(navigation) }}
+        />
       </Shell>
     );
 
@@ -384,6 +380,8 @@ function ChatView(props: ChatViewProps) {
     <KeyboardAvoidingView
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      // The app reserves the notch above this screen: count it, or the keyboard hides the input.
+      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
     >
       <View style={styles.container}>
         <View style={styles.header}>
@@ -494,9 +492,8 @@ function ChatView(props: ChatViewProps) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: { flex: 1, backgroundColor: colors.canvas, paddingTop: 28 },
+  container: { flex: 1, backgroundColor: colors.canvas, paddingTop: spacing.sm },
   shellBody: { flex: 1, justifyContent: 'center' },
-  center: { alignItems: 'center', padding: spacing.xl, gap: 8 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -532,17 +529,17 @@ const styles = StyleSheet.create({
     marginBottom: 0,
     padding: 12,
     minHeight: 56,
-    borderColor: colors.pinkSoft,
+    borderColor: colors.gold,
     borderWidth: 1,
-    borderRadius: radius.md,
-    backgroundColor: colors.pinkWash,
+    borderRadius: radius.lg,
+    backgroundColor: colors.goldWash,
   },
   catchCardDisabled: { opacity: 0.6 },
-  catchIcon: { color: colors.pink, fontSize: 22, marginRight: 10 },
+  catchIcon: { color: colors.gold, fontSize: 22, marginRight: 10 },
   catchCopy: { flex: 1 },
   catchTitle: { color: colors.text, fontSize: 14, fontWeight: '900' },
   catchBody: { color: colors.mutedStrong, fontSize: 12, marginTop: 3 },
-  catchArrow: { color: colors.pink, fontSize: 24 },
+  catchArrow: { color: colors.gold, fontSize: 24 },
   banner: {
     minHeight: 44,
     justifyContent: 'center',
@@ -566,19 +563,6 @@ const styles = StyleSheet.create({
   matchCopy: { flex: 1 },
   matchTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
   matchBody: { color: colors.mutedStrong, fontSize: 13, marginTop: 3 },
-  emptyIcon: { color: colors.pink, fontSize: 64 },
-  emptyTitle: { color: colors.text, fontSize: 22, fontWeight: '900', textAlign: 'center' },
-  emptyBody: { color: colors.mutedStrong, fontSize: 15, lineHeight: 22, textAlign: 'center' },
-  primary: {
-    minHeight: 48,
-    backgroundColor: colors.pink,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 22,
-    marginTop: 12,
-  },
-  primaryText: { color: colors.text, fontWeight: '900', fontSize: 16 },
   link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   linkText: { color: colors.pinkLight, fontWeight: '700', fontSize: 15 },
 });

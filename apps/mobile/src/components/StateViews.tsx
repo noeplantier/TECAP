@@ -1,20 +1,40 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { describeError } from '../services/errors';
-import { colors, radius, spacing } from '../theme';
+import { colors, glow, radius, spacing, typography } from '../theme';
+import { PrimaryButton } from './ui/Button';
 
 type ActionProps = { label: string; onPress: () => void };
 
-function ActionButton({ label, onPress }: ActionProps) {
+/** The shop's square icon tile with its halo, then title, explanation and one action. */
+function StateCard({
+  icon,
+  title,
+  body,
+  action,
+  alert = false,
+}: {
+  icon: string;
+  title: string;
+  body?: string;
+  action?: ActionProps;
+  alert?: boolean;
+}) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole='button'
-      accessibilityLabel={label}
-      style={styles.action}
+    <View
+      style={styles.card}
+      accessibilityRole={alert ? 'alert' : undefined}
+      accessibilityLiveRegion={alert ? 'polite' : undefined}
     >
-      <Text style={styles.actionText}>{label}</Text>
-    </Pressable>
+      <View style={styles.iconTile}>
+        <Text style={styles.icon}>{icon}</Text>
+      </View>
+      <Text style={styles.title}>{title}</Text>
+      {body ? <Text style={styles.body}>{body}</Text> : null}
+      {action ? (
+        <PrimaryButton label={action.label} onPress={action.onPress} style={styles.action} />
+      ) : null}
+    </View>
   );
 }
 
@@ -39,12 +59,13 @@ export function ErrorState({
 }) {
   const described = describeError(error);
   return (
-    <View style={styles.box} accessibilityRole='alert' accessibilityLiveRegion='polite'>
-      <Text style={styles.icon}>!</Text>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.body}>{described.message}</Text>
-      {onRetry && described.retryable ? <ActionButton label='Réessayer' onPress={onRetry} /> : null}
-    </View>
+    <StateCard
+      alert
+      icon='!'
+      title={title}
+      body={described.message}
+      action={onRetry && described.retryable ? { label: 'Réessayer', onPress: onRetry } : undefined}
+    />
   );
 }
 
@@ -59,14 +80,7 @@ export function EmptyState({
   body?: string;
   action?: ActionProps;
 }) {
-  return (
-    <View style={styles.box}>
-      <Text style={styles.icon}>{icon}</Text>
-      <Text style={styles.title}>{title}</Text>
-      {body ? <Text style={styles.body}>{body}</Text> : null}
-      {action ? <ActionButton label={action.label} onPress={action.onPress} /> : null}
-    </View>
-  );
+  return <StateCard icon={icon} title={title} body={body} action={action} />;
 }
 
 type QueryLike = {
@@ -112,24 +126,28 @@ export function QueryBoundary({
 }
 
 const styles = StyleSheet.create({
-  box: {
+  box: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, padding: spacing.xl },
+  card: {
     alignItems: 'center',
-    justifyContent: 'center',
     gap: spacing.sm,
     padding: spacing.xl,
+    marginVertical: spacing.sm,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
   },
-  icon: { color: colors.pinkLight, fontSize: 28, fontWeight: '900' },
-  title: { color: colors.text, fontSize: 17, fontWeight: '800', textAlign: 'center' },
-  body: { color: colors.mutedStrong, fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  action: {
-    minHeight: 44,
-    minWidth: 44,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pink,
+  iconTile: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.icon,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: spacing.xs,
+    backgroundColor: colors.surfaceStrong,
+    ...glow.pink,
   },
-  actionText: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  icon: { color: colors.pinkLight, fontSize: 24, fontWeight: '900' },
+  title: { ...typography.cardTitle, color: colors.text, textAlign: 'center' },
+  body: { ...typography.body, color: colors.mutedStrong, textAlign: 'center' },
+  action: { alignSelf: 'stretch', marginTop: spacing.xs },
 });

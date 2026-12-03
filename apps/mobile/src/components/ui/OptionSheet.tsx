@@ -1,12 +1,9 @@
 import { type ReactNode } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { colors } from '../../theme';
+import { blur } from './tones';
 import { useEntrance } from './useEntrance';
-
-const blurStyle = (
-  Platform.OS === 'web' ? { backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } : {}
-) as object;
 
 /**
  * The panel every dropdown opens: slides up from the bottom over a dimmed backdrop, scrolls when
@@ -34,7 +31,7 @@ export function OptionSheet({
       <View style={styles.root} testID={testID}>
         <Animated.View style={[StyleSheet.absoluteFill, backdropStyle]}>
           <Pressable
-            style={[StyleSheet.absoluteFill, styles.backdrop, blurStyle]}
+            style={[StyleSheet.absoluteFill, styles.backdrop, blur(6)]}
             onPress={onClose}
             accessibilityRole='button'
             accessibilityLabel='Fermer la liste'
@@ -70,7 +67,7 @@ export function OptionSheet({
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
-  backdrop: { backgroundColor: 'rgba(0,0,0,0.58)' },
+  backdrop: { backgroundColor: colors.scrimStrong },
   sheet: {
     width: '100%',
     maxWidth: 520,

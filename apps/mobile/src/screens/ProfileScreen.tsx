@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
     paddingBottom: 112,
     gap: 14,
   },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   brandHeader: { alignItems: 'center', gap: 2 },
   context: { color: colors.pinkLight, fontSize: 12, letterSpacing: 0.8, fontWeight: '700' },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },

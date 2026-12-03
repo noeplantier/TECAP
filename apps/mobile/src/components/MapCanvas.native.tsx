@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   map: { flex: 1 },
   mapOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5,3,8,0.08)',
+    backgroundColor: colors.pinkWash,
   },
   marker: {
     minWidth: 42,

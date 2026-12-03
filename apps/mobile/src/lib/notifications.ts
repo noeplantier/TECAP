@@ -1,3 +1,4 @@
+import { brand } from '../theme';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { registerPushToken } from '../services';
@@ -27,7 +28,7 @@ export async function configureNotifications() {
       name: 'TÉCAP',
       importance: Notifications.AndroidImportance.DEFAULT,
       vibrationPattern: [0, 180, 100, 180],
-      lightColor: '#FF2BAA',
+      lightColor: brand.pink,
     });
   }
 }

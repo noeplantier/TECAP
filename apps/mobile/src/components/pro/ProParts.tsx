@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   primary: {
     minHeight: 52,
     borderRadius: radius.pill,
-    backgroundColor: colors.pink,
+    backgroundColor: colors.pinkAction,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,

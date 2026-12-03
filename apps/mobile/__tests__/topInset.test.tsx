@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import { TopInset } from '../src/components/DemoBanner';
+import { TopInset } from '../src/components/TopInset';
 
 const mockInsets = { top: 47, bottom: 34, left: 0, right: 0 };
 jest.mock('react-native-safe-area-context', () => ({
@@ -11,16 +11,14 @@ describe('TopInset', () => {
     mockInsets.top = 47;
   });
 
-  it('reserves the notch height when the demo banner does not', () => {
-    render(<TopInset visible />);
+  it('reserves the notch height', () => {
+    render(<TopInset />);
     expect(screen.getByTestId('top-inset').props.style).toMatchObject({ height: 47 });
   });
 
-  it('adds nothing in demo mode or on a device without an inset', () => {
-    render(<TopInset visible={false} />);
-    expect(screen.queryByTestId('top-inset')).toBeNull();
+  it('adds nothing on a device without an inset', () => {
     mockInsets.top = 0;
-    render(<TopInset visible />);
+    render(<TopInset />);
     expect(screen.queryByTestId('top-inset')).toBeNull();
   });
 });

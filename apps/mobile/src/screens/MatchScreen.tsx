@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -10,12 +11,14 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { Card, PrimaryButton, SecondaryButton } from '../components/ui';
 import { demoPhotos, demoProfiles } from '../lib/demo';
+import { tapFeedback } from '../lib/haptics';
 import { isBackendEnabled } from '../lib/runtime';
 import { usePhotoUrl, useSelfSummary } from '../hooks';
 import { goToMessages } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
-import { colors, glow, radius, spacing } from '../theme';
+import { colors, glow, gradients, spacing, typography } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
 import { NeonIcon, type NeonIconTone } from '../components/NeonIcon';
 
@@ -30,19 +33,18 @@ type MatchParams = {
 };
 type MatchRoute = { params?: MatchParams };
 
+/** One short burst when the screen opens; nothing keeps moving afterwards. */
+const BURST_MS = 650;
 const celebration = [
-  { angle: -2.75, tone: 'pink' as const, icon: 'heart' as const },
-  { angle: -2.1, tone: 'gold' as const, icon: 'sparkles' as const },
-  { angle: -1.45, tone: 'pink' as const, icon: 'heart' as const },
-  { angle: -0.7, tone: 'gold' as const, icon: 'star' as const },
-  { angle: 0.05, tone: 'pink' as const, icon: 'heart' as const },
-  { angle: 0.75, tone: 'gold' as const, icon: 'sparkles' as const },
-  { angle: 1.45, tone: 'pink' as const, icon: 'heart' as const },
-  { angle: 2.15, tone: 'gold' as const, icon: 'star' as const },
+  { angle: -2.6, tone: 'pink' as const, icon: 'heart' as const },
+  { angle: -1.9, tone: 'gold' as const, icon: 'sparkles' as const },
+  { angle: -1.25, tone: 'pink' as const, icon: 'heart' as const },
+  { angle: -0.55, tone: 'gold' as const, icon: 'star' as const },
+  { angle: 0.4, tone: 'pink' as const, icon: 'heart' as const },
+  { angle: 2.7, tone: 'gold' as const, icon: 'sparkles' as const },
 ];
 
 export function MatchScreen({ navigation, route }: { navigation: Navigation; route?: MatchRoute }) {
-  const city = useAppStore((state) => state.city);
   const demoName = useAppStore((state) => state.profileFirstName);
   const selfProfileQuery = useSelfSummary();
   const selfRemotePhoto = usePhotoUrl(selfProfileQuery.data?.avatar_path);
@@ -57,7 +59,13 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
     .slice(0, 1)
     .toUpperCase();
   const matchedInitial = matchedName.slice(0, 1).toUpperCase();
-  const venue = route?.params?.venue ?? demoMatched?.venue ?? city;
+  // Only what was really shared: no plan is ever assumed for either of them.
+  const sharedPlan = [
+    route?.params?.status ?? demoMatched?.status,
+    route?.params?.venue ?? demoMatched?.venue,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const matchId = route?.params?.matchId ?? (demoMatched ? `match-${demoMatched.id}` : undefined);
 
   const pulse = useSharedValue(0.86);
@@ -66,13 +74,17 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
   const reduceMotion = useReducedMotion();
   // One short pulse when the screen opens, then still: no permanent animation.
   useEffect(() => {
+    tapFeedback('success');
+  }, []);
+
+  useEffect(() => {
     if (reduceMotion) {
       pulse.value = 1;
       return;
     }
     pulse.value = withSequence(
-      withTiming(1.12, { duration: 320 }),
-      withTiming(1, { duration: 320 }),
+      withTiming(1.12, { duration: 220 }),
+      withTiming(1, { duration: 220 }),
     );
     return () => cancelAnimation(pulse);
   }, [pulse, reduceMotion]);
@@ -87,6 +99,7 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
 
   return (
     <View style={styles.container}>
+      <LinearGradient pointerEvents='none' colors={gradients.violetAccent} style={styles.halo} />
       <View style={styles.header}>
         <Pressable
           onPress={() => navigation.navigate('DiscoverHome')}
@@ -97,65 +110,56 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
           <NeonIcon name='arrow-back' size={24} tone='none' color={colors.text} />
         </Pressable>
         <BrandLogo size='small' />
-        <NeonIcon name='heart' size={22} tone='pink' />
+        <View style={styles.back} />
       </View>
       <View style={styles.content}>
-        <View style={styles.celebrationStage}>
+        <View style={styles.faces}>
           {reduceMotion
             ? null
             : celebration.map((particle, index) => (
                 <MatchSpark key={`${particle.icon}-${index}`} {...particle} index={index} />
               ))}
-          <View style={styles.faces}>
-            {selfPhoto ? (
-              <Image source={{ uri: selfPhoto }} style={[styles.faceImage, styles.faceOne]} />
-            ) : (
-              <View style={[styles.faceImage, styles.faceOne, styles.faceFallback]}>
-                <Text style={styles.faceInitial}>{selfInitial}</Text>
-              </View>
-            )}
-            {matchedPhoto ? (
-              <Image source={{ uri: matchedPhoto }} style={[styles.faceImage, styles.faceTwo]} />
-            ) : (
-              <View style={[styles.faceImage, styles.faceTwo, styles.faceFallback]}>
-                <Text style={styles.faceInitial}>{matchedInitial}</Text>
-              </View>
-            )}
-            <Animated.View style={[styles.heartBadge, glow.pink, pulseStyle]}>
-              <NeonIcon name='heart' size={25} color={colors.text} tone='pink' />
-            </Animated.View>
-          </View>
+          {selfPhoto ? (
+            <Image source={{ uri: selfPhoto }} style={[styles.faceImage, styles.faceOne]} />
+          ) : (
+            <View style={[styles.faceImage, styles.faceOne, styles.faceFallback]}>
+              <Text style={styles.faceInitial}>{selfInitial}</Text>
+            </View>
+          )}
+          {matchedPhoto ? (
+            <Image source={{ uri: matchedPhoto }} style={[styles.faceImage, styles.faceTwo]} />
+          ) : (
+            <View style={[styles.faceImage, styles.faceTwo, styles.faceFallback]}>
+              <Text style={styles.faceInitial}>{matchedInitial}</Text>
+            </View>
+          )}
+          <Animated.View style={[styles.heartBadge, glow.pinkActive, pulseStyle]}>
+            <NeonIcon name='heart' size={24} tone='none' color={colors.onAccent} />
+          </Animated.View>
         </View>
-        <View style={styles.congratsPill}>
-          <NeonIcon name='sparkles' size={14} tone='gold' />
-          <Text style={styles.congrats}>Bravo, {matchedName} t’a aussi liké·e !</Text>
-          <NeonIcon name='sparkles' size={14} tone='gold' />
+        <Text style={styles.title} accessibilityRole='header'>
+          C’est un match !
+        </Text>
+        <Text style={styles.subtitle}>{matchedName} t’a aussi liké·e. À toi d’écrire.</Text>
+        {sharedPlan ? (
+          <Card tone='gold' style={styles.planCard} testID='match-plan'>
+            <Text style={styles.planKicker}>CE SOIR, {matchedName.toLocaleUpperCase('fr-FR')}</Text>
+            <Text style={styles.plan}>{sharedPlan}</Text>
+          </Card>
+        ) : null}
+        <View style={styles.actions}>
+          <PrimaryButton
+            label='Envoyer un message'
+            onPress={openChat}
+            icon={
+              <NeonIcon name='chatbubble-ellipses' size={19} tone='none' color={colors.onAccent} />
+            }
+          />
+          <SecondaryButton
+            label='Continuer à swiper'
+            onPress={() => navigation.navigate('DiscoverHome')}
+          />
         </View>
-        <Text style={styles.kicker}>LA SOIRÉE PREND UNE AUTRE TOURNURE</Text>
-        <Text style={styles.title}>C’est un match !</Text>
-        <Text style={styles.subtitle}>Vous vous plaisez. À vous de lancer la conversation.</Text>
-        <View style={styles.planRow}>
-          <NeonIcon name='location' size={16} tone='pink' />
-          <Text style={styles.plan}>
-            {route?.params?.status ?? 'Vous sortez tous les deux ce soir'} · {venue}
-          </Text>
-        </View>
-        <Pressable
-          onPress={openChat}
-          style={({ pressed }) => [styles.primary, glow.pink, pressed && styles.pressed]}
-          accessibilityRole='button'
-        >
-          <NeonIcon name='chatbubble-ellipses' size={19} tone='none' color={colors.text} />
-          <Text style={styles.primaryText}>Envoyer un message</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => navigation.navigate('DiscoverHome')}
-          style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
-          accessibilityRole='button'
-        >
-          <NeonIcon name='heart-outline' size={17} tone='pink' />
-          <Text style={styles.secondaryText}>Continuer à swiper</Text>
-        </Pressable>
       </View>
     </View>
   );
@@ -174,7 +178,7 @@ function MatchSpark({
 }) {
   const progress = useSharedValue(0);
   const style = useAnimatedStyle(() => {
-    const distance = 52 + index * 2;
+    const distance = 74 + index * 4;
     return {
       opacity: 1 - progress.value,
       transform: [
@@ -187,8 +191,8 @@ function MatchSpark({
 
   useEffect(() => {
     progress.value = withDelay(
-      index * 45,
-      withTiming(1, { duration: 1050, easing: Easing.out(Easing.cubic) }),
+      index * 30,
+      withTiming(1, { duration: BURST_MS, easing: Easing.out(Easing.cubic) }),
     );
     return () => cancelAnimation(progress);
   }, [index, progress]);
@@ -201,19 +205,12 @@ function MatchSpark({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas, padding: spacing.lg, paddingTop: 28 },
+  container: { flex: 1, backgroundColor: colors.canvas, padding: spacing.lg },
+  halo: { position: 'absolute', top: 0, left: 0, right: 0, height: 360 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  content: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 50 },
-  celebrationStage: { width: '100%', height: 205, alignItems: 'center', justifyContent: 'center' },
-  faces: {
-    width: '100%',
-    height: 170,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 15,
-    position: 'relative',
-  },
+  content: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  faces: { width: '100%', height: 170, alignItems: 'center', justifyContent: 'center' },
   faceImage: { width: 122, height: 122, borderRadius: 61, borderWidth: 3, position: 'absolute' },
   faceFallback: {
     backgroundColor: colors.surfaceStrong,
@@ -221,73 +218,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   faceInitial: { color: colors.text, fontSize: 36, fontWeight: '900' },
-  faceOne: { borderColor: colors.pinkLight, left: '18%' },
+  faceOne: { borderColor: colors.pink, left: '18%' },
   faceTwo: { borderColor: colors.gold, right: '18%' },
   heartBadge: {
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: colors.pink,
-    borderColor: colors.pinkLight,
+    backgroundColor: colors.pinkAction,
+    borderColor: colors.pink,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
   },
   spark: { position: 'absolute', zIndex: 3 },
-  congratsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    borderWidth: 1,
-    borderColor: colors.gold,
-    backgroundColor: colors.goldWash,
-    borderRadius: radius.pill,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    marginBottom: 15,
-  },
-  congrats: { color: colors.goldLight, fontSize: 13, fontWeight: '900' },
-  kicker: { color: colors.pinkLight, fontSize: 12, letterSpacing: 1.7, marginBottom: 10 },
-  title: {
-    color: colors.text,
-    fontSize: 31,
-    fontWeight: '900',
-    textShadowColor: colors.pinkGlow,
-    textShadowRadius: 14,
-  },
-  subtitle: { color: colors.mutedStrong, fontSize: 15, marginTop: 9, textAlign: 'center' },
-  planRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 16,
-    marginBottom: 20,
-  },
-  plan: { color: colors.text, fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  primary: {
-    width: '100%',
-    borderRadius: radius.pill,
-    backgroundColor: colors.pink,
-    minHeight: 52,
-    padding: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 9,
-  },
-  primaryText: { color: colors.text, fontWeight: '900', fontSize: 16 },
-  secondary: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 8,
-    minHeight: 48,
-    padding: 16,
-  },
-  secondaryText: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  title: { ...typography.display, color: colors.text, textAlign: 'center' },
+  subtitle: { ...typography.body, color: colors.mutedStrong, textAlign: 'center' },
+  planCard: { alignSelf: 'stretch', alignItems: 'center', gap: spacing.xs },
+  planKicker: { ...typography.eyebrow, color: colors.gold },
+  plan: { color: colors.text, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  actions: { alignSelf: 'stretch', gap: spacing.sm, marginTop: spacing.md },
 });

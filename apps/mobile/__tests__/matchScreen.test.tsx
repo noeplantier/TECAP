@@ -49,3 +49,12 @@ describe('MatchScreen', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('DiscoverHome');
   });
 });
+
+describe('MatchScreen — no invented plan', () => {
+  it('shows the plan only when one was really shared', () => {
+    renderMatch({ matchId: 'm1', profileName: 'Léa', status: 'Concert', venue: 'La Passerelle' });
+    expect(screen.getByTestId('match-plan')).toBeTruthy();
+    expect(screen.getByText('Concert · La Passerelle')).toBeTruthy();
+    expect(screen.queryByText(/Vous sortez tous les deux/)).toBeNull();
+  });
+});

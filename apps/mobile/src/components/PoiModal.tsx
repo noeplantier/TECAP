@@ -2,7 +2,8 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { categoryLabels, poiPhotoForCategory, type TecapPoi } from '../lib/mapData';
 import { goToDiscover, goToOutings, type NavigationProp } from '../navigation/routes';
 import { colors, radius } from '../theme';
-import { CenteredModal } from './ui';
+import { PrimaryButton } from './ui/Button';
+import { CenteredModal } from './ui/CenteredModal';
 
 export function poiActionLabel(poi: TecapPoi): string {
   if (poi.action === 'event') return 'Voir l’événement';
@@ -88,14 +89,13 @@ export function PoiModal({
                 Zone agrégée : aucune position individuelle n’est affichée.
               </Text>
             ) : null}
-            <Pressable
+            <PrimaryButton
+              tone={gold ? 'gold' : 'pink'}
+              label={poiActionLabel(poi)}
               onPress={() => onAction(poi)}
-              accessibilityRole='button'
+              style={styles.cta}
               testID='poi-modal-action'
-              style={[styles.cta, gold ? styles.ctaGold : styles.ctaPink]}
-            >
-              <Text style={styles.ctaText}>{poiActionLabel(poi)}</Text>
-            </Pressable>
+            />
           </View>
         </ScrollView>
       ) : null}
@@ -115,7 +115,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   photoWrap: { height: 150, backgroundColor: colors.surfaceStrong },
   photo: { ...StyleSheet.absoluteFillObject },
-  photoShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.28)' },
+  photoShade: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.scrim },
   photoTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 12,
     fontWeight: '800',
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: colors.scrimStrong,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radius.pill,
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: colors.scrimStrong,
   },
   closeText: { color: colors.text, fontSize: 26, lineHeight: 28 },
   body: { padding: 20, gap: 4 },
@@ -168,14 +168,5 @@ const styles = StyleSheet.create({
   },
   description: { color: colors.mutedStrong, fontSize: 14, lineHeight: 21, marginTop: 14 },
   privacy: { color: colors.goldLight, fontSize: 12, lineHeight: 17, marginTop: 10 },
-  cta: {
-    minHeight: 52,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 18,
-  },
-  ctaPink: { backgroundColor: colors.pink },
-  ctaGold: { backgroundColor: colors.gold },
-  ctaText: { color: colors.text, fontSize: 16, fontWeight: '900' },
+  cta: { marginTop: 18 },
 });

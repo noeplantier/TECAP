@@ -143,7 +143,7 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
           <View style={styles.mapLabelRow}>
             <NeonIcon name='location-outline' size={14} tone='pink' />
             <Text style={styles.mapLabel}>
-              {isBackendEnabled ? 'CARTE' : 'CARTE · DÉMO'} · {city.toLocaleUpperCase('fr-FR')}
+              {isBackendEnabled ? 'CARTE' : 'DÉMO'} · {city.toLocaleUpperCase('fr-FR')}
             </Text>
           </View>
           <Text style={styles.mapTitle}>La carte du soir</Text>
@@ -305,7 +305,7 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
       )}
       <SecondaryButton
         tone='gold'
-        label='♛ Qui t’a liké·e'
+        label='♛ Tes likes réciproques'
         onPress={() => navigation.navigate('WhoLikedMe')}
       />
       <SectionTitle

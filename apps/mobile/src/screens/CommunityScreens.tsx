@@ -14,7 +14,6 @@ import { BrandLogo } from '../components/BrandLogo';
 import { demoPhotos, demoProfiles } from '../lib/demo';
 import {
   useDiscoverProfiles,
-  useEntitlements,
   useJoinWaitlist,
   useLaunchAreas,
   useOwnStatus,
@@ -25,7 +24,7 @@ import { ErrorState } from '../components/StateViews';
 import { describeError, type ZoneWaitlistStatus } from '../services';
 import { DEFAULT_ZONE, pilotZoneNames, PILOT_ZONES, type PilotZone } from '../lib/zones';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToDiscover, goToOutings, goToShop } from '../navigation/routes';
+import { goToDiscover, goToOutings } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, glow, radius, spacing } from '../theme';
 
@@ -43,38 +42,6 @@ function toCitySlug(name: string) {
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '') || 'saint-brieuc'
-  );
-}
-
-export function FriendsScreen({ navigation }: { navigation: Navigation }) {
-  return (
-    <ScrollView contentContainerStyle={styles.page}>
-      <Header eyebrow='AMIS · BIENTÔT' />
-      <View style={styles.soonBadge}>
-        <Text style={styles.soonBadgeText}>BIENTÔT DISPONIBLE</Text>
-      </View>
-      <Text style={styles.title}>Tes amis dans TÉCAP, sans suivi GPS.</Text>
-      <Text style={styles.sub}>
-        Le cercle d’amis arrive prochainement pour retrouver tes proches qui choisissent de partager
-        leur sortie du soir.
-      </Text>
-      <View style={styles.detailsCard}>
-        <Text style={styles.section}>En attendant</Text>
-        <Text style={styles.copy}>
-          Tu peux déjà publier ton intention de sortie, découvrir qui sort autour de toi et échanger
-          après un match.
-        </Text>
-      </View>
-      <Pressable
-        onPress={() => goToOutings(navigation, 'EveningStatus')}
-        style={[styles.primaryButton, glow.pink]}
-      >
-        <Text style={styles.primaryButtonText}>Publier mon plan ce soir</Text>
-      </Pressable>
-      <Pressable onPress={() => goToDiscover(navigation)} style={styles.outlineButton}>
-        <Text style={styles.outlineText}>Découvrir des profils</Text>
-      </Pressable>
-    </ScrollView>
   );
 }
 
@@ -213,134 +180,6 @@ export function VenueDetailScreen({
         label='Retour à Qui sort ce soir ?'
         onPress={() => goToOutings(navigation)}
       />
-    </ScrollView>
-  );
-}
-
-export function CrewScreen({ navigation }: { navigation: Navigation }) {
-  return (
-    <ScrollView contentContainerStyle={styles.page}>
-      <Header eyebrow='TÉCAP CREW · BIENTÔT' />
-      <View style={styles.soonBadge}>
-        <Text style={styles.soonBadgeText}>BIENTÔT DISPONIBLE</Text>
-      </View>
-      <Text style={styles.title}>Les sorties en groupe arrivent bientôt.</Text>
-      <Text style={styles.sub}>
-        Tu pourras bientôt monter un crew et proposer une sortie à plusieurs depuis cette section.
-      </Text>
-      <View style={styles.detailsCard}>
-        <Text style={styles.section}>Disponible dès maintenant</Text>
-        <Text style={styles.copy}>
-          Consulte la carte du soir, partage ton statut « Entre amis » et découvre les personnes qui
-          sortent dans ta ville.
-        </Text>
-      </View>
-      <Pressable
-        onPress={() => goToOutings(navigation, 'Map')}
-        style={[styles.primaryButton, glow.pink]}
-      >
-        <Text style={styles.primaryButtonText}>Ouvrir la carte du soir</Text>
-      </Pressable>
-      <Pressable onPress={() => goToOutings(navigation)} style={styles.textButton}>
-        <Text style={styles.textButtonLabel}>Retour à Qui sort ce soir ? ›</Text>
-      </Pressable>
-    </ScrollView>
-  );
-}
-
-export function WhoLikedMeScreen({ navigation }: { navigation: Navigation }) {
-  const [selected, setSelected] = useState(false);
-  const localPremium = useAppStore((state) => state.subscription === 'premium');
-  const entitlements = useEntitlements();
-  const premium = isBackendEnabled ? Boolean(entitlements.data?.premium) : localPremium;
-
-  if (isBackendEnabled) {
-    return (
-      <ScrollView contentContainerStyle={styles.page}>
-        <Header eyebrow='TES ADMIRATEURS' />
-        <View style={styles.soonBadge}>
-          <Text style={styles.soonBadgeText}>BIENTÔT DISPONIBLE</Text>
-        </View>
-        <Text style={styles.title}>
-          Découvre tes likes <Text style={styles.goldTitle}>dès l’ouverture de la vue.</Text>
-        </Text>
-        <Text style={styles.sub}>
-          La liste dédiée des likes reçus arrive prochainement. En attendant, chaque like réciproque
-          dans Découvrir crée immédiatement un match.
-        </Text>
-        <View style={styles.detailsCard}>
-          <Text style={styles.section}>
-            {premium ? 'Ton accès Premium est actif' : 'Découvrir ou passer Premium'}
-          </Text>
-          <Text style={styles.copy}>
-            {premium
-              ? 'Tu bénéficies déjà des likes illimités dans Découvrir.'
-              : 'Passe en Premium dans la Boutique pour profiter des likes illimités et des avantages à venir.'}
-          </Text>
-          <Pressable
-            onPress={() => (premium ? goToDiscover(navigation) : goToShop(navigation))}
-            style={[styles.primaryButton, styles.goldButton, glow.gold]}
-          >
-            <Text style={styles.primaryButtonText}>
-              {premium ? 'Ouvrir Découvrir' : 'Voir la Boutique Premium'}
-            </Text>
-          </Pressable>
-        </View>
-      </ScrollView>
-    );
-  }
-
-  return (
-    <ScrollView contentContainerStyle={styles.page}>
-      <Header eyebrow='TES ADMIRATEURS · DÉMO' />
-      <Text style={styles.title}>
-        Aperçu <Text style={styles.goldTitle}>Likes · Démo</Text>
-      </Text>
-      <Text style={styles.sub}>
-        Des personnes qui ont déjà envie de te découvrir (aperçu démo).
-      </Text>
-      <View style={styles.likesGrid}>
-        {demoProfiles.slice(0, 6).map((profile, index) => (
-          <Pressable
-            key={profile.id}
-            onPress={() => (premium ? setSelected(true) : goToShop(navigation))}
-            style={styles.likeTile}
-          >
-            <Image
-              source={{ uri: profile.photo }}
-              style={[styles.likeImage, !premium && styles.blurred]}
-              blurRadius={premium ? 0 : 18}
-            />
-            <View style={styles.likeShade} />
-            <Text style={styles.likeNumber}>{index === 0 && premium ? profile.name : '♡'}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <View style={styles.detailsCard}>
-        <Text style={styles.section}>
-          {premium ? 'Tes likes t’attendent' : 'Débloque tes likes en mode démo'}
-        </Text>
-        <Text style={styles.copy}>
-          {premium
-            ? 'Découvre leurs profils et commence la conversation.'
-            : 'Passe en Premium pour voir qui t’a liké, sans attendre le match.'}
-        </Text>
-        <Pressable
-          onPress={() => (premium ? setSelected(true) : goToShop(navigation))}
-          style={[styles.primaryButton, styles.goldButton, glow.gold]}
-        >
-          <Text style={styles.primaryButtonText}>
-            {premium ? 'Voir tous mes likes' : 'Voir les likes avec Premium'}
-          </Text>
-        </Pressable>
-      </View>
-      {selected && (
-        <View style={styles.privacy}>
-          <Text style={styles.privacyText}>
-            ✨ Mode démo : ouvre Découvrir pour retrouver ces profils.
-          </Text>
-        </View>
-      )}
     </ScrollView>
   );
 }
@@ -567,7 +406,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     justifyContent: 'center',
   },
-  zoneChipOn: { backgroundColor: colors.pink, borderColor: colors.pink },
+  zoneChipOn: { backgroundColor: colors.pinkAction, borderColor: colors.pink },
   zoneChipText: { color: colors.mutedStrong, fontWeight: '700', fontSize: 15 },
   zoneChipTextOn: { color: colors.text },
   page: {
@@ -584,45 +423,11 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   headerEyebrow: { color: colors.gold, fontSize: 11, letterSpacing: 1.1, fontWeight: '900' },
-  soonBadge: {
-    alignSelf: 'flex-start',
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.goldSoft,
-    backgroundColor: colors.goldWash,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    marginBottom: 8,
-  },
-  soonBadgeText: { color: colors.goldLight, fontSize: 12, fontWeight: '900', letterSpacing: 1 },
-  title: { color: colors.text, fontSize: 27, lineHeight: 33, fontWeight: '900', marginTop: 8 },
-  goldTitle: { color: colors.gold },
-  sub: { color: colors.mutedStrong, fontSize: 12, lineHeight: 18, marginTop: 7, marginBottom: 18 },
   section: { color: colors.text, fontSize: 15, fontWeight: '900', marginBottom: 11 },
   grow: { flex: 1 },
   name: { color: colors.text, fontSize: 12, fontWeight: '900' },
   copy: { color: colors.mutedStrong, fontSize: 12, lineHeight: 17, marginTop: 4 },
   caption: { color: colors.muted, fontSize: 11, marginTop: 4 },
-  privacy: {
-    backgroundColor: colors.surface,
-    borderColor: colors.goldSoft,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 13,
-    marginTop: 10,
-  },
-  privacyText: { color: colors.goldLight, fontSize: 12, lineHeight: 17 },
-  outlineButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    borderColor: colors.pink,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    padding: 14,
-    marginTop: 14,
-  },
-  outlineText: { color: colors.pinkLight, fontSize: 12, fontWeight: '900' },
   venueHero: {
     height: 205,
     overflow: 'hidden',
@@ -682,14 +487,13 @@ const styles = StyleSheet.create({
   primaryButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: colors.pink,
+    backgroundColor: colors.pinkAction,
     padding: 15,
     borderRadius: radius.pill,
     alignItems: 'center',
     marginTop: 14,
   },
   primaryButtonText: { color: colors.onAccent, fontSize: 12, fontWeight: '900' },
-  goldButton: { backgroundColor: colors.gold },
   textButton: {
     minHeight: 44,
     justifyContent: 'center',
@@ -716,29 +520,6 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     color: colors.text,
     fontSize: 12,
-  },
-  likesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginTop: 12 },
-  likeTile: {
-    width: '31.5%',
-    aspectRatio: 0.75,
-    overflow: 'hidden',
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderColor: colors.goldSoft,
-    borderWidth: 1,
-  },
-  likeImage: { width: '100%', height: '100%' },
-  blurred: { opacity: 0.72 },
-  likeShade: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.scrim },
-  likeNumber: {
-    position: 'absolute',
-    alignSelf: 'center',
-    top: '42%',
-    color: colors.gold,
-    fontSize: 24,
-    fontWeight: '900',
-    textShadowColor: colors.goldGlow,
-    textShadowRadius: 12,
   },
   waitlistHero: {
     minHeight: 220,
@@ -837,17 +618,5 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginTop: 14,
   },
-  launchCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-    backgroundColor: colors.pinkWash,
-    borderColor: colors.lineBright,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 13,
-    marginTop: 13,
-  },
-  launchIcon: { fontSize: 21 },
   demoNotice: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 10 },
 });

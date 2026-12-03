@@ -8,6 +8,7 @@ import {
   fetchOwnGallery,
   fetchProfileGallery,
   fetchEvents,
+  fetchMyPasses,
   fetchMyVisitedPlaces,
   fetchPublicProfileDetails,
   fetchLikeQuota,
@@ -129,6 +130,8 @@ export const usePublicProfileDetails = (profileId: string | undefined) =>
 
 export const useVisitedPlaces = () =>
   useBackendQuery(queryKeys.visitedPlaces, fetchMyVisitedPlaces, { staleTime: 5 * 60_000 });
+
+export const useMyPasses = () => useBackendQuery(queryKeys.myPasses, fetchMyPasses);
 
 export const useBlockedProfiles = () =>
   useBackendQuery(queryKeys.blockedProfiles, fetchBlockedProfiles);

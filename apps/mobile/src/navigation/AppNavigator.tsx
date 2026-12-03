@@ -28,17 +28,12 @@ import { IncomingRequestScreen } from '../screens/IncomingRequestScreen';
 import { ProfileDetailScreen } from '../screens/ProfileDetailScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { SafetyScreen } from '../screens/SafetyScreen';
+import { LikesScreen } from '../screens/LikesScreen';
 import { ProEventsScreen } from '../screens/pro/ProEventsScreen';
 import { ProHomeScreen } from '../screens/pro/ProHomeScreen';
 import { ProOffersScreen } from '../screens/pro/ProOffersScreen';
 import { ProVenueScreen } from '../screens/pro/ProVenueScreen';
-import {
-  FriendsScreen,
-  VenueDetailScreen,
-  CrewScreen,
-  WhoLikedMeScreen,
-  ZoneWaitlistScreen,
-} from '../screens/CommunityScreens';
+import { VenueDetailScreen, ZoneWaitlistScreen } from '../screens/CommunityScreens';
 import { ErrorState, LoadingState } from '../components/StateViews';
 import { useOwnProfile } from '../hooks';
 import { isBackendEnabled, isMisconfigured } from '../lib/runtime';
@@ -88,9 +83,7 @@ type OutingsParamList = {
   EveningStatus: { venue?: string } | undefined;
   Night: undefined;
   Pass: undefined;
-  Friends: undefined;
   VenueDetail: { venue?: string; count?: number; kind?: string } | undefined;
-  Crew: undefined;
   WhoLikedMe: undefined;
 };
 type MessagesParamList = {
@@ -237,10 +230,8 @@ function OutingsStackScreen() {
       <OutingsStack.Screen name='EveningStatus' component={EveningStatusScreen} />
       <OutingsStack.Screen name='Night' component={NightScreen} />
       <OutingsStack.Screen name='Pass' component={PassScreen} />
-      <OutingsStack.Screen name='Friends' component={FriendsScreen} />
       <OutingsStack.Screen name='VenueDetail' component={VenueDetailScreen} />
-      <OutingsStack.Screen name='Crew' component={CrewScreen} />
-      <OutingsStack.Screen name='WhoLikedMe' component={WhoLikedMeScreen} />
+      <OutingsStack.Screen name='WhoLikedMe' component={LikesScreen} />
     </OutingsStack.Navigator>
   );
 }

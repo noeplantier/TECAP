@@ -72,7 +72,7 @@ describe('EventsHubScreen (demo)', () => {
   it('offers no empty "coming soon" shortcuts, and keeps the likes entry', () => {
     renderHub();
     expect(screen.queryByText(/Amis|Crew|Bientôt/)).toBeNull();
-    expect(screen.getByText('♛ Qui t’a liké·e')).toBeTruthy();
+    expect(screen.getByText('♛ Tes likes réciproques')).toBeTruthy();
   });
 
   it('lists who goes out tonight and keeps the venue list', () => {

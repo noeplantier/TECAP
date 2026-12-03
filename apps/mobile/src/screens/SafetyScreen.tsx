@@ -1,8 +1,11 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { BrandLogo } from '../components/BrandLogo';
-import { colors, radius, spacing } from '../theme';
+import { useState } from 'react';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Card, PrimaryButton, ScreenHeader, SecondaryButton } from '../components/ui';
+import { goToMessages } from '../navigation/routes';
+import { colors, spacing, typography } from '../theme';
 
-type Navigation = { goBack?: () => void };
+type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
+
 const tips = [
   [
     'Choisis un lieu public',
@@ -13,90 +16,97 @@ const tips = [
     'Partage ton plan et ton horaire approximatif avec un proche.',
   ],
   ['Écoute ton intuition', 'Tu peux annuler ou partir à tout moment, sans avoir à te justifier.'],
-  [
-    'Signale un comportement',
-    'Utilise les options de signalement et bloque si une interaction te met mal à l’aise.',
-  ],
-];
+] as const;
+
+/** French and European emergency numbers. */
+const EMERGENCY = [
+  { number: '17', label: 'Police' },
+  { number: '15', label: 'SAMU' },
+  { number: '18', label: 'Pompiers' },
+] as const;
 
 export function SafetyScreen({ navigation }: { navigation: Navigation }) {
+  const [callError, setCallError] = useState<string | null>(null);
+  const call = async (number: string) => {
+    setCallError(null);
+    try {
+      await Linking.openURL(`tel:${number}`);
+    } catch {
+      setCallError(`Impossible de lancer l’appel ici. Compose le ${number} sur ton téléphone.`);
+    }
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => navigation.goBack?.()}
-          accessibilityRole='button'
-          accessibilityLabel='Retour'
-          style={styles.backButton}
-        >
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <BrandLogo size='small' />
-        <View style={styles.backButton} />
-      </View>
-      <Text style={styles.title}>Sécurité TÉCAP</Text>
-      <Text style={styles.subtitle}>
-        Les rencontres sont volontaires. Aucun rendez-vous n’est garanti.
-      </Text>
-      {tips.map(([title, body], index) => (
-        <View key={title} style={styles.card}>
-          <Text style={styles.number}>{String(index + 1).padStart(2, '0')}</Text>
-          <View style={styles.copy}>
-            <Text style={styles.cardTitle}>{title}</Text>
-            <Text style={styles.cardBody}>{body}</Text>
-          </View>
-        </View>
-      ))}
-      <View style={styles.emergency}>
-        <Text style={styles.emergencyTitle}>En cas d’urgence</Text>
-        <Text style={styles.emergencyBody}>
-          Contacte les services d’urgence locaux. TÉCAP ne remplace pas les services de secours.
+      <ScreenHeader
+        kicker='SÉCURITÉ'
+        title='Sécurité TÉCAP'
+        subtitle='Les rencontres sont volontaires. Aucun rendez-vous n’est garanti.'
+        onBack={() =>
+          navigation.goBack ? navigation.goBack() : navigation.navigate('ProfileHome')
+        }
+      />
+
+      <Card tone='pink' highlighted>
+        <Text style={styles.cardTitle}>En cas d’urgence</Text>
+        <Text style={styles.body}>
+          TÉCAP ne remplace pas les services de secours. Le 112 fonctionne dans toute l’Europe.
         </Text>
-      </View>
+        <PrimaryButton label='Appeler le 112' onPress={() => void call('112')} />
+        <View style={styles.numbers}>
+          {EMERGENCY.map((item) => (
+            <SecondaryButton
+              key={item.number}
+              label={`${item.label} · ${item.number}`}
+              onPress={() => void call(item.number)}
+              style={styles.number}
+            />
+          ))}
+        </View>
+        {callError ? (
+          <Text style={styles.error} accessibilityRole='alert'>
+            {callError}
+          </Text>
+        ) : null}
+      </Card>
+
+      <Card>
+        <Text style={styles.cardTitle}>Signaler ou bloquer</Text>
+        <Text style={styles.body}>
+          Depuis une conversation ou une fiche, le menu « ••• » permet de signaler et de bloquer.
+        </Text>
+        <SecondaryButton
+          tone='pink'
+          label='Ouvrir mes conversations'
+          onPress={() => goToMessages(navigation)}
+        />
+        <SecondaryButton
+          label='Gérer les personnes bloquées'
+          onPress={() => navigation.navigate('ProfileHome')}
+        />
+      </Card>
+
+      {tips.map(([title, body]) => (
+        <Card key={title}>
+          <Text style={styles.cardTitle}>{title}</Text>
+          <Text style={styles.body}>{body}</Text>
+        </Card>
+      ))}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   container: {
     flexGrow: 1,
     backgroundColor: colors.canvas,
     padding: spacing.lg,
-    paddingTop: 28,
-    paddingBottom: 30,
+    paddingBottom: 120,
+    gap: spacing.md,
   },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  back: { color: colors.text, fontSize: 32 },
-  title: { color: colors.text, fontSize: 28, fontWeight: '900', marginTop: 28 },
-  subtitle: {
-    color: colors.mutedStrong,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 8,
-    marginBottom: 17,
-  },
-  card: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 14,
-    marginBottom: 9,
-  },
-  number: { color: colors.pink, fontSize: 16, fontWeight: '900', marginRight: 12 },
-  copy: { flex: 1 },
-  cardTitle: { color: colors.text, fontSize: 13, fontWeight: '900' },
-  cardBody: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 5 },
-  emergency: {
-    backgroundColor: colors.pinkWash,
-    borderColor: colors.pinkSoft,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 14,
-    marginTop: 9,
-  },
-  emergencyTitle: { color: colors.pink, fontSize: 13, fontWeight: '900' },
-  emergencyBody: { color: colors.mutedStrong, fontSize: 12, lineHeight: 17, marginTop: 5 },
+  cardTitle: { ...typography.cardTitle, color: colors.text },
+  body: { ...typography.body, color: colors.mutedStrong },
+  numbers: { gap: spacing.sm },
+  number: { alignSelf: 'stretch' },
+  error: { color: colors.danger, fontSize: 13, lineHeight: 18 },
 });

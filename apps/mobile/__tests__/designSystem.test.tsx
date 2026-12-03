@@ -186,3 +186,43 @@ describe('design system rules', () => {
       expect(token.fontSize).toBeGreaterThanOrEqual(11);
   });
 });
+
+describe('messages and profile surfaces', () => {
+  const read = (path: string) => readFileSync(join(__dirname, '..', 'src', path), 'utf8');
+  const files = [
+    'screens/ChatListScreen.tsx',
+    'screens/ChatScreen.tsx',
+    'screens/ProfileScreen.tsx',
+    'screens/ProfileDetailScreen.tsx',
+    'components/chat/Composer.tsx',
+    'components/chat/MessageBubble.tsx',
+    'components/chat/InvitationCard.tsx',
+    'components/profile/EditProfileForm.tsx',
+    'components/profile/DeleteAccountSheet.tsx',
+    'components/SafetyMenu.tsx',
+  ];
+
+  it('never fill with the accent pink, which white text cannot be read on', () => {
+    for (const file of files) {
+      const found = read(file).match(/backgroundColor: colors\.pink(?=[,}\s])/g) ?? [];
+      expect({ file, found }).toEqual({ file, found: [] });
+    }
+  });
+
+  it('have no hard-coded colour', () => {
+    for (const file of files) {
+      const found = read(file).match(/'#[0-9a-fA-F]{3,8}'|'rgba?\(/g) ?? [];
+      expect({ file, found }).toEqual({ file, found: [] });
+    }
+  });
+
+  it('keep the composer above the iOS keyboard, below the reserved notch', () => {
+    expect(read('screens/ChatScreen.tsx')).toMatch(
+      /keyboardVerticalOffset=\{Platform\.OS === 'ios' \? insets\.top : 0\}/,
+    );
+  });
+
+  it('read the delete confirmation on its red button', () => {
+    expect(contrastRatio(colors.canvas, colors.danger)).toBeGreaterThanOrEqual(4.5);
+  });
+});

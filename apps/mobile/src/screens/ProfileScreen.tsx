@@ -11,7 +11,7 @@ import { PublicPreview } from '../components/profile/PublicPreview';
 import { ProfileSection } from '../components/profile/ProfileSection';
 import { ReminderSettings } from '../components/profile/ReminderSettings';
 import { ErrorState, LoadingState } from '../components/StateViews';
-import { ToggleRow } from '../components/ui';
+import { PrimaryButton, SecondaryButton, ToggleRow } from '../components/ui';
 import {
   useAddGalleryPhoto,
   useDeleteAccount,
@@ -351,7 +351,7 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
 
       {!loadingProfile && !profileFailed ? (
         <>
-          <View style={styles.card} testID='profile-summary'>
+          <View style={[styles.card, styles.summary]} testID='profile-summary'>
             <View style={styles.identity}>
               {mainPhoto?.url ? (
                 <Image
@@ -404,22 +404,16 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                   {values.bio || 'Ajoute une présentation pour te faire connaître.'}
                 </Text>
                 <View style={styles.buttons}>
-                  <Pressable
-                    onPress={() => setEditing(true)}
-                    accessibilityRole='button'
+                  <PrimaryButton
+                    label='Modifier le profil'
                     accessibilityLabel='Modifier mon profil'
+                    onPress={() => setEditing(true)}
                     testID='edit-profile'
-                    style={styles.primary}
-                  >
-                    <Text style={styles.primaryText}>Modifier le profil</Text>
-                  </Pressable>
-                  <Pressable
+                  />
+                  <SecondaryButton
+                    label='Voir mon profil comme les autres'
                     onPress={() => setPreviewOpen(true)}
-                    accessibilityRole='button'
-                    style={styles.secondary}
-                  >
-                    <Text style={styles.secondaryText}>Voir mon profil comme les autres</Text>
-                  </Pressable>
+                  />
                 </View>
                 {age !== null ? (
                   <Text style={styles.readOnly}>
@@ -503,24 +497,17 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                 : 'Aucune position partagée. Rien n’est utilisé sans ton accord.'}
             </Text>
             {locationConsent === 'granted' ? (
-              <Pressable
+              <SecondaryButton
+                label='Supprimer ma position'
+                busy={deleteLocation.isPending}
+                busyLabel='Suppression…'
                 onPress={() => void removeLocation()}
-                disabled={deleteLocation.isPending}
-                accessibilityRole='button'
-                style={styles.outline}
-              >
-                <Text style={styles.outlineText}>
-                  {deleteLocation.isPending ? 'Suppression…' : 'Supprimer ma position'}
-                </Text>
-              </Pressable>
+              />
             ) : (
-              <Pressable
+              <SecondaryButton
+                label='Choisir de partager sur la carte'
                 onPress={() => goToOutings(navigation, 'Map')}
-                accessibilityRole='button'
-                style={styles.outline}
-              >
-                <Text style={styles.outlineText}>Choisir de partager sur la carte</Text>
-              </Pressable>
+              />
             )}
             {locationFeedback ? (
               <Text
@@ -626,25 +613,17 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
           )}
 
           <View style={styles.account}>
-            <Pressable
-              onPress={() => void logout()}
-              accessibilityRole='button'
-              style={styles.outline}
-            >
-              <Text style={styles.outlineText}>Se déconnecter</Text>
-            </Pressable>
+            <SecondaryButton label='Se déconnecter' onPress={() => void logout()} />
             {logoutError ? (
               <Text style={styles.error} accessibilityRole='alert'>
                 {logoutError}
               </Text>
             ) : null}
-            <Pressable
+            <SecondaryButton
+              tone='danger'
+              label='Supprimer mon compte'
               onPress={() => setDeleteOpen(true)}
-              accessibilityRole='button'
-              style={styles.dangerButton}
-            >
-              <Text style={styles.dangerText}>Supprimer mon compte</Text>
-            </Pressable>
+            />
           </View>
         </>
       ) : null}
@@ -710,23 +689,6 @@ const styles = StyleSheet.create({
   bio: { color: colors.mutedStrong, fontSize: 15, lineHeight: 22 },
   bioEmpty: { color: colors.muted },
   buttons: { gap: 8, marginTop: 2 },
-  primary: {
-    minHeight: 50,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryText: { color: colors.text, fontWeight: '900', fontSize: 15 },
-  secondary: {
-    minHeight: 46,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.lineBright,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: { color: colors.text, fontWeight: '700', fontSize: 14 },
   card: {
     backgroundColor: colors.surfaceStrong,
     borderColor: colors.line,
@@ -736,6 +698,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   inset: { paddingHorizontal: 0 },
+  summary: { borderColor: colors.pinkSoft },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   readOnly: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 },
   rowCopy: { flex: 1 },
@@ -750,29 +713,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chevron: { color: colors.mutedStrong, fontSize: 24 },
-  outline: {
-    minHeight: 48,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.lineBright,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    marginTop: 6,
-  },
-  outlineText: { color: colors.text, fontWeight: '700', fontSize: 15 },
   feedback: { color: colors.green, fontSize: 13, lineHeight: 19 },
   error: { color: colors.danger, fontSize: 13, lineHeight: 19 },
   account: { gap: 8, marginTop: 4 },
-  dangerButton: {
-    minHeight: 48,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dangerText: { color: colors.danger, fontWeight: '800', fontSize: 15 },
   demoCard: { backgroundColor: colors.surface, borderRadius: radius.md, padding: 12, gap: 8 },
   demoTitle: { color: colors.mutedStrong, fontSize: 12, fontWeight: '700' },
   demoActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

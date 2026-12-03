@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   BIO_MAX,
   FAVORITE_OUTING_CHOICES,
@@ -16,6 +16,7 @@ import { PILOT_ZONES } from '../../lib/zones';
 import { useProfileDrafts } from '../../state/useProfileDrafts';
 import { colors, radius } from '../../theme';
 import { Dropdown, MultiSelect } from '../ui';
+import { PrimaryButton, SecondaryButton } from '../ui/Button';
 
 export type ProfileFormValues = {
   firstName: string;
@@ -247,25 +248,14 @@ export function EditProfileForm({
       ) : null}
 
       <View style={styles.actions}>
-        <Pressable
-          onPress={cancel}
-          disabled={saving}
-          accessibilityRole='button'
-          style={styles.cancel}
-        >
-          <Text style={styles.cancelText}>Annuler</Text>
-        </Pressable>
-        <Pressable
+        <SecondaryButton label='Annuler' onPress={cancel} disabled={saving} style={styles.half} />
+        <PrimaryButton
+          label={errors.form ? 'Réessayer' : 'Enregistrer'}
+          busy={saving}
+          busyLabel='Enregistrement…'
           onPress={() => void save()}
-          disabled={saving}
-          accessibilityRole='button'
-          accessibilityState={{ busy: saving, disabled: saving }}
-          style={[styles.save, saving && styles.saving]}
-        >
-          <Text style={styles.saveText}>
-            {saving ? 'Enregistrement…' : errors.form ? 'Réessayer' : 'Enregistrer'}
-          </Text>
-        </Pressable>
+          style={styles.half}
+        />
       </View>
     </View>
   );
@@ -292,24 +282,5 @@ const styles = StyleSheet.create({
   counter: { color: colors.muted, fontSize: 12 },
   error: { color: colors.danger, fontSize: 13, lineHeight: 18, flexShrink: 1 },
   actions: { flexDirection: 'row', gap: 10 },
-  cancel: {
-    flex: 1,
-    minHeight: 50,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.lineBright,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelText: { color: colors.text, fontWeight: '700', fontSize: 15 },
-  save: {
-    flex: 1,
-    minHeight: 50,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saving: { opacity: 0.6 },
-  saveText: { color: colors.text, fontWeight: '900', fontSize: 15 },
+  half: { flex: 1 },
 });

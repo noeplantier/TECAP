@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     minWidth: 56,
     borderRadius: radius.md,
-    backgroundColor: colors.pink,
+    backgroundColor: colors.pinkAction,
     alignItems: 'center',
     justifyContent: 'center',
   },

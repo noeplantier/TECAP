@@ -198,6 +198,9 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
             navigation.goBack ? navigation.goBack() : navigation.navigate('OutingsHome')
           }
           accessibilityLabel='Retour'
+
+          accessibilityRole='button'
+          style={styles.backButton}
         >
           <Text style={styles.back}>‹</Text>
         </Pressable>
@@ -289,6 +292,9 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
           onPress={toggleVisibility}
           accessibilityRole='switch'
           accessibilityState={{ checked: mapVisible }}
+          accessibilityLabel='Visibilité sur la carte'
+          // The track stays small; the touch area is at least 44 px high.
+          hitSlop={8}
           style={[styles.switch, mapVisible && styles.switchOn]}
         >
           <View style={[styles.switchThumb, mapVisible && styles.switchThumbOn]} />
@@ -324,6 +330,7 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
 }
 
 const styles = StyleSheet.create({
+  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   container: {
     flexGrow: 1,
     backgroundColor: colors.canvas,
@@ -339,11 +346,11 @@ const styles = StyleSheet.create({
     textShadowRadius: 10,
   },
   brandHeader: { alignItems: 'center', gap: 2 },
-  context: { color: colors.goldLight, fontSize: 7, letterSpacing: 1.2, fontWeight: '900' },
+  context: { color: colors.goldLight, fontSize: 11, letterSpacing: 1.2, fontWeight: '900' },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 22, marginBottom: 14 },
   titleCopy: { flex: 1, paddingRight: 10 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  kicker: { color: colors.pinkLight, fontSize: 9, letterSpacing: 1.4, fontWeight: '900' },
+  kicker: { color: colors.pinkLight, fontSize: 12, letterSpacing: 1.4, fontWeight: '900' },
   title: {
     color: colors.text,
     fontSize: 29,
@@ -365,9 +372,11 @@ const styles = StyleSheet.create({
     ...glow.gold,
   },
   peopleCount: { color: colors.goldLight, fontSize: 22, fontWeight: '900' },
-  peopleLabel: { color: colors.mutedStrong, fontSize: 8, textAlign: 'center' },
+  peopleLabel: { color: colors.mutedStrong, fontSize: 11, textAlign: 'center' },
   filters: { gap: 8, paddingBottom: 14 },
   filter: {
+    minHeight: 44,
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: radius.pill,
@@ -376,7 +385,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   filterActive: { borderColor: colors.hotPink, backgroundColor: colors.pinkWash, ...glow.pink },
-  filterText: { color: colors.mutedStrong, fontSize: 10, fontWeight: '700' },
+  filterText: { color: colors.mutedStrong, fontSize: 12, fontWeight: '700' },
   filterTextActive: { color: colors.text, fontWeight: '900' },
   errorCard: {
     flexDirection: 'row',
@@ -390,9 +399,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   errorCopy: { flex: 1 },
-  errorTitle: { color: colors.text, fontSize: 11, fontWeight: '900' },
-  errorBody: { color: colors.mutedStrong, fontSize: 10, lineHeight: 14, marginTop: 2 },
+  errorTitle: { color: colors.text, fontSize: 12, fontWeight: '900' },
+  errorBody: { color: colors.mutedStrong, fontSize: 12, lineHeight: 17, marginTop: 2 },
   retryButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.pink,
@@ -400,9 +411,10 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     backgroundColor: colors.pinkWash,
   },
-  retryButtonText: { color: colors.text, fontSize: 10, fontWeight: '900' },
+  retryButtonText: { color: colors.text, fontSize: 12, fontWeight: '900' },
   mapActions: { gap: 8, marginTop: 10 },
   primaryAction: {
+    minHeight: 44,
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 8,
@@ -411,8 +423,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.pinkElectric,
   },
-  primaryActionText: { color: colors.text, fontSize: 11, fontWeight: '900', letterSpacing: 0.5 },
+  primaryActionText: { color: colors.text, fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
   secondaryAction: {
+    minHeight: 44,
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 7,
@@ -425,7 +438,7 @@ const styles = StyleSheet.create({
   },
   secondaryActionText: {
     color: colors.goldLight,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.7,
   },
@@ -441,7 +454,7 @@ const styles = StyleSheet.create({
   },
   privacyCopy: { flex: 1, paddingRight: 12 },
   privacyTitle: { color: colors.text, fontSize: 12, fontWeight: '900' },
-  privacyBody: { color: colors.muted, fontSize: 10, lineHeight: 15, marginTop: 4 },
+  privacyBody: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 },
   switch: {
     width: 48,
     height: 28,
@@ -462,22 +475,26 @@ const styles = StyleSheet.create({
     backgroundColor: colors.goldWash,
   },
   locationTitle: { color: colors.goldLight, fontSize: 12, fontWeight: '900' },
-  locationBody: { color: colors.mutedStrong, fontSize: 10, lineHeight: 15, marginTop: 4 },
+  locationBody: { color: colors.mutedStrong, fontSize: 12, lineHeight: 17, marginTop: 4 },
   locationActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   locationButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: colors.gold,
     borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  locationButtonText: { color: colors.ivoryText, fontSize: 10, fontWeight: '900' },
+  locationButtonText: { color: colors.ivoryText, fontSize: 12, fontWeight: '900' },
   locationButtonSecondary: {
+    minHeight: 44,
+    justifyContent: 'center',
     borderColor: colors.goldSoft,
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  locationButtonSecondaryText: { color: colors.goldLight, fontSize: 10, fontWeight: '800' },
-  note: { color: colors.muted, fontSize: 9, lineHeight: 14, textAlign: 'center', marginTop: 18 },
+  locationButtonSecondaryText: { color: colors.goldLight, fontSize: 12, fontWeight: '800' },
+  note: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 18 },
 });

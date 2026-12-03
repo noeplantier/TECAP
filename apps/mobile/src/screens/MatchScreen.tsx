@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   congrats: { color: colors.goldLight, fontSize: 13, fontWeight: '900' },
-  kicker: { color: colors.pinkLight, fontSize: 11, letterSpacing: 1.7, marginBottom: 10 },
+  kicker: { color: colors.pinkLight, fontSize: 12, letterSpacing: 1.7, marginBottom: 10 },
   title: {
     color: colors.text,
     fontSize: 31,

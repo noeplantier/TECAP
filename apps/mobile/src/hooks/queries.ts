@@ -1,4 +1,4 @@
-import { useQuery, type QueryKey } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, type QueryKey } from '@tanstack/react-query';
 import { toServerFilters, type DiscoverFilters } from '../lib/discoveryFilters';
 import { isBackendEnabled } from '../lib/runtime';
 import {
@@ -8,6 +8,8 @@ import {
   fetchOwnGallery,
   fetchProfileGallery,
   fetchEvents,
+  fetchMyVisitedPlaces,
+  fetchPublicProfileDetails,
   fetchLikeQuota,
   fetchHotspots,
   fetchLaunchAreas,
@@ -15,6 +17,7 @@ import {
   fetchMatchProfile,
   listCatchRequests,
   fetchNotifications,
+  fetchNotificationsPage,
   fetchOwnProfile,
   fetchOwnStatus,
   fetchPointsOfInterest,
@@ -91,6 +94,16 @@ export const useEvents = () => useBackendQuery(queryKeys.events, fetchEvents);
 
 export const useNotifications = () => useBackendQuery(queryKeys.notifications, fetchNotifications);
 
+/** The full notification list, loaded page by page for the "all notifications" screen. */
+export const useNotificationPages = () =>
+  useInfiniteQuery({
+    queryKey: queryKeys.notificationPages,
+    queryFn: ({ pageParam }) => fetchNotificationsPage(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    enabled: isBackendEnabled,
+  });
+
 export const useEntitlements = () =>
   useBackendQuery(queryKeys.entitlements, fetchEntitlements, { staleTime: 60_000 });
 
@@ -107,6 +120,15 @@ export const useProfileGallery = (profileId: string | undefined) =>
     enabled: Boolean(profileId),
     staleTime: 30 * 60_000,
   });
+
+export const usePublicProfileDetails = (profileId: string | undefined) =>
+  useBackendQuery(queryKeys.publicDetails(profileId), () => fetchPublicProfileDetails(profileId!), {
+    enabled: Boolean(profileId),
+    staleTime: 5 * 60_000,
+  });
+
+export const useVisitedPlaces = () =>
+  useBackendQuery(queryKeys.visitedPlaces, fetchMyVisitedPlaces, { staleTime: 5 * 60_000 });
 
 export const useBlockedProfiles = () =>
   useBackendQuery(queryKeys.blockedProfiles, fetchBlockedProfiles);

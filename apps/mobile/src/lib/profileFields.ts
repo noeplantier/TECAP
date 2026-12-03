@@ -2,6 +2,40 @@ export type EditableField = 'first_name' | 'bio';
 export type ChoiceFieldName = 'gender' | 'seeking';
 
 export const NAME_MAX = 40;
+export const OCCUPATION_MAX = 60;
+export const CAPTION_MAX = 200;
+export const MAX_INTERESTS = 6;
+export const MAX_FAVORITE_PLACES = 5;
+
+/** The server accepts exactly these (migration 0018). */
+export const INTEREST_CHOICES = [
+  'Musique',
+  'Concerts',
+  'Cocktails',
+  'Cuisine',
+  'Sport',
+  'Surf',
+  'Randonnée',
+  'Cinéma',
+  'Art',
+  'Danse',
+  'Jeux',
+  'Voyages',
+  'Lecture',
+  'Photo',
+] as const;
+
+/** Favourite kind of evening: the plans of the evening status, without "Autre". */
+export const FAVORITE_OUTING_CHOICES = [
+  'Verre / bar',
+  'Restaurant',
+  'Concert',
+  'Club',
+  'Match',
+  'Plage',
+  'Chill',
+  'Entre amis',
+] as const;
 export const BIO_MAX = 500;
 
 export const GENDER_CHOICES = [

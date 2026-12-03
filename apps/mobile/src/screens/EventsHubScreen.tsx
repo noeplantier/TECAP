@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: 12,
   },
-  errorTitle: { color: colors.text, fontSize: 11, fontWeight: '700', flex: 1 },
+  errorTitle: { color: colors.text, fontSize: 12, fontWeight: '700', flex: 1 },
   retryButton: {
     borderColor: colors.pink,
     borderWidth: 1,
@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  retryButtonText: { color: colors.text, fontSize: 10, fontWeight: '900' },
+  retryButtonText: { color: colors.text, fontSize: 12, fontWeight: '900' },
   personRow: {
     minHeight: 72,
     flexDirection: 'row',
@@ -533,7 +533,7 @@ const styles = StyleSheet.create({
   },
   mapLabel: {
     color: colors.pinkLight,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 1,
     fontWeight: '900',
   },
@@ -568,6 +568,7 @@ const styles = StyleSheet.create({
   section: { color: colors.text, fontSize: 18, fontWeight: '900' },
   link: { color: colors.mutedStrong, fontSize: 13, minHeight: 44, textAlignVertical: 'center' },
   venue: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
@@ -600,7 +601,7 @@ const styles = StyleSheet.create({
   eventImage: { width: '100%', height: '100%' },
   eventShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,5,11,.48)' },
   eventCopy: { position: 'absolute', left: 15, bottom: 15 },
-  eventEyebrow: { color: colors.pinkLight, fontSize: 11, fontWeight: '700' },
+  eventEyebrow: { color: colors.pinkLight, fontSize: 12, fontWeight: '700' },
   eventTitle: { color: colors.text, fontSize: 20, fontWeight: '900', marginTop: 5 },
   eventMeta: { color: colors.text, fontSize: 12, marginTop: 4 },
   eventCta: {

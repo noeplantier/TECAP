@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
+import { PartnerFeed } from '../components/PartnerFeed';
+import { TonightSuggestions } from '../components/TonightSuggestions';
 import { Dropdown } from '../components/ui';
 import { ErrorState } from '../components/StateViews';
 import {
@@ -240,6 +242,29 @@ export function EveningStatusScreen({
           testID='status-duration'
         />
       </View>
+      <View style={styles.partners}>
+        <TonightSuggestions
+          plan={selected}
+          city={city}
+          citySlug={citySlug}
+          selectedVenue={venue}
+          onPickVenue={setVenue}
+          onSuggested={(suggestions) => (
+            <PartnerFeed
+              citySlug={citySlug}
+              navigation={navigation}
+              title='Aussi chez nos partenaires'
+              excludeKeys={
+                new Set(
+                  suggestions
+                    .filter((item) => item.key.startsWith('partner-'))
+                    .map((item) => item.key.slice('partner-'.length)),
+                )
+              }
+            />
+          )}
+        />
+      </View>
       <View style={styles.info}>
         <Text style={styles.infoRow}>
           ◷ <Text style={styles.infoStrong}>Disparaît à {clockTime(newExpiry)}</Text>
@@ -308,7 +333,7 @@ const styles = StyleSheet.create({
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   back: { color: colors.text, fontSize: 32 },
   brandHeader: { alignItems: 'center', gap: 2 },
-  context: { color: colors.pinkLight, fontSize: 11, letterSpacing: 0.8, fontWeight: '700' },
+  context: { color: colors.pinkLight, fontSize: 12, letterSpacing: 0.8, fontWeight: '700' },
   heroTitle: { color: colors.text, fontSize: 26, lineHeight: 32, fontWeight: '900', marginTop: 3 },
   meta: { color: colors.mutedStrong, fontSize: 14, marginTop: 5 },
   current: {
@@ -323,6 +348,7 @@ const styles = StyleSheet.create({
   currentBody: { color: colors.text, fontSize: 14, marginTop: 4 },
   question: { color: colors.text, fontSize: 18, fontWeight: '900', marginTop: 20 },
   form: { gap: 14, marginTop: 12 },
+  partners: { marginTop: 18 },
   info: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,

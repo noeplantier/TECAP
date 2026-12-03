@@ -31,6 +31,32 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
 });
 
+describe('DiscoverScreen — illustrated layout', () => {
+  it('has one primary action on the card, named after the person', () => {
+    renderScreen();
+    const like = screen.getByTestId('discover-like');
+    expect(like).toBeTruthy();
+    expect(screen.getAllByLabelText('J’aime')).toHaveLength(1);
+    expect(screen.getByText(/^J’aime \S+/)).toBeTruthy();
+    expect(screen.getByText('Voir la fiche complète')).toBeTruthy();
+  });
+
+  it('shows the next people as photo cards and opens their profile', () => {
+    renderScreen();
+    expect(screen.getByText('À découvrir ensuite')).toBeTruthy();
+    const card = screen.getAllByTestId(/^up-next-/)[0]!;
+    fireEvent.press(card);
+    expect(navigation.navigate).toHaveBeenCalledWith('ProfileDetail', {
+      profileId: card.props.testID.replace('up-next-', ''),
+    });
+  });
+
+  it('shows no partner section when nothing real is published (demo has none)', () => {
+    renderScreen();
+    expect(screen.queryByTestId('partner-feed')).toBeNull();
+  });
+});
+
 describe('DiscoverScreen (demo mode)', () => {
   it('shows a full profile card with the actions as real buttons', () => {
     renderScreen();

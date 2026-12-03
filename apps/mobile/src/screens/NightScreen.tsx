@@ -13,14 +13,19 @@ export function NightScreen({ navigation }: { navigation: Navigation }) {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <Pressable onPress={() => goToDiscover(navigation, 'Home')}>
+        <Pressable
+          onPress={() => goToDiscover(navigation, 'Home')}
+          accessibilityRole='button'
+          accessibilityLabel='Retour'
+          style={styles.backButton}
+        >
           <Text style={styles.back}>‹</Text>
         </Pressable>
         <View style={styles.brandHeader}>
           <BrandLogo size='small' />
           <Text style={styles.context}>NIGHT</Text>
         </View>
-        <Text style={styles.more}>•••</Text>
+        <View style={styles.backButton} />
       </View>
       <View style={styles.hero}>
         <Image source={{ uri: demoPhotos.night }} style={styles.image} />
@@ -65,6 +70,7 @@ export function NightScreen({ navigation }: { navigation: Navigation }) {
   );
 }
 const styles = StyleSheet.create({
+  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   container: { flexGrow: 1, backgroundColor: colors.canvas, padding: spacing.lg, paddingTop: 28 },
   header: {
     flexDirection: 'row',
@@ -75,19 +81,18 @@ const styles = StyleSheet.create({
   back: { color: colors.text, fontSize: 32 },
   title: { color: colors.text, fontSize: 17, fontWeight: '800' },
   brandHeader: { alignItems: 'center', gap: 2 },
-  context: { color: colors.gold, fontSize: 7, letterSpacing: 1.2, fontWeight: '900' },
-  more: { color: colors.mutedStrong },
+  context: { color: colors.gold, fontSize: 11, letterSpacing: 1.2, fontWeight: '900' },
   hero: { height: 205, borderRadius: radius.lg, overflow: 'hidden', position: 'relative' },
   image: { width: '100%', height: '100%' },
   shade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(14,15,26,.42)' },
   heroCopy: { position: 'absolute', left: 15, bottom: 17 },
-  eyebrow: { color: colors.mutedStrong, fontSize: 9 },
+  eyebrow: { color: colors.mutedStrong, fontSize: 12 },
   heroTitle: { color: colors.text, fontSize: 23, fontWeight: '800', marginTop: 7 },
   date: { color: colors.text, fontWeight: '700', fontSize: 12, marginTop: 16 },
-  meta: { color: colors.mutedStrong, fontSize: 10, marginTop: 7 },
-  description: { color: colors.muted, fontSize: 10, marginTop: 8 },
+  meta: { color: colors.mutedStrong, fontSize: 12, marginTop: 7 },
+  description: { color: colors.muted, fontSize: 12, marginTop: 8 },
   counter: { backgroundColor: colors.surface, borderRadius: radius.md, padding: 14, marginTop: 15 },
-  counterText: { color: colors.mutedStrong, fontSize: 11 },
+  counterText: { color: colors.mutedStrong, fontSize: 12 },
   section: { color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 18 },
   bracelets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 11 },
   bracelet: {
@@ -96,10 +101,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 11,
     paddingVertical: 8,
-    fontSize: 9,
+    fontSize: 12,
   },
-  disclaimer: { color: colors.muted, fontSize: 9, lineHeight: 14, marginTop: 12 },
+  disclaimer: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 12 },
   primary: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: colors.ivory,
     borderRadius: radius.pill,
     padding: 16,
@@ -107,5 +114,5 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   primaryText: { color: colors.ivoryText, fontWeight: '900' },
-  footer: { color: colors.muted, fontSize: 9, textAlign: 'center', marginTop: 12 },
+  footer: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 12 },
 });

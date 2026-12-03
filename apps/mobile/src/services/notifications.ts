@@ -14,6 +14,40 @@ export async function fetchNotifications(): Promise<AppNotification[]> {
   return data ?? [];
 }
 
+export const NOTIFICATIONS_PAGE_SIZE = 30;
+
+export type NotificationsPage = { items: AppNotification[]; nextCursor: string | null };
+
+/** One page of the person's notifications, newest first. `before` is the cursor of the last page. */
+export async function fetchNotificationsPage(before?: string | null): Promise<NotificationsPage> {
+  let query = db()
+    .from('notifications')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(NOTIFICATIONS_PAGE_SIZE + 1);
+  if (before) query = query.lt('created_at', before);
+  const { data, error } = await query;
+  if (error) throw error;
+  const rows = data ?? [];
+  const items = rows.slice(0, NOTIFICATIONS_PAGE_SIZE);
+  const hasMore = rows.length > NOTIFICATIONS_PAGE_SIZE;
+  return { items, nextCursor: hasMore ? (items[items.length - 1]?.created_at ?? null) : null };
+}
+
+/** Deletes one of the person's own notifications (the database refuses anyone else's). */
+export async function deleteNotification(id: string) {
+  const userId = await requireUserId();
+  const { error } = await db().from('notifications').delete().eq('id', id).eq('user_id', userId);
+  if (error) throw error;
+}
+
+/** Deletes every notification of the person. */
+export async function deleteAllNotifications() {
+  const userId = await requireUserId();
+  const { error } = await db().from('notifications').delete().eq('user_id', userId);
+  if (error) throw error;
+}
+
 export async function markNotificationsRead() {
   const userId = await requireUserId();
   const { error } = await db()

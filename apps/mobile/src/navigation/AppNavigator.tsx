@@ -28,6 +28,10 @@ import { IncomingRequestScreen } from '../screens/IncomingRequestScreen';
 import { ProfileDetailScreen } from '../screens/ProfileDetailScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { SafetyScreen } from '../screens/SafetyScreen';
+import { ProEventsScreen } from '../screens/pro/ProEventsScreen';
+import { ProHomeScreen } from '../screens/pro/ProHomeScreen';
+import { ProOffersScreen } from '../screens/pro/ProOffersScreen';
+import { ProVenueScreen } from '../screens/pro/ProVenueScreen';
 import {
   FriendsScreen,
   VenueDetailScreen,
@@ -119,6 +123,10 @@ type MainTabParamList = {
 type RootParamList = {
   Auth: undefined;
   ZoneWaitlist: undefined;
+  ProHome: undefined;
+  ProVenue: undefined;
+  ProEvents: undefined;
+  ProOffers: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList>;
 };
 const navigationRef = createNavigationContainerRef<RootParamList>();
@@ -128,6 +136,10 @@ const linking: LinkingOptions<RootParamList> = {
     screens: {
       Auth: 'auth',
       ZoneWaitlist: 'waitlist',
+      ProHome: 'pro',
+      ProVenue: 'pro/venue',
+      ProEvents: 'pro/events',
+      ProOffers: 'pro/offers',
       MainTabs: {
         path: '',
         screens: {
@@ -350,6 +362,14 @@ export function AppNavigator() {
           <RootStack.Screen name='MainTabs' component={isBackendEnabled ? ProfileGate : MainTabs} />
         )}
         <RootStack.Screen name='ZoneWaitlist' component={ZoneWaitlistScreen} />
+        {isSignedIn && isBackendEnabled ? (
+          <>
+            <RootStack.Screen name='ProHome' component={ProHomeScreen} />
+            <RootStack.Screen name='ProVenue' component={ProVenueScreen} />
+            <RootStack.Screen name='ProEvents' component={ProEventsScreen} />
+            <RootStack.Screen name='ProOffers' component={ProOffersScreen} />
+          </>
+        ) : null}
       </RootStack.Navigator>
     </NavigationContainer>
   );

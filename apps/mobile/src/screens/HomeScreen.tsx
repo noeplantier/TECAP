@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   cancelAnimation,
@@ -92,7 +91,6 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
   const unreadNotifications = isBackendEnabled
     ? (remoteNotifications.data ?? []).filter((item) => item.read_at === null).length
     : localUnreadNotifications;
-  const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const { pois: mapPois, mapCenter } = useMapPois(city);
   const [selectedPoi, setSelectedPoi] = useState<TecapPoi | null>(null);
@@ -247,7 +245,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
       contentContainerStyle={styles.container}
       showsVerticalScrollIndicator={false}
     >
-      <View style={[styles.hero, { paddingTop: Math.max(insets.top, 12) + 4 }]}>
+      <View style={styles.hero}>
         <Image
           source={{ uri: demoPhotos.homeBanner }}
           style={styles.heroPhoto}
@@ -650,8 +648,8 @@ const styles = StyleSheet.create({
   heroContent: { position: 'relative' },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   notificationButton: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     borderRadius: 15,
     borderWidth: 1,
     borderColor: colors.lineBright,
@@ -669,6 +667,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.pink,
   },
   locationRow: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
@@ -694,7 +693,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 3,
   },
-  demoBadgeText: { color: colors.goldLight, fontSize: 10, fontWeight: '900', letterSpacing: 0.7 },
+  demoBadgeText: { color: colors.goldLight, fontSize: 12, fontWeight: '900', letterSpacing: 0.7 },
   slogan: { alignSelf: 'flex-start', marginTop: 17, maxWidth: '100%' },
   sloganFirst: {
     color: colors.text,
@@ -866,6 +865,7 @@ const styles = StyleSheet.create({
   },
   filters: { gap: 8, paddingRight: 8 },
   filter: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -886,8 +886,8 @@ const styles = StyleSheet.create({
   },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 },
   sectionTitle: { color: colors.text, fontSize: 21, fontWeight: '900' },
-  sectionDemo: { color: colors.goldLight, fontSize: 10, fontWeight: '900', letterSpacing: 0.7 },
-  mapLink: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 6 },
+  sectionDemo: { color: colors.goldLight, fontSize: 12, fontWeight: '900', letterSpacing: 0.7 },
+  mapLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 6 },
   link: { color: colors.pinkLight, fontSize: 13, fontWeight: '900' },
   memberCount: { color: colors.muted, fontSize: 12 },
   featureCard: {
@@ -937,6 +937,8 @@ const styles = StyleSheet.create({
   emptyTitle: { color: colors.text, fontSize: 14, fontWeight: '800', textAlign: 'center' },
   emptyBody: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   retryPill: {
+    minHeight: 44,
+    justifyContent: 'center',
     marginTop: 4,
     borderRadius: radius.pill,
     borderWidth: 1,
@@ -947,6 +949,7 @@ const styles = StyleSheet.create({
   },
   retryPillText: { color: colors.text, fontSize: 13, fontWeight: '900' },
   waitlistCard: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,

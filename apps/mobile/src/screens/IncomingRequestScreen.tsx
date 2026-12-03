@@ -27,6 +27,9 @@ export function IncomingRequestScreen({ navigation }: { navigation: Navigation }
         <Pressable
           onPress={() => goToMessages(navigation, 'Conversation')}
           accessibilityRole='button'
+
+          accessibilityLabel='Retour'
+          style={styles.backButton}
         >
           <Text style={styles.back}>‹</Text>
         </Pressable>
@@ -34,7 +37,7 @@ export function IncomingRequestScreen({ navigation }: { navigation: Navigation }
           <BrandLogo size='small' />
           <Text style={styles.headerTitle}>NOUVELLE DEMANDE</Text>
         </View>
-        <Text style={styles.more}>•••</Text>
+        <View style={styles.backButton} />
       </View>
       <View style={styles.content}>
         <View style={styles.orbit}>
@@ -71,12 +74,12 @@ export function IncomingRequestScreen({ navigation }: { navigation: Navigation }
 }
 
 const styles = StyleSheet.create({
+  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   container: { flex: 1, backgroundColor: colors.canvas, padding: spacing.lg, paddingTop: 28 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { color: colors.text, fontSize: 32 },
-  headerTitle: { color: colors.mutedStrong, fontSize: 10, letterSpacing: 1.3, fontWeight: '800' },
+  headerTitle: { color: colors.mutedStrong, fontSize: 12, letterSpacing: 1.3, fontWeight: '800' },
   brandHeader: { alignItems: 'center', gap: 2 },
-  more: { color: colors.mutedStrong, fontSize: 15 },
   content: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 55 },
   orbit: {
     width: 142,
@@ -98,7 +101,13 @@ const styles = StyleSheet.create({
     right: 19,
   },
   avatar: { width: 116, height: 116, borderRadius: 58, borderColor: colors.gold, borderWidth: 3 },
-  kicker: { color: colors.pink, fontSize: 9, letterSpacing: 1.3, fontWeight: '900', marginTop: 24 },
+  kicker: {
+    color: colors.pink,
+    fontSize: 12,
+    letterSpacing: 1.3,
+    fontWeight: '900',
+    marginTop: 24,
+  },
   title: {
     color: colors.text,
     fontSize: 32,
@@ -124,8 +133,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 21,
   },
-  meta: { color: colors.muted, fontSize: 10, textAlign: 'center', marginTop: 9 },
+  meta: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 9 },
   primary: {
+    minHeight: 44,
+    justifyContent: 'center',
     width: '100%',
     backgroundColor: colors.pink,
     borderRadius: radius.pill,
@@ -135,6 +146,8 @@ const styles = StyleSheet.create({
   },
   primaryText: { color: colors.ivoryText, fontSize: 15, fontWeight: '900' },
   secondary: {
+    minHeight: 44,
+    justifyContent: 'center',
     width: '100%',
     borderColor: colors.line,
     borderWidth: 1,
@@ -146,8 +159,8 @@ const styles = StyleSheet.create({
   secondaryText: { color: colors.text, fontSize: 12, fontWeight: '700' },
   disclaimer: {
     color: colors.muted,
-    fontSize: 9,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 17,
     textAlign: 'center',
     marginTop: 17,
   },

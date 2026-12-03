@@ -2,15 +2,20 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   BIO_MAX,
+  FAVORITE_OUTING_CHOICES,
   GENDER_CHOICES,
+  INTEREST_CHOICES,
+  MAX_FAVORITE_PLACES,
+  MAX_INTERESTS,
   NAME_MAX,
+  OCCUPATION_MAX,
   SEEKING_CHOICES,
   validateField,
 } from '../../lib/profileFields';
 import { PILOT_ZONES } from '../../lib/zones';
 import { useProfileDrafts } from '../../state/useProfileDrafts';
 import { colors, radius } from '../../theme';
-import { Dropdown } from '../ui';
+import { Dropdown, MultiSelect } from '../ui';
 
 export type ProfileFormValues = {
   firstName: string;
@@ -18,6 +23,10 @@ export type ProfileFormValues = {
   zoneSlug: string;
   gender: string;
   seeking: string;
+  occupation: string;
+  favoriteOuting: string;
+  interests: string[];
+  favoritePlaces: string[];
 };
 
 /**
@@ -26,10 +35,13 @@ export type ProfileFormValues = {
  */
 export function EditProfileForm({
   initial,
+  placeNames,
   onSave,
   onClose,
 }: {
   initial: ProfileFormValues;
+  /** Places of the person's city that can be picked as favourites. */
+  placeNames: string[];
   /** Receives only the changed fields; must resolve once the change is really saved. */
   onSave: (changes: Partial<ProfileFormValues>) => Promise<void>;
   onClose: () => void;
@@ -42,6 +54,10 @@ export function EditProfileForm({
   const [zoneSlug, setZoneSlug] = useState(initial.zoneSlug);
   const [gender, setGender] = useState(initial.gender);
   const [seeking, setSeeking] = useState(initial.seeking);
+  const [occupation, setOccupation] = useState(initial.occupation);
+  const [favoriteOuting, setFavoriteOuting] = useState(initial.favoriteOuting);
+  const [interests, setInterests] = useState<string[]>(initial.interests);
+  const [favoritePlaces, setFavoritePlaces] = useState<string[]>(initial.favoritePlaces);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<{ first_name?: string; bio?: string; form?: string }>({});
 
@@ -51,6 +67,16 @@ export function EditProfileForm({
   if (zoneSlug !== initial.zoneSlug) changes.zoneSlug = zoneSlug;
   if (gender !== initial.gender) changes.gender = gender;
   if (seeking !== initial.seeking) changes.seeking = seeking;
+  if (occupation.trim() !== initial.occupation.trim()) changes.occupation = occupation.trim();
+  if (favoriteOuting !== initial.favoriteOuting) changes.favoriteOuting = favoriteOuting;
+  if (interests.join('|') !== initial.interests.join('|')) changes.interests = interests;
+  if (favoritePlaces.join('|') !== initial.favoritePlaces.join('|'))
+    changes.favoritePlaces = favoritePlaces;
+  // A place already chosen stays listed even when it is no longer on the map.
+  const placeOptions = [...new Set([...initial.favoritePlaces, ...placeNames])].map((name) => ({
+    value: name,
+    label: name,
+  }));
   const dirty = Object.keys(changes).length > 0;
 
   const cancel = () => {
@@ -168,6 +194,51 @@ export function EditProfileForm({
           </Text>
         </View>
       </View>
+
+      <View style={styles.field}>
+        <Text style={styles.label}>Dans la vie (facultatif)</Text>
+        <TextInput
+          value={occupation}
+          onChangeText={setOccupation}
+          editable={!saving}
+          maxLength={OCCUPATION_MAX}
+          placeholder='Études, métier…'
+          placeholderTextColor={colors.muted}
+          accessibilityLabel='Dans la vie'
+          style={styles.input}
+        />
+      </View>
+      <Dropdown
+        label='Sortie préférée'
+        value={favoriteOuting}
+        options={[
+          { value: '', label: 'Aucune' },
+          ...FAVORITE_OUTING_CHOICES.map((choice) => ({ value: choice, label: choice })),
+        ]}
+        onChange={setFavoriteOuting}
+        placeholder='Aucune'
+        disabled={saving}
+        testID='edit-outing'
+      />
+      <MultiSelect
+        label='Centres d’intérêt'
+        values={interests}
+        options={INTEREST_CHOICES.map((choice) => ({ value: choice, label: choice }))}
+        onChange={setInterests}
+        max={MAX_INTERESTS}
+        disabled={saving}
+        testID='edit-interests'
+      />
+      <MultiSelect
+        label='Lieux préférés'
+        values={favoritePlaces}
+        options={placeOptions}
+        onChange={setFavoritePlaces}
+        max={MAX_FAVORITE_PLACES}
+        disabled={saving || placeOptions.length === 0}
+        helper={placeOptions.length ? 'Visibles sur ton profil.' : 'Aucun lieu disponible ici.'}
+        testID='edit-places'
+      />
 
       {errors.form ? (
         <Text style={styles.error} accessibilityRole='alert'>

@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ProfileStory } from '../components/profile/ProfileStory';
 import { SafetyMenu } from '../components/SafetyMenu';
 import { EmptyState } from '../components/StateViews';
-import { useDeckProfile, useProfileGallery, useSwipe } from '../hooks';
+import { useDeckProfile, useProfileGallery, usePublicProfileDetails, useSwipe } from '../hooks';
 import { demoProfiles } from '../lib/demo';
+import { storyPhotos } from '../lib/profileStory';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToShop } from '../navigation/routes';
 import { describeError } from '../services';
@@ -27,6 +29,7 @@ export function ProfileDetailScreen({
     ? deckProfile
     : (demoProfiles.find((item) => item.id === profileId) ?? demoProfiles[0]);
   const galleryQuery = useProfileGallery(isBackendEnabled ? profileId : undefined);
+  const details = usePublicProfileDetails(isBackendEnabled ? profileId : undefined);
   const likeProfile = useAppStore((state) => state.likeProfile);
   const { swipe } = useSwipe();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -102,52 +105,25 @@ export function ProfileDetailScreen({
           <Text style={styles.more}>•••</Text>
         </Pressable>
       </View>
-      {profile.photo ? (
-        <Image source={{ uri: profile.photo }} style={styles.hero} />
-      ) : (
-        <View style={[styles.hero, styles.heroFallback]}>
-          <Text style={styles.heroInitial}>{profile.name.slice(0, 1).toUpperCase()}</Text>
-        </View>
-      )}
-      {(galleryQuery.data ?? []).filter((url) => url !== profile.photo).length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.gallery}
-          testID='profile-gallery'
-        >
-          {(galleryQuery.data ?? [])
-            .filter((url) => url !== profile.photo)
-            .map((url) => (
-              <Image key={url} source={{ uri: url }} style={styles.galleryPhoto} />
-            ))}
-        </ScrollView>
-      ) : null}
-      <Text style={styles.name}>
-        {profile.name}, {profile.age}
-      </Text>
-      <Text style={styles.meta}>
-        ⌖ {profile.city} · {profile.distance}
-      </Text>
-      {profile.status && (
-        <View style={styles.status}>
-          <Text style={styles.statusText}>● Ce soir · {profile.status}</Text>
-          {profile.venue ? <Text style={styles.statusMeta}>{profile.venue}</Text> : null}
-        </View>
-      )}
-      {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
-      {profile.interests.length > 0 ? (
-        <>
-          <Text style={styles.section}>Ses centres d’intérêt</Text>
-          <View style={styles.tags}>
-            {profile.interests.map((interest) => (
-              <Text key={interest} style={styles.tag}>
-                {interest}
-              </Text>
-            ))}
-          </View>
-        </>
-      ) : null}
+      <ProfileStory
+        name={profile.name}
+        age={profile.age}
+        city={profile.city}
+        distance={profile.distance}
+        status={profile.status}
+        venue={profile.venue}
+        bio={profile.bio}
+        occupation={details.data?.occupation}
+        favoriteOuting={details.data?.favoriteOuting}
+        interests={details.data?.interests.length ? details.data.interests : profile.interests}
+        favoritePlaces={details.data?.favoritePlaces}
+        photos={storyPhotos(
+          profile.photo || undefined,
+          isBackendEnabled
+            ? (galleryQuery.data ?? [])
+            : (profile.gallery ?? []).map((url) => ({ url, caption: '' })),
+        )}
+      />
       {notice ? (
         <Text style={styles.notice} accessibilityLiveRegion='polite'>
           {notice}
@@ -202,39 +178,6 @@ const styles = StyleSheet.create({
   back: { color: colors.text, fontSize: 32 },
   headerTitle: { color: colors.mutedStrong, fontSize: 12, letterSpacing: 1.5, fontWeight: '900' },
   more: { color: colors.mutedStrong, fontSize: 18 },
-  hero: { width: '100%', height: 330, borderRadius: radius.lg },
-  heroFallback: {
-    backgroundColor: colors.surfaceStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroInitial: { color: colors.mutedStrong, fontSize: 96, fontWeight: '900' },
-  gallery: { gap: 10, marginTop: 12 },
-  galleryPhoto: { width: 96, height: 120, borderRadius: radius.md },
-  name: { color: colors.text, fontSize: 28, fontWeight: '900', marginTop: 16 },
-  meta: { color: colors.mutedStrong, fontSize: 14, marginTop: 5 },
-  status: {
-    backgroundColor: colors.pinkWash,
-    borderColor: colors.pinkSoft,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 13,
-    marginTop: 15,
-  },
-  statusText: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
-  statusMeta: { color: colors.mutedStrong, fontSize: 13, marginTop: 5 },
-  bio: { color: colors.mutedStrong, fontSize: 15, lineHeight: 22, marginTop: 18 },
-  section: { color: colors.text, fontSize: 16, fontWeight: '900', marginTop: 21 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 11 },
-  tag: {
-    color: colors.text,
-    backgroundColor: colors.surfaceStrong,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 13,
-    overflow: 'hidden',
-  },
   notice: { color: colors.goldLight, fontSize: 14, lineHeight: 20, marginTop: 16 },
   primary: {
     minHeight: 52,

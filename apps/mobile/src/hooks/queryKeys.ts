@@ -24,6 +24,13 @@ export const queryKeys = {
   launchAreas: ['backend-launch-areas'] as const,
   events: ['backend-events'] as const,
   notifications: ['backend-notifications'] as const,
+  notificationPages: ['backend-notifications', 'pages'] as const,
   entitlements: ['backend-entitlements'] as const,
+  myVenue: ['pro-venue'] as const,
+  venueEvents: (venueId: string | undefined) => ['pro-venue-events', venueId] as const,
+  venueOffers: (venueId: string | undefined) => ['pro-venue-offers', venueId] as const,
+  partnerFeed: (citySlug: string) => ['partner-feed', citySlug] as const,
+  publicDetails: (profileId: string | undefined) => ['public-details', profileId] as const,
+  visitedPlaces: ['visited-places'] as const,
   waitlist: (citySlug: string) => ['zone-waitlist', citySlug] as const,
 };

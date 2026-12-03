@@ -2,9 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   addGalleryPhoto,
   createOwnProfile,
+  deleteAllNotifications,
+  deleteNotification,
   deleteOwnAccount,
   removeGalleryPhoto,
   setMainPhoto,
+  setPhotoCaption,
   deletePrivateLocation,
   joinZoneWaitlist,
   markNotificationsRead,
@@ -51,6 +54,32 @@ export function useMarkNotificationsRead() {
   return useMutation({
     mutationFn: markNotificationsRead,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+/** Both resolve only once the server deleted the rows; the lists then refetch. */
+export function useDeleteNotification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteNotification(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+export function useDeleteAllNotifications() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => deleteAllNotifications(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+export function useSetPhotoCaption() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ path, caption }: { path: string; caption: string }) =>
+      setPhotoCaption(path, caption),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.ownGallery }),
   });
 }
 

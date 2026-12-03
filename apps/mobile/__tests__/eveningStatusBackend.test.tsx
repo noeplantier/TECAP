@@ -6,6 +6,8 @@ const mockServices = {
   fetchOwnStatus: jest.fn(),
   publishStatus: jest.fn(),
   removeStatus: jest.fn(),
+  fetchEvents: jest.fn(),
+  fetchPartnerFeed: jest.fn(),
 };
 
 jest.mock('../src/lib/runtime', () => ({
@@ -21,6 +23,9 @@ jest.mock('../src/services', () => ({
   removeStatus: (...a: unknown[]) => mockServices.removeStatus(...a),
   fetchLaunchAreas: () => Promise.resolve([]),
   fetchPointsOfInterest: () => Promise.resolve([]),
+  fetchHotspots: () => Promise.resolve([]),
+  fetchEvents: () => mockServices.fetchEvents(),
+  fetchPartnerFeed: () => mockServices.fetchPartnerFeed(),
 }));
 
 const navigation = { navigate: jest.fn(), goBack: jest.fn() };
@@ -39,6 +44,8 @@ function renderScreen() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockServices.fetchOwnStatus.mockResolvedValue(null);
+  mockServices.fetchEvents.mockResolvedValue([]);
+  mockServices.fetchPartnerFeed.mockResolvedValue({ events: [], offers: [] });
 });
 afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
@@ -84,5 +91,40 @@ describe('EveningStatusScreen (backend)', () => {
     expect(screen.getByText(/Verre \/ bar · Le Chai/)).toBeTruthy();
     fireEvent.press(screen.getByText('Retirer mon statut'));
     expect(await screen.findByText(/Ton statut est toujours visible/)).toBeTruthy();
+  });
+});
+
+describe('EveningStatusScreen — ideas (backend)', () => {
+  it('shows an honest empty state when the server has nothing relevant', async () => {
+    renderScreen();
+    expect(await screen.findByTestId('suggestions-empty')).toBeTruthy();
+  });
+
+  it('lists a matching partner item once, with its label', async () => {
+    mockServices.fetchPartnerFeed.mockResolvedValue({
+      events: [
+        {
+          kind: 'event',
+          id: 'p1',
+          title: 'Soirée cocktails',
+          description: '',
+          venueId: 'v1',
+          venueName: 'Le Chai',
+          when: new Date().toISOString(),
+          promoted: false,
+        },
+      ],
+      offers: [],
+    });
+    renderScreen();
+    expect(await screen.findByTestId('suggestion-partner-event-p1')).toBeTruthy();
+    expect(screen.getAllByText('Soirée cocktails')).toHaveLength(1);
+    expect(screen.getByText('Partenaire')).toBeTruthy();
+  });
+
+  it('says the ideas could not be loaded and offers to retry', async () => {
+    mockServices.fetchEvents.mockRejectedValue(new TypeError('Network request failed'));
+    renderScreen();
+    expect(await screen.findByText(/ne peuvent pas être chargées/)).toBeTruthy();
   });
 });

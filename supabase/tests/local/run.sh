@@ -58,4 +58,7 @@ for test in "$HERE"/*.test.sql; do
   "${PSQL[@]}" -f "$test"
 done
 echo "OK: all migrations applied and all SQL tests passed."
-[ "${KEEP:-0}" = "1" ] && echo "Cluster kept at $DATA (socket dir). Stop it with: $PG_BIN/pg_ctl -D $DATA/db stop"
+# An `if`, not `&&`: as the last command, a false test would make the whole script exit 1.
+if [ "${KEEP:-0}" = "1" ]; then
+  echo "Cluster kept at $DATA (socket dir). Stop it with: $PG_BIN/pg_ctl -D $DATA/db stop"
+fi

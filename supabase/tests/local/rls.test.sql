@@ -678,6 +678,258 @@ select tests.check('account deletion: other people''s data is untouched',
   exists (select 1 from public.profiles where id = tests.u(41))
   and exists (select 1 from public.matches where id = tests.id('match_ab')));
 
+
+-- ---------------------------------------------------------------------------------------
+-- TÉCAP PRO (0016): partners edit only their venue and see no individual user
+--   50 partner of venue A, 51 partner of venue B, 52 admin, 53 future partner (created below)
+-- ---------------------------------------------------------------------------------------
+select tests.logout();
+insert into auth.users (id, email)
+select tests.u(n), 'user' || n || '@example.test' from unnest(array[50,51,52,53]) n;
+insert into public.profiles (id, first_name, birth_date, city, city_slug, bio, discover_visible,
+                             is_18_plus_verified, role)
+select tests.u(n), 'P' || n, date '1990-01-01', 'Saint-Brieuc', 'saint-brieuc', 'bio', false, true,
+       case n when 50 then 'partner' when 51 then 'partner' when 52 then 'admin' else 'user' end::public.user_role
+from unnest(array[50,51,52,53]) n;
+insert into public.venues (name, city_slug, description, plan, is_published, is_promoted)
+values ('Venue A', 'saint-brieuc', 'a', 'launch', true, false),
+       ('Venue B', 'saint-brieuc', 'b', 'premium', true, true),
+       ('Venue Draft', 'saint-brieuc', 'd', null, false, false);
+insert into tests.ctx select 'venue_a', id from public.venues where name = 'Venue A';
+insert into tests.ctx select 'venue_b', id from public.venues where name = 'Venue B';
+insert into tests.ctx select 'venue_d', id from public.venues where name = 'Venue Draft';
+insert into public.venue_members (venue_id, user_id)
+values (tests.id('venue_a'), tests.u(50)), (tests.id('venue_b'), tests.u(51)), (tests.id('venue_d'), tests.u(51));
+insert into public.events (name, city, venue, starts_at, ends_at, is_published, venue_id)
+values ('Soirée B', 'x', 'x', now() + interval '1 day', now() + interval '2 days', true, tests.id('venue_b')),
+       ('Soirée brouillon', 'x', 'x', now() + interval '1 day', now() + interval '2 days', true, tests.id('venue_d')),
+       ('Soirée passée', 'x', 'x', now() - interval '3 days', now() - interval '2 days', true, tests.id('venue_b')),
+       ('Soirée TÉCAP', 'Saint-Brieuc', 'Staff', now() + interval '1 day', now() + interval '2 days', true, null);
+insert into public.offers (venue_id, title, valid_until, is_published)
+values (tests.id('venue_b'), 'Offre B', now() + interval '2 days', true),
+       (tests.id('venue_b'), 'Offre expirée', now() + interval '1 second', true),
+       (tests.id('venue_d'), 'Offre brouillon', now() + interval '2 days', true);
+update public.offers set valid_from = now() - interval '2 days' where title = 'Offre expirée';
+update public.offers set valid_until = now() - interval '1 day' where title = 'Offre expirée';
+
+select tests.login(tests.u(52));
+create temp table tests_admin_is_staff as select public.is_staff_or_admin() as ok;
+grant all on tests_admin_is_staff to public;
+select tests.login(tests.u(50));
+select tests.check('pro: partner is no longer staff, admin still is',
+  not public.is_staff_or_admin() and (select ok from tests_admin_is_staff));
+
+-- Venue: own vs foreign
+select tests.login(tests.u(50));
+update public.venues set description = 'Nouvelle description', hours = 'Ven-Sam 18h-2h', vibe = 'Cocktails'
+  where id = tests.id('venue_a');
+select tests.check('pro: a partner edits their own venue',
+  (select description from public.venues where id = tests.id('venue_a')) = 'Nouvelle description');
+update public.venues set description = 'piraté' where id = tests.id('venue_b');
+select tests.check('pro: a partner cannot edit another venue',
+  (select description from public.venues where id = tests.id('venue_b')) = 'b');
+update public.venues set plan = 'premium', is_published = false, is_promoted = true, city_slug = 'guingamp'
+  where id = tests.id('venue_a');
+select tests.check('pro: plan, publication, spotlight and city are admin-only',
+  (select plan::text || is_published::text || is_promoted::text || city_slug
+   from public.venues where id = tests.id('venue_a')) = 'launchtruefalsesaint-brieuc');
+select tests.check('pro: a photo path must be inside the venue folder',
+  tests.err(format('update public.venues set photo_paths = array[%L] where id = %L',
+                   tests.id('venue_b')::text || '/x.jpg', tests.id('venue_a'))) = '42501'
+  and tests.err(format('update public.venues set photo_paths = array[%L] where id = %L',
+                       tests.id('venue_a')::text || '/x.jpg', tests.id('venue_a'))) is null);
+delete from public.venues where id = tests.id('venue_a');
+select tests.check('pro: a partner cannot create or delete venues',
+  tests.err('insert into public.venues (name, city_slug) values (''Neuf'', ''saint-brieuc'')') = '42501'
+  and exists (select 1 from public.venues where id = tests.id('venue_a')));
+select tests.check('pro: a partner cannot make themselves member of a venue or admin',
+  tests.err(format('insert into public.venue_members values (%L, %L)', tests.id('venue_b'), tests.u(50))) = '42501'
+  and tests.err(format('select public.admin_add_venue_member(%L, %L)', tests.id('venue_b'), tests.u(50))) = '42501');
+select tests.check('pro: a partner cannot change their own role',
+  tests.err(format('update public.profiles set role = ''admin'' where id = %L', tests.u(50))) = '42501'
+  and (select role::text from public.profiles where id = tests.u(50)) = 'partner');
+
+-- Events
+insert into public.events (name, city, venue, starts_at, ends_at, is_published, venue_id)
+values ('Soirée A', 'Paris', 'Autre nom', now() + interval '3 days', now() + interval '4 days', true, tests.id('venue_a'));
+select tests.check('pro: an event of a venue takes that venue''s name and city',
+  (select venue || '/' || city from public.events where name = 'Soirée A') = 'Venue A/Saint-Brieuc');
+select tests.check('pro: a partner cannot publish an event for another venue',
+  tests.err(format('insert into public.events (name, city, venue, starts_at, ends_at, venue_id)
+                    values (''Vol'', ''x'', ''x'', now(), now() + interval ''1 hour'', %L)', tests.id('venue_b'))) = '42501');
+select tests.check('pro: a partner cannot create an event without a venue',
+  tests.err('insert into public.events (name, city, venue, starts_at, ends_at)
+             values (''Libre'', ''x'', ''x'', now(), now() + interval ''1 hour'')') = '42501');
+update public.events set name = 'piraté' where name = 'Soirée B';
+update public.events set name = 'piraté' where name = 'Soirée TÉCAP';
+select tests.check('pro: a partner cannot edit other events',
+  (select count(*) from public.events where name = 'piraté') = 0);
+select tests.check('pro: a partner cannot move an event to another venue',
+  tests.err(format('update public.events set venue_id = %L where name = ''Soirée A''', tests.id('venue_b'))) = '42501'
+  and exists (select 1 from public.events where name = 'Soirée A' and venue_id = tests.id('venue_a')));
+select tests.check('pro: a partner cannot write points of interest',
+  tests.err('insert into public.points_of_interest (city_slug, category, name, subtitle, description, latitude, longitude, accent, icon, action)
+             values (''saint-brieuc'', ''bar'', ''Faux'', ''x'', ''x'', 48.5, -2.7, ''pink'', ''x'', ''outings'')') = '42501');
+
+-- Offers
+insert into public.offers (venue_id, title, valid_until) values (tests.id('venue_a'), 'Offre A', now() + interval '2 days');
+select tests.check('pro: a partner creates an offer for their venue only',
+  tests.err(format('insert into public.offers (venue_id, title, valid_until) values (%L, ''Vol'', now() + interval ''1 day'')',
+                   tests.id('venue_b'))) = '42501');
+select tests.check('pro: a partner never sees individual users',
+  tests.n(format('select 1 from public.profiles where id = %L', tests.u(1))) = 0
+  and tests.n(format('select 1 from public.user_location_private where user_id = %L', tests.u(1))) = 0
+  and tests.n('select 1 from public.messages') = 0);
+
+-- Storage: venue photos
+select tests.check('pro: venue photos can be written in the own venue folder only',
+  tests.err(format('insert into storage.objects (bucket_id, name) values (''venue-photos'', %L)', tests.id('venue_a')::text || '/1.jpg')) is null
+  and tests.err(format('insert into storage.objects (bucket_id, name) values (''venue-photos'', %L)', tests.id('venue_b')::text || '/1.jpg')) = '42501'
+  and tests.err('insert into storage.objects (bucket_id, name) values (''venue-photos'', ''nope/1.jpg'')') = '42501');
+
+-- What users see
+select tests.login(tests.u(1));
+select tests.check('pro: a user sees published venues only',
+  tests.n('select 1 from public.venues') = 2);
+select tests.check('pro: a user sees upcoming events of published venues only',
+  (select count(*) from public.events where venue_id is not null) = 3
+  and not exists (select 1 from public.events where name = 'Soirée brouillon'));
+select tests.check('pro: a user cannot edit a venue',
+  tests.err(format('update public.venues set name = ''x'' where id = %L', tests.id('venue_a'))) is null
+  and (select name from public.venues where id = tests.id('venue_a')) = 'Venue A');
+select tests.check('pro: a user cannot publish an event for a venue',
+  tests.err(format('insert into public.events (name, city, venue, starts_at, ends_at, venue_id)
+                    values (''xx'', ''x'', ''x'', now(), now() + interval ''1 hour'', %L)', tests.id('venue_a'))) = '42501');
+select tests.check('pro: a user cannot create an offer',
+  tests.err(format('insert into public.offers (venue_id, title, valid_until) values (%L, ''xxx'', now() + interval ''1 day'')', tests.id('venue_a'))) = '42501');
+select tests.check('pro: the feed has active content of published venues, flagged when promoted',
+  jsonb_array_length(public.get_partner_feed('saint-brieuc') -> 'events') = 2
+  and jsonb_array_length(public.get_partner_feed('saint-brieuc') -> 'offers') = 2
+  and (public.get_partner_feed('saint-brieuc') -> 'events' -> 0 ->> 'promoted')::boolean
+  and jsonb_array_length(public.get_partner_feed('guingamp') -> 'events') = 0);
+select tests.check('pro: the feed carries no user information',
+  public.get_partner_feed('saint-brieuc')::text !~* 'user_id|first_name|latitude|email');
+
+-- Admin assignment
+select tests.login(tests.u(52));
+select public.admin_create_venue('Venue C', 'saint-brieuc', tests.u(53), 'evenings');
+select tests.check('pro: an admin creates a venue and assigns its partner',
+  (select role::text from public.profiles where id = tests.u(53)) = 'partner'
+  and exists (select 1 from public.venue_members m join public.venues v on v.id = m.venue_id
+              where m.user_id = tests.u(53) and v.name = 'Venue C' and v.plan = 'evenings'));
+select tests.login(tests.u(1));
+select tests.check('pro: a regular user cannot assign venues',
+  tests.err(format('select public.admin_create_venue(''Piraté'', ''saint-brieuc'', %L)', tests.u(1))) = '42501');
+select tests.login(tests.u(52));
+select public.admin_remove_venue_member((select id from public.venues where name = 'Venue C'), tests.u(53));
+select tests.check('pro: removing the last venue returns the partner to a regular user',
+  (select role::text from public.profiles where id = tests.u(53)) = 'user'
+  and not exists (select 1 from public.venue_members where user_id = tests.u(53)));
+select tests.anon();
+select tests.check('pro: anonymous users reach nothing of TÉCAP PRO',
+  tests.err('select public.get_partner_feed(''saint-brieuc'')') = '42501'
+  and tests.err(format('select public.admin_create_venue(''x'', ''saint-brieuc'', %L)', tests.u(1))) = '42501');
+
+
+-- ---------------------------------------------------------------------------------------
+-- Notifications: a person deletes their own, never someone else's (0017)
+-- ---------------------------------------------------------------------------------------
+select tests.logout();
+insert into public.notifications (user_id, type, title, body)
+select tests.u(u), 'system', 'n' || u || '-' || i, 'corps'
+from unnest(array[1, 2]) u, generate_series(1, 3) i;
+
+select tests.login(tests.u(1));
+select tests.check('notifications: a person sees only their own',
+  tests.n('select 1 from public.notifications where title like ''n%-%''') = 3
+  and tests.n('select 1 from public.notifications where user_id <> auth.uid()') = 0);
+delete from public.notifications where title = 'n1-1';
+delete from public.notifications where title = 'n2-1';
+select tests.check('notifications: deleting one removes only an own row',
+  (select count(*) from public.notifications where title like 'n1-%') = 2
+  and not exists (select 1 from public.notifications where title = 'n1-1'));
+select tests.check('notifications: someone else''s notification cannot be deleted',
+  (select count(*) from public.notifications where user_id = tests.u(2)) = 0);
+delete from public.notifications;
+select tests.check('notifications: delete all removes every own row',
+  (select count(*) from public.notifications) = 0);
+select tests.logout();
+select tests.check('notifications: other people''s rows survive a delete-all',
+  (select count(*) from public.notifications where title like 'n2-%') = 3);
+select tests.anon();
+select tests.err('delete from public.notifications');
+select tests.logout();
+select tests.check('notifications: anonymous users can delete nothing',
+  (select count(*) from public.notifications where title like 'n2-%') = 3);
+
+-- ---------------------------------------------------------------------------------------
+-- Rich profiles (0018): own fields only, visibility like the photos, real visits only
+--   60 owner, 61 same city, 62 other city
+-- ---------------------------------------------------------------------------------------
+select tests.logout();
+insert into auth.users (id, email)
+select tests.u(n), 'user' || n || '@example.test' from unnest(array[60,61,62]) n;
+insert into public.profiles (id, first_name, birth_date, city, city_slug, bio, discover_visible, is_18_plus_verified)
+select tests.u(n), 'P' || n, date '1990-01-01',
+       case n when 62 then 'Guingamp' else 'Saint-Brieuc' end,
+       case n when 62 then 'guingamp' else 'saint-brieuc' end, 'bio', true, true
+from unnest(array[60,61,62]) n;
+
+select tests.login(tests.u(60));
+update public.profiles set occupation = 'Architecte', favorite_outing = 'Concert',
+  interests = array['Surf', 'Cuisine'], favorite_places = array['Le Chai'] where id = tests.u(60);
+select tests.check('profile: a person fills their own info fields',
+  (select occupation from public.profiles where id = tests.u(60)) = 'Architecte');
+select tests.check('profile: invalid values are refused by the database',
+  tests.err(format('update public.profiles set interests = array[''Poker''] where id = %L', tests.u(60))) = '23514'
+  and tests.err(format('update public.profiles set favorite_outing = ''Casino'' where id = %L', tests.u(60))) = '23514'
+  and tests.err(format('update public.profiles set occupation = repeat(''x'', 61) where id = %L', tests.u(60))) = '23514'
+  and tests.err(format('update public.profiles set favorite_places = array[''a'',''b'',''c'',''d'',''e'',''f''] where id = %L', tests.u(60))) = '23514');
+insert into public.profile_photos (user_id, object_path, sort_order)
+select tests.u(60), tests.u(60)::text || '/p' || i || '.jpg', i from generate_series(0, 5) i;
+select tests.check('photos: at most six per person',
+  tests.err(format('insert into public.profile_photos (user_id, object_path, sort_order) values (%L, %L, 6)',
+                   tests.u(60), tests.u(60)::text || '/p7.jpg')) = '22023');
+update public.profile_photos set caption = 'À la plage' where object_path = tests.u(60)::text || '/p0.jpg';
+select tests.check('photos: a person captions their own photo',
+  (select caption from public.profile_photos where object_path = tests.u(60)::text || '/p0.jpg') = 'À la plage');
+select tests.check('photos: a caption has at most 200 characters',
+  tests.err(format('update public.profile_photos set caption = repeat(''x'', 201) where user_id = %L', tests.u(60))) = '23514');
+
+select tests.login(tests.u(61));
+update public.profile_photos set caption = 'piraté' where user_id = tests.u(60);
+select tests.check('photos: nobody else can change a caption',
+  (select count(*) from public.profile_photos where user_id = tests.u(60) and caption = 'piraté') = 0
+  and (select count(*) from public.profile_photos where user_id = tests.u(60) and caption = 'À la plage') = 1);
+select tests.check('profile: details are visible to a person of the same city',
+  (select occupation from public.get_public_profile_details(tests.u(60))) = 'Architecte');
+select tests.login(tests.u(62));
+select tests.check('profile: details are hidden from another city',
+  tests.n(format('select * from public.get_public_profile_details(%L)', tests.u(60))) = 0);
+
+-- Visits: only an accepted scan counts, never a self-declared pass.
+select tests.logout();
+insert into public.events (name, city, venue, starts_at, ends_at, is_published)
+values ('Night scannée', 'Saint-Brieuc', 'Le Scan', now() - interval '2 days', now() - interval '1 day', true),
+       ('Night déclarée', 'Saint-Brieuc', 'Le Faux', now() - interval '2 days', now() - interval '1 day', true);
+insert into public.passes (event_id, user_id, qr_token_hash, state)
+select id, tests.u(60), 'hash-' || venue, 'used' from public.events where venue in ('Le Scan', 'Le Faux');
+insert into public.pass_scans (pass_id, scanned_by, outcome)
+select p.id, tests.u(52), 'accepted' from public.passes p where p.qr_token_hash = 'hash-Le Scan';
+select tests.login(tests.u(60));
+select tests.check('visits: only scanned passes are places the person went to',
+  (select string_agg(venue, ',') from public.get_my_visited_places()) = 'Le Scan');
+select tests.check('visits: a person cannot write a scan record themselves',
+  tests.err(format('insert into public.pass_scans (pass_id, scanned_by, outcome) select id, %L, ''accepted'' from public.passes where qr_token_hash = ''hash-Le Faux''', tests.u(60))) = '42501');
+select tests.login(tests.u(61));
+select tests.check('visits: nobody sees someone else''s visits',
+  tests.n('select * from public.get_my_visited_places()') = 0);
+select tests.anon();
+select tests.check('profile: anonymous users can call neither function',
+  tests.err(format('select * from public.get_public_profile_details(%L)', tests.u(60))) = '42501'
+  and tests.err('select * from public.get_my_visited_places()') = '42501');
+select tests.logout();
+
 -- ---------------------------------------------------------------------------------------
 -- Result
 -- ---------------------------------------------------------------------------------------

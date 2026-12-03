@@ -29,6 +29,27 @@ function chooseOption(dropdown: string, value: string) {
   fireEvent.press(screen.getByTestId(`${dropdown}-option-${value}`));
 }
 
+describe('EveningStatusScreen — ideas for the chosen plan', () => {
+  it('suggests existing places of the plan, and picking one fills the venue without publishing', async () => {
+    renderScreen();
+    expect(screen.getByText('Idées pour ton plan')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('pick-poi-poi-velvet-bar'));
+    expect(screen.getByText('Lieu choisi ✓')).toBeTruthy();
+    expect(useAppStore.getState().outingStatus).toBeUndefined();
+    fireEvent.press(screen.getByText('Publier mon statut'));
+    await waitFor(() => expect(useAppStore.getState().outingStatus?.venue).toBe('Le Velvet Bar'));
+  });
+
+  it('follows the plan, and says so when nothing matches', () => {
+    renderScreen();
+    chooseOption('status-plan', 'Restaurant');
+    expect(screen.getByTestId('suggestion-poi-poi-verriere')).toBeTruthy();
+    expect(screen.queryByTestId('suggestion-poi-poi-velvet-bar')).toBeNull();
+    chooseOption('status-plan', 'Match');
+    expect(screen.getByTestId('suggestions-empty')).toBeTruthy();
+  });
+});
+
 describe('EveningStatusScreen (demo)', () => {
   it('has a dominant question and no "nothing planned" option', () => {
     renderScreen();

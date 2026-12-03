@@ -1,0 +1,115 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { proStyles } from '../../components/pro/ProParts';
+import { useVenueEvents, useVenueOffers } from '../../hooks';
+import { PLAN_INFO } from '../../lib/pro';
+import { colors } from '../../theme';
+import { ProGate, type ProNavigation } from './ProGate';
+
+/** Dashboard of a partner: the venue, its plan as a label, and the three things they manage. */
+export function ProHomeScreen({ navigation }: { navigation: ProNavigation }) {
+  return (
+    <ProGate navigation={navigation} title='Mon établissement'>
+      {(venue) => <Dashboard venueId={venue.id} navigation={navigation} venue={venue} />}
+    </ProGate>
+  );
+}
+
+function Dashboard({
+  venue,
+  venueId,
+  navigation,
+}: {
+  venue: { name: string; plan: keyof typeof PLAN_INFO | null; is_published: boolean };
+  venueId: string;
+  navigation: ProNavigation;
+}) {
+  const events = useVenueEvents(venueId);
+  const offers = useVenueOffers(venueId);
+  const plan = venue.plan ? PLAN_INFO[venue.plan] : null;
+  const rows = [
+    {
+      screen: 'ProVenue',
+      title: 'Fiche établissement',
+      hint: 'Nom, photos, description, adresse, horaires, ambiance',
+    },
+    {
+      screen: 'ProEvents',
+      title: 'Événements et soirées',
+      hint: events.data
+        ? `${events.data.length} événement${events.data.length > 1 ? 's' : ''}`
+        : 'Publier et modifier',
+    },
+    {
+      screen: 'ProOffers',
+      title: 'Offres exclusives',
+      hint: offers.data
+        ? `${offers.data.length} offre${offers.data.length > 1 ? 's' : ''}`
+        : 'Créer une offre pour les utilisateurs',
+    },
+  ];
+  return (
+    <>
+      <View style={proStyles.card}>
+        <Text style={proStyles.cardTitle}>{venue.name}</Text>
+        <Text style={[proStyles.tag, !venue.is_published && proStyles.tagOff]}>
+          {venue.is_published ? 'Visible des utilisateurs' : 'Pas encore visible'}
+        </Text>
+        <Text style={proStyles.muted}>
+          {venue.is_published
+            ? 'Ta fiche, tes événements et tes offres apparaissent dans TÉCAP.'
+            : 'TÉCAP publie ton établissement après vérification. Tu peux déjà préparer ta fiche, tes événements et tes offres.'}
+        </Text>
+      </View>
+
+      <View style={proStyles.card} testID='pro-plan'>
+        <Text style={proStyles.cardTitle}>Ta formule</Text>
+        {plan ? (
+          <>
+            <Text style={proStyles.tag}>{plan.label}</Text>
+            <Text style={proStyles.body}>{plan.tagline}</Text>
+            {plan.features.map((feature) => (
+              <Text key={feature} style={proStyles.body}>
+                • {feature}
+              </Text>
+            ))}
+          </>
+        ) : (
+          <Text style={proStyles.body}>
+            Ta formule n’est pas encore définie. Les modalités sont fixées ensemble, selon ton
+            établissement, ton calendrier et tes objectifs.
+          </Text>
+        )}
+        <Text style={proStyles.muted}>
+          Information seulement : aucun paiement ni abonnement dans l’application.
+        </Text>
+      </View>
+
+      {rows.map((row) => (
+        <Pressable
+          key={row.screen}
+          onPress={() => navigation.navigate(row.screen)}
+          accessibilityRole='button'
+          testID={`pro-row-${row.screen}`}
+          style={[proStyles.card, styles.row]}
+        >
+          <View style={styles.rowCopy}>
+            <Text style={proStyles.cardTitle}>{row.title}</Text>
+            <Text style={proStyles.muted}>{row.hint}</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
+      ))}
+
+      <Text style={proStyles.muted}>
+        Confidentialité : tu ne vois jamais l’identité ni la position d’un utilisateur. TÉCAP PRO ne
+        montre que ce que tu publies.
+      </Text>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 72 },
+  rowCopy: { flex: 1, gap: 4 },
+  chevron: { color: colors.mutedStrong, fontSize: 26 },
+});

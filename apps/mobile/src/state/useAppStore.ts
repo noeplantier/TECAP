@@ -118,6 +118,11 @@ type AppState = {
   profileBio: string;
   profileSeeking: string;
   profileGender: string;
+  profileOccupation: string;
+  profileFavoriteOuting: string;
+  profileInterests: string[];
+  profileFavoritePlaces: string[];
+  profilePhotoCaption: string;
   discoverVisible: boolean;
   isAuthenticated: boolean;
   hasAccepted18Plus: boolean;
@@ -152,6 +157,11 @@ type AppState = {
         | 'profileSeeking'
         | 'profileGender'
         | 'profilePhoto'
+        | 'profileOccupation'
+        | 'profileFavoriteOuting'
+        | 'profileInterests'
+        | 'profileFavoritePlaces'
+        | 'profilePhotoCaption'
         | 'city'
         | 'discoverVisible'
       >
@@ -185,6 +195,8 @@ type AppState = {
   setApproximateLocation: (value: ApproximateLocation | undefined) => void;
   addNotification: (input: Omit<LocalNotification, 'id' | 'createdAt' | 'read'>) => void;
   markNotificationsRead: () => void;
+  removeNotification: (id: string) => void;
+  clearNotifications: () => void;
   resetDemo: () => void;
 };
 
@@ -195,6 +207,11 @@ const initialState = {
   profileBio: 'Architecture, surf et cuisine italienne face au coucher de soleil.',
   profileSeeking: 'both',
   profileGender: 'femme',
+  profileOccupation: '',
+  profileFavoriteOuting: '',
+  profileInterests: [] as string[],
+  profileFavoritePlaces: [] as string[],
+  profilePhotoCaption: '',
   discoverVisible: true,
   isAuthenticated: false,
   hasAccepted18Plus: false,
@@ -394,6 +411,9 @@ export const useAppStore = create<AppState>()(
         set((state) => ({
           notifications: state.notifications.map((item) => ({ ...item, read: true })),
         })),
+      removeNotification: (id) =>
+        set((state) => ({ notifications: state.notifications.filter((item) => item.id !== id) })),
+      clearNotifications: () => set({ notifications: [] }),
       resetDemo: () => set(initialState),
     }),
     {

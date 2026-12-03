@@ -30,5 +30,5 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     paddingHorizontal: 12,
   },
-  text: { color: colors.mutedStrong, fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
+  text: { color: colors.mutedStrong, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
 });

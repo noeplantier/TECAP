@@ -463,7 +463,7 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
             <BlockedPeople />
           </ProfileSection>
 
-          <ProfileSection title='Notifications' summary='Rappel du soir, centre de notifications'>
+          <ProfileSection title='Notifications' summary='Rappel du soir, toutes tes notifications'>
             <ReminderSettings />
             <View style={styles.divider} />
             <Pressable
@@ -471,7 +471,7 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
               accessibilityRole='button'
               style={styles.linkRow}
             >
-              <Text style={styles.rowTitle}>Centre de notifications</Text>
+              <Text style={styles.rowTitle}>Voir toutes les notifications</Text>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
             <Pressable

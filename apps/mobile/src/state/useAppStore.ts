@@ -185,6 +185,8 @@ type AppState = {
   setApproximateLocation: (value: ApproximateLocation | undefined) => void;
   addNotification: (input: Omit<LocalNotification, 'id' | 'createdAt' | 'read'>) => void;
   markNotificationsRead: () => void;
+  removeNotification: (id: string) => void;
+  clearNotifications: () => void;
   resetDemo: () => void;
 };
 
@@ -394,6 +396,9 @@ export const useAppStore = create<AppState>()(
         set((state) => ({
           notifications: state.notifications.map((item) => ({ ...item, read: true })),
         })),
+      removeNotification: (id) =>
+        set((state) => ({ notifications: state.notifications.filter((item) => item.id !== id) })),
+      clearNotifications: () => set({ notifications: [] }),
       resetDemo: () => set(initialState),
     }),
     {

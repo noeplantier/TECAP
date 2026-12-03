@@ -1,4 +1,4 @@
-import { useQuery, type QueryKey } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, type QueryKey } from '@tanstack/react-query';
 import { toServerFilters, type DiscoverFilters } from '../lib/discoveryFilters';
 import { isBackendEnabled } from '../lib/runtime';
 import {
@@ -15,6 +15,7 @@ import {
   fetchMatchProfile,
   listCatchRequests,
   fetchNotifications,
+  fetchNotificationsPage,
   fetchOwnProfile,
   fetchOwnStatus,
   fetchPointsOfInterest,
@@ -90,6 +91,16 @@ export const useLaunchAreas = () =>
 export const useEvents = () => useBackendQuery(queryKeys.events, fetchEvents);
 
 export const useNotifications = () => useBackendQuery(queryKeys.notifications, fetchNotifications);
+
+/** The full notification list, loaded page by page for the "all notifications" screen. */
+export const useNotificationPages = () =>
+  useInfiniteQuery({
+    queryKey: queryKeys.notificationPages,
+    queryFn: ({ pageParam }) => fetchNotificationsPage(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    enabled: isBackendEnabled,
+  });
 
 export const useEntitlements = () =>
   useBackendQuery(queryKeys.entitlements, fetchEntitlements, { staleTime: 60_000 });

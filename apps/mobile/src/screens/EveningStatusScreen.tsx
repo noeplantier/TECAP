@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
 import { PartnerFeed } from '../components/PartnerFeed';
 import { TonightSuggestions } from '../components/TonightSuggestions';
-import { Dropdown } from '../components/ui';
+import { Card, Dropdown, PrimaryButton, SecondaryButton } from '../components/ui';
 import { ErrorState } from '../components/StateViews';
 import {
   useLaunchAreas,
@@ -24,7 +24,7 @@ import { DEFAULT_ZONE } from '../lib/zones';
 import { goToDiscover } from '../navigation/routes';
 import { describeError } from '../services';
 import { useAppStore } from '../state/useAppStore';
-import { colors, radius, spacing } from '../theme';
+import { colors, spacing } from '../theme';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
 type StatusRoute = { params?: { venue?: string } };
@@ -205,14 +205,14 @@ export function EveningStatusScreen({
       ) : null}
 
       {hasStatus ? (
-        <View style={styles.current} testID='current-status'>
+        <Card tone='pink' highlighted style={styles.current} testID='current-status'>
           <Text style={styles.currentTitle}>● Ton statut est visible</Text>
           <Text style={styles.currentBody}>
             {currentLabel}
             {currentVenue ? ` · ${currentVenue}` : ' · sans lieu'} · jusqu’à{' '}
             {clockTime(currentExpiry!)}
           </Text>
-        </View>
+        </Card>
       ) : null}
 
       <Text style={styles.question}>{hasStatus ? 'Modifier mon plan' : 'Ton plan du soir'}</Text>
@@ -265,7 +265,7 @@ export function EveningStatusScreen({
           )}
         />
       </View>
-      <View style={styles.info}>
+      <Card style={styles.info}>
         <Text style={styles.infoRow}>
           ◷ <Text style={styles.infoStrong}>Disparaît à {clockTime(newExpiry)}</Text>
           {`\n`}Ton statut s’efface tout seul, au plus tard après 12 heures.
@@ -274,7 +274,7 @@ export function EveningStatusScreen({
           ♧ <Text style={styles.infoStrong}>Tu gardes le contrôle</Text>
           {`\n`}Tu peux modifier ou retirer ton statut à tout moment.
         </Text>
-      </View>
+      </Card>
 
       {feedback ? (
         <Text
@@ -287,25 +287,20 @@ export function EveningStatusScreen({
         </Text>
       ) : null}
 
-      <Pressable
-        disabled={busy}
+      <PrimaryButton
+        label={hasStatus ? 'Mettre à jour mon statut' : 'Publier mon statut'}
+        busy={busy}
+        busyLabel='Enregistrement…'
         onPress={() => void publish()}
-        accessibilityRole='button'
-        style={[styles.primary, busy && styles.buttonDisabled]}
-      >
-        <Text style={styles.primaryText}>
-          {busy ? 'Enregistrement…' : hasStatus ? 'Mettre à jour mon statut' : 'Publier mon statut'}
-        </Text>
-      </Pressable>
+        style={styles.primary}
+      />
       {hasStatus && (
-        <Pressable
+        <SecondaryButton
+          label='Retirer mon statut'
           disabled={busy}
           onPress={() => void remove()}
-          accessibilityRole='button'
-          style={[styles.secondary, busy && styles.buttonDisabled]}
-        >
-          <Text style={styles.secondaryText}>Retirer mon statut</Text>
-        </Pressable>
+          style={styles.secondary}
+        />
       )}
       <Text style={styles.note}>
         {hasStatus
@@ -336,26 +331,13 @@ const styles = StyleSheet.create({
   context: { color: colors.pinkLight, fontSize: 12, letterSpacing: 0.8, fontWeight: '700' },
   heroTitle: { color: colors.text, fontSize: 26, lineHeight: 32, fontWeight: '900', marginTop: 3 },
   meta: { color: colors.mutedStrong, fontSize: 14, marginTop: 5 },
-  current: {
-    backgroundColor: colors.pinkWash,
-    borderColor: colors.pinkSoft,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 13,
-    marginTop: 14,
-  },
+  current: { marginTop: 14 },
   currentTitle: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
   currentBody: { color: colors.text, fontSize: 14, marginTop: 4 },
   question: { color: colors.text, fontSize: 18, fontWeight: '900', marginTop: 20 },
   form: { gap: 14, marginTop: 12 },
   partners: { marginTop: 18 },
-  info: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: 15,
-    gap: 14,
-    marginTop: 14,
-  },
+  info: { gap: 14, marginTop: 14 },
   infoRow: { color: colors.mutedStrong, fontSize: 14, lineHeight: 21 },
   infoStrong: { color: colors.text, fontWeight: '700' },
   feedback: {
@@ -365,26 +347,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   feedbackError: { color: colors.danger },
-  primary: {
-    minHeight: 52,
-    backgroundColor: colors.pink,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 16,
-  },
-  primaryText: { color: colors.text, fontWeight: '900', fontSize: 16 },
-  secondary: {
-    minHeight: 48,
-    backgroundColor: colors.surface,
-    borderColor: colors.lineBright,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  secondaryText: { color: colors.text, fontWeight: '700', fontSize: 15 },
-  buttonDisabled: { opacity: 0.55 },
+  primary: { marginTop: 16 },
+  secondary: { marginTop: 8 },
   note: { color: colors.muted, textAlign: 'center', fontSize: 12, lineHeight: 17, marginTop: 18 },
 });

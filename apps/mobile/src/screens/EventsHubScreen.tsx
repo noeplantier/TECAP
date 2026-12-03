@@ -14,12 +14,19 @@ import {
 } from '../hooks';
 import { clockTime, statusTypeLabel } from '../lib/outings';
 import { DEFAULT_ZONE } from '../lib/zones';
-import { ErrorState, LoadingState } from '../components/StateViews';
+import {
+  Card,
+  ErrorState,
+  GlowBorder,
+  LoadingSkeleton,
+  SecondaryButton,
+  SectionTitle,
+} from '../components/ui';
 import { describeError } from '../services';
 import { isBackendEnabled } from '../lib/runtime';
 import { goToDiscover, navigateToTab, TAB_ROUTES } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
-import { colors, glow, radius, spacing } from '../theme';
+import { colors, radius, spacing, typography } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
 import { NeonIcon } from '../components/NeonIcon';
 
@@ -130,7 +137,7 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
     : demoVenues;
   const event = remoteEvents.data?.[0];
   const mapCard = (
-    <View style={styles.mapCard}>
+    <Card tone='pink' style={styles.mapCard}>
       <View style={styles.mapCardHeader}>
         <View style={styles.mapHeadCopy}>
           <View style={styles.mapLabelRow}>
@@ -145,10 +152,12 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
             {peopleOutTonight.length === 1 ? '' : 's'} volontairement
           </Text>
         </View>
-        <Pressable onPress={() => navigation.navigate('Map')} style={styles.mapButton}>
-          <NeonIcon name='expand-outline' size={14} tone='none' color={colors.ivoryText} />
-          <Text style={styles.mapButtonText}>Ouvrir</Text>
-        </Pressable>
+        <SecondaryButton
+          tone='pink'
+          label='Ouvrir'
+          accessibilityLabel='Ouvrir la carte'
+          onPress={() => navigation.navigate('Map')}
+        />
       </View>
       {isFocused ? (
         <MapCanvas
@@ -166,7 +175,7 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
           Lieux partagés par choix · jamais de GPS automatique
         </Text>
       </View>
-    </View>
+    </Card>
   );
 
   return (
@@ -182,6 +191,7 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
           onPress={() => navigateToTab(navigation, TAB_ROUTES.profile, 'Safety')}
           accessibilityRole='button'
           accessibilityLabel='Sécurité et confidentialité'
+          style={styles.shield}
         >
           <NeonIcon name='shield-checkmark-outline' size={22} tone='gold' />
         </Pressable>
@@ -190,58 +200,53 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
       <Text style={styles.subtitle}>
         Partage ton plan, puis découvre les membres qui sortent dans {city}.
       </Text>
-      <Pressable
-        onPress={() => navigation.navigate('EveningStatus')}
-        style={styles.statusCta}
-        accessibilityRole='button'
-        accessibilityLabel={
-          displayStatus
-            ? 'T’as quoi de prévu ce soir ? Modifier mon plan'
-            : 'T’as quoi de prévu ce soir ?'
-        }
-      >
-        <View style={styles.statusCtaCopy}>
-          <Text style={styles.statusCtaTitle}>T’as quoi de prévu ce soir ?</Text>
-          <Text style={styles.statusCtaSub}>
-            {displayStatus
-              ? 'Modifier mon plan'
-              : 'Partage ton plan en quelques secondes · tu gardes le contrôle'}
-          </Text>
-        </View>
-        <Text style={styles.statusCtaArrow}>›</Text>
-      </Pressable>
+      <GlowBorder tone='pink' strength='active' style={styles.ctaFrame}>
+        <Pressable
+          onPress={() => navigation.navigate('EveningStatus')}
+          style={({ pressed }) => [styles.statusCta, pressed && styles.pressed]}
+          accessibilityRole='button'
+          accessibilityLabel={
+            displayStatus
+              ? 'T’as quoi de prévu ce soir ? Modifier mon plan'
+              : 'T’as quoi de prévu ce soir ?'
+          }
+          testID='evening-cta'
+        >
+          <View style={styles.statusCtaCopy}>
+            <Text style={styles.statusCtaTitle}>T’as quoi de prévu ce soir ?</Text>
+            <Text style={styles.statusCtaSub}>
+              {displayStatus
+                ? 'Modifier mon plan'
+                : 'Partage ton plan en quelques secondes · tu gardes le contrôle'}
+            </Text>
+          </View>
+          <Text style={styles.statusCtaArrow}>›</Text>
+        </Pressable>
+      </GlowBorder>
       {displayStatus ? (
-        <View style={styles.myStatus} testID='my-status'>
-          <View style={styles.myStatusMain}>
-            <Text style={styles.myStatusIcon}>●</Text>
-            <View style={styles.myStatusCopy}>
-              <Text style={styles.myStatusTitle}>Ton statut est visible</Text>
-              <Text style={styles.myStatusBody}>
-                {displayStatusLabel} · {displayVenue ?? 'sans lieu'} · jusqu’à{' '}
-                {clockTime(displayStatus)}
-              </Text>
-            </View>
-          </View>
+        <Card tone='pink' highlighted testID='my-status'>
+          <Text style={styles.myStatusTitle}>● Ton statut est visible</Text>
+          <Text style={styles.myStatusBody}>
+            {displayStatusLabel} · {displayVenue ?? 'sans lieu'} · jusqu’à{' '}
+            {clockTime(displayStatus)}
+          </Text>
           <View style={styles.statusActions}>
-            <Pressable
-              onPress={() => navigation.navigate('EveningStatus')}
-              accessibilityRole='button'
+            <SecondaryButton
+              label='Modifier'
               accessibilityLabel='Modifier mon statut'
-              style={styles.statusAction}
-            >
-              <Text style={styles.statusActionText}>Modifier</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => void removeStatus()}
-              disabled={removing}
-              accessibilityRole='button'
+              onPress={() => navigation.navigate('EveningStatus')}
+              style={styles.half}
+            />
+            <SecondaryButton
+              label='Retirer'
               accessibilityLabel='Retirer mon statut'
-              style={[styles.statusAction, removing && { opacity: 0.5 }]}
-            >
-              <Text style={styles.statusActionText}>{removing ? '…' : 'Retirer'}</Text>
-            </Pressable>
+              busy={removing}
+              busyLabel='…'
+              onPress={() => void removeStatus()}
+              style={styles.half}
+            />
           </View>
-        </View>
+        </Card>
       ) : null}
       {statusError ? (
         <Text style={styles.statusError} accessibilityRole='alert'>
@@ -249,12 +254,14 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
         </Text>
       ) : null}
       {mapCard}
-      <View style={styles.peopleHeader}>
-        <Text style={styles.section}>Qui sort ce soir ?</Text>
-        <Text style={styles.peopleCount}>{peopleOutTonight.length}</Text>
-      </View>
+      <SectionTitle
+        eyebrow={`${peopleOutTonight.length} plan${peopleOutTonight.length > 1 ? 's' : ''} partagé${peopleOutTonight.length > 1 ? 's' : ''}`.toLocaleUpperCase(
+          'fr-FR',
+        )}
+        title='Qui sort ce soir ?'
+      />
       {isBackendEnabled && remoteProfiles.isLoading && !peopleOutTonight.length ? (
-        <LoadingState label={`Chargement des sorties dans ${city}…`} />
+        <LoadingSkeleton label={`Chargement des sorties dans ${city}…`} />
       ) : isBackendEnabled && remoteProfiles.isError && !peopleOutTonight.length ? (
         <ErrorState
           error={remoteProfiles.error}
@@ -296,23 +303,15 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
           Les plans partagés apparaîtront ici. Ta position reste privée.
         </Text>
       )}
-      <View style={styles.quickLinks}>
-        <Pressable onPress={() => navigation.navigate('Friends')} style={styles.quickLink}>
-          <Text style={styles.quickLinkText}>♧ Amis · Bientôt</Text>
-        </Pressable>
-        <Pressable onPress={() => navigation.navigate('Crew')} style={styles.quickLink}>
-          <Text style={styles.quickLinkText}>✧ Crew · Bientôt</Text>
-        </Pressable>
-        <Pressable onPress={() => navigation.navigate('WhoLikedMe')} style={styles.quickLinkGold}>
-          <Text style={styles.quickLinkTextGold}>♛ Likes</Text>
-        </Pressable>
-      </View>
-      <View style={styles.sectionHead}>
-        <Text style={styles.section}>Les lieux du soir</Text>
-        <Pressable onPress={() => navigation.navigate('Map')}>
-          <Text style={styles.link}>Tout voir</Text>
-        </Pressable>
-      </View>
+      <SecondaryButton
+        tone='gold'
+        label='♛ Qui t’a liké·e'
+        onPress={() => navigation.navigate('WhoLikedMe')}
+      />
+      <SectionTitle
+        title='Les lieux du soir'
+        action={{ label: 'Tout voir', onPress: () => navigation.navigate('Map') }}
+      />
       {venues.length ? (
         venues.map((venue) => (
           <Pressable
@@ -345,7 +344,11 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
           Aucun lieu renseigné ce soir pour le moment. Ouvre la carte pour explorer la zone.
         </Text>
       )}
-      <Pressable onPress={() => navigation.navigate('Night')} style={styles.event}>
+      <Pressable
+        onPress={() => navigation.navigate('Night')}
+        accessibilityRole='button'
+        style={styles.event}
+      >
         <Image source={{ uri: demoPhotos.night }} style={styles.eventImage} />
         <View style={styles.eventShade} />
         <View style={styles.eventCopy}>
@@ -375,250 +378,128 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     backgroundColor: colors.canvas,
     padding: spacing.lg,
-    paddingTop: 28,
-    paddingBottom: 112,
+    paddingTop: spacing.md,
+    paddingBottom: 120,
+    gap: spacing.md,
   },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  location: { color: colors.mutedStrong, fontSize: 12, marginTop: 6 },
-  title: { color: colors.text, fontSize: 28, lineHeight: 34, fontWeight: '800', marginTop: 25 },
-  subtitle: { color: colors.mutedStrong, fontSize: 15, lineHeight: 21, marginTop: 9 },
+  shield: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  location: { ...typography.caption, color: colors.mutedStrong, marginTop: 6 },
+  title: { ...typography.screenTitle, color: colors.text },
+  subtitle: { ...typography.body, color: colors.mutedStrong, marginTop: -spacing.xs },
+  ctaFrame: { overflow: 'visible' },
   statusCta: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.pink,
-    borderRadius: radius.lg,
-    paddingHorizontal: 18,
-    paddingVertical: 18,
-    minHeight: 76,
-    marginTop: 16,
-    ...glow.pink,
+    backgroundColor: colors.pinkAction,
+    borderRadius: radius.lg - 1,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    minHeight: 92,
   },
+  pressed: { opacity: 0.9 },
   statusCtaCopy: { flex: 1 },
-  statusCtaTitle: { color: colors.text, fontSize: 19, fontWeight: '900' },
-  statusCtaSub: { color: colors.text, fontSize: 13, marginTop: 4, opacity: 0.92 },
-  statusCtaArrow: { color: colors.text, fontSize: 30, marginLeft: 8 },
-  statusAction: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  statusActionText: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
-  statusError: { color: colors.danger, fontSize: 13, lineHeight: 18, marginTop: 8 },
+  statusCtaTitle: { ...typography.title, color: colors.onAccent },
+  statusCtaSub: { ...typography.bodySmall, color: colors.onAccent, marginTop: 4 },
+  statusCtaArrow: { color: colors.onAccent, fontSize: 30, marginLeft: spacing.sm },
+  statusActions: { flexDirection: 'row', gap: spacing.sm },
+  half: { flex: 1 },
+  statusError: { color: colors.danger, fontSize: 13, lineHeight: 18 },
+  myStatusTitle: { ...typography.cardTitle, color: colors.pinkLight },
+  myStatusBody: { ...typography.body, color: colors.text },
   personPhotoFallback: { alignItems: 'center', justifyContent: 'center' },
   personInitial: { color: colors.mutedStrong, fontSize: 22, fontWeight: '900' },
-  myStatus: {
-    backgroundColor: colors.surface,
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 12,
-    marginTop: 13,
-  },
-  myStatusMain: { flexDirection: 'row', alignItems: 'flex-start' },
-  statusActions: { flexDirection: 'row', gap: 4, marginTop: 4, marginLeft: 22 },
-  myStatusIcon: { color: colors.pink, fontSize: 17, marginRight: 10 },
-  myStatusCopy: { flex: 1 },
-  myStatusTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
-  myStatusBody: { color: colors.mutedStrong, fontSize: 13, marginTop: 3 },
-  peopleHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 20,
-    marginBottom: 9,
-  },
-  peopleCount: { color: colors.mutedStrong, fontSize: 14 },
-  statusState: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: 14,
-  },
-  errorState: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    backgroundColor: colors.surface,
-    borderColor: colors.danger,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 12,
-  },
-  errorTitle: { color: colors.text, fontSize: 12, fontWeight: '700', flex: 1 },
-  retryButton: {
-    borderColor: colors.pink,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pinkWash,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  retryButtonText: { color: colors.text, fontSize: 12, fontWeight: '900' },
   personRow: {
-    minHeight: 72,
+    minHeight: 76,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderColor: colors.line,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md,
-    padding: 9,
-    marginBottom: 8,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: spacing.sm,
   },
-  personPhoto: { width: 52, height: 52, borderRadius: 14, backgroundColor: colors.surfaceStrong },
-  personCopy: { flex: 1, marginLeft: 11, gap: 3 },
-  personName: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  personPhoto: {
+    width: 54,
+    height: 54,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceStrong,
+  },
+  personCopy: { flex: 1, marginLeft: spacing.sm, gap: 3 },
+  personName: { color: colors.text, fontSize: 15, fontWeight: '800' },
   personPlan: { color: colors.pinkLight, fontSize: 13 },
   personCity: { color: colors.mutedStrong, fontSize: 12 },
   peopleEmpty: {
+    ...typography.bodySmall,
     color: colors.mutedStrong,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: 14,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  quickLinks: { flexDirection: 'row', gap: 7, marginTop: 10, marginBottom: 13 },
-  quickLink: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-    borderRadius: radius.pill,
-    borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: colors.surface,
-  },
-  quickLinkGold: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.goldSoft,
-    backgroundColor: colors.goldWash,
-  },
-  quickLinkText: { color: colors.mutedStrong, fontSize: 12, fontWeight: '700' },
-  quickLinkTextGold: { color: colors.goldLight, fontSize: 12, fontWeight: '800' },
-  mapCard: {
-    backgroundColor: colors.surfaceStrong,
-    borderColor: colors.pinkSoft,
     borderWidth: 1,
     borderRadius: radius.lg,
-    overflow: 'hidden',
-    position: 'relative',
-    padding: 10,
-    marginTop: 14,
-    shadowColor: colors.pink,
-    shadowOpacity: 0.24,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 7,
+    padding: spacing.md,
   },
+  mapCard: { padding: spacing.sm },
   mapCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 5,
-    paddingBottom: 12,
-    gap: 10,
+    gap: spacing.sm,
   },
   mapHeadCopy: { flex: 1 },
   mapLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  mapPlaceholder: {
-    height: 246,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceStrong,
-  },
-  mapLabel: {
-    color: colors.pinkLight,
-    fontSize: 12,
-    letterSpacing: 1,
-    fontWeight: '900',
-  },
-  mapTitle: { color: colors.text, fontSize: 15, fontWeight: '900', marginTop: 4 },
-  mapSubtitle: { color: colors.mutedStrong, fontSize: 12, marginTop: 3 },
-  mapButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.pink,
-    borderRadius: radius.pill,
-    paddingHorizontal: 14,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  mapButtonText: { color: colors.text, fontSize: 13, fontWeight: '900' },
-  mapFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingTop: 9,
-  },
-  mapFooterText: { color: colors.mutedStrong, fontSize: 12 },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 18,
-    marginBottom: 10,
-  },
-  section: { color: colors.text, fontSize: 18, fontWeight: '900' },
-  link: { color: colors.mutedStrong, fontSize: 13, minHeight: 44, textAlignVertical: 'center' },
+  mapPlaceholder: { height: 246, borderRadius: radius.md, backgroundColor: colors.surfaceStrong },
+  mapLabel: { ...typography.eyebrow, color: colors.gold },
+  mapTitle: { ...typography.cardTitle, color: colors.text, marginTop: 4 },
+  mapSubtitle: { ...typography.caption, color: colors.mutedStrong, marginTop: 3 },
+  mapFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  mapFooterText: { ...typography.caption, color: colors.mutedStrong },
   venue: {
-    minHeight: 44,
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderColor: colors.line,
     borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 12,
-    marginBottom: 8,
+    borderRadius: radius.lg,
+    padding: spacing.sm,
   },
   venueIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 42,
+    height: 42,
+    borderRadius: radius.icon,
     backgroundColor: colors.surfaceStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
   venueIconText: { color: colors.pink, fontSize: 20 },
-  venueCopy: { flex: 1, marginLeft: 11 },
+  venueCopy: { flex: 1, marginLeft: spacing.sm },
   venueName: { color: colors.text, fontSize: 15, fontWeight: '800' },
   venueMeta: { color: colors.mutedStrong, fontSize: 12, marginTop: 4 },
   chevron: { color: colors.mutedStrong, fontSize: 22 },
   event: {
-    height: 142,
+    height: 150,
     borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.gold,
     overflow: 'hidden',
     position: 'relative',
-    marginTop: 9,
   },
   eventImage: { width: '100%', height: '100%' },
-  eventShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,5,11,.48)' },
-  eventCopy: { position: 'absolute', left: 15, bottom: 15 },
-  eventEyebrow: { color: colors.pinkLight, fontSize: 12, fontWeight: '700' },
-  eventTitle: { color: colors.text, fontSize: 20, fontWeight: '900', marginTop: 5 },
-  eventMeta: { color: colors.text, fontSize: 12, marginTop: 4 },
+  eventShade: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.scrimStrong },
+  eventCopy: { position: 'absolute', left: 15, bottom: 15, right: 110 },
+  eventEyebrow: { ...typography.eyebrow, color: colors.gold },
+  eventTitle: { ...typography.title, color: colors.text, marginTop: 5 },
+  eventMeta: { ...typography.caption, color: colors.text, marginTop: 4 },
   eventCta: {
     position: 'absolute',
     right: 13,
     bottom: 14,
-    backgroundColor: colors.surfaceSoft,
+    backgroundColor: colors.gold,
     borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  eventCtaText: { color: colors.text, fontSize: 13, fontWeight: '700' },
-  note: {
-    color: colors.mutedStrong,
-    fontSize: 12,
-    lineHeight: 17,
-    textAlign: 'center',
-    marginTop: 18,
-  },
+  eventCtaText: { color: colors.onGold, fontSize: 13, fontWeight: '900' },
+  note: { ...typography.caption, color: colors.mutedStrong, textAlign: 'center' },
 });

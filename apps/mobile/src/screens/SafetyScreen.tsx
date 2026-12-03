@@ -23,11 +23,16 @@ export function SafetyScreen({ navigation }: { navigation: Navigation }) {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack?.()}>
+        <Pressable
+          onPress={() => navigation.goBack?.()}
+          accessibilityRole='button'
+          accessibilityLabel='Retour'
+          style={styles.backButton}
+        >
           <Text style={styles.back}>‹</Text>
         </Pressable>
         <BrandLogo size='small' />
-        <Text style={styles.more}>♢</Text>
+        <View style={styles.backButton} />
       </View>
       <Text style={styles.title}>Sécurité TÉCAP</Text>
       <Text style={styles.subtitle}>
@@ -53,6 +58,7 @@ export function SafetyScreen({ navigation }: { navigation: Navigation }) {
 }
 
 const styles = StyleSheet.create({
+  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   container: {
     flexGrow: 1,
     backgroundColor: colors.canvas,
@@ -62,7 +68,6 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { color: colors.text, fontSize: 32 },
-  more: { color: colors.mutedStrong, fontSize: 20 },
   title: { color: colors.text, fontSize: 28, fontWeight: '900', marginTop: 28 },
   subtitle: {
     color: colors.mutedStrong,
@@ -83,7 +88,7 @@ const styles = StyleSheet.create({
   number: { color: colors.pink, fontSize: 16, fontWeight: '900', marginRight: 12 },
   copy: { flex: 1 },
   cardTitle: { color: colors.text, fontSize: 13, fontWeight: '900' },
-  cardBody: { color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 5 },
+  cardBody: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 5 },
   emergency: {
     backgroundColor: colors.pinkWash,
     borderColor: colors.pinkSoft,
@@ -93,5 +98,5 @@ const styles = StyleSheet.create({
     marginTop: 9,
   },
   emergencyTitle: { color: colors.pink, fontSize: 13, fontWeight: '900' },
-  emergencyBody: { color: colors.mutedStrong, fontSize: 10, lineHeight: 15, marginTop: 5 },
+  emergencyBody: { color: colors.mutedStrong, fontSize: 12, lineHeight: 17, marginTop: 5 },
 });

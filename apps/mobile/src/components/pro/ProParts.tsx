@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   backText: { color: colors.text, fontSize: 32 },
   brand: { alignItems: 'center', gap: 2 },
-  kicker: { color: colors.goldLight, fontSize: 11, letterSpacing: 1, fontWeight: '800' },
+  kicker: { color: colors.goldLight, fontSize: 12, letterSpacing: 1, fontWeight: '800' },
   title: { color: colors.text, fontSize: 26, lineHeight: 31, fontWeight: '900' },
   subtitle: { color: colors.mutedStrong, fontSize: 14, lineHeight: 20, marginTop: -6 },
   field: { gap: 6 },

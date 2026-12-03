@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: 2 },
   label: {
     color: colors.mutedStrong,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.6,
     textTransform: 'uppercase',

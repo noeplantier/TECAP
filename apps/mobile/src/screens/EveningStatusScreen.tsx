@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   back: { color: colors.text, fontSize: 32 },
   brandHeader: { alignItems: 'center', gap: 2 },
-  context: { color: colors.pinkLight, fontSize: 11, letterSpacing: 0.8, fontWeight: '700' },
+  context: { color: colors.pinkLight, fontSize: 12, letterSpacing: 0.8, fontWeight: '700' },
   heroTitle: { color: colors.text, fontSize: 26, lineHeight: 32, fontWeight: '900', marginTop: 3 },
   meta: { color: colors.mutedStrong, fontSize: 14, marginTop: 5 },
   current: {

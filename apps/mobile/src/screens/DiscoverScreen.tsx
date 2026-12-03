@@ -525,9 +525,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: colors.text, fontSize: 11, fontWeight: '900' },
+  badgeText: { color: colors.text, fontSize: 12, fontWeight: '900' },
   brandHeader: { alignItems: 'center', gap: 2 },
-  eyebrow: { color: colors.goldLight, fontSize: 11, letterSpacing: 1.4, fontWeight: '900' },
+  eyebrow: { color: colors.goldLight, fontSize: 12, letterSpacing: 1.4, fontWeight: '900' },
   quotaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

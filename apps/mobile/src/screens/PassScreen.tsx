@@ -8,14 +8,19 @@ export function PassScreen({ navigation }: { navigation: Navigation }) {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.navigate('Night')}>
+        <Pressable
+          onPress={() => navigation.navigate('Night')}
+          accessibilityRole='button'
+          accessibilityLabel='Retour'
+          style={styles.backButton}
+        >
           <Text style={styles.back}>‹</Text>
         </Pressable>
         <View style={styles.brandHeader}>
           <BrandLogo size='small' />
           <Text style={styles.context}>PASS NIGHT</Text>
         </View>
-        <Text style={styles.more}>•••</Text>
+        <View style={styles.backButton} />
       </View>
       <Text style={styles.badge}>● PASS VALIDE</Text>
       <Text style={styles.headline}>Manon, t’es sur la liste.</Text>
@@ -43,6 +48,7 @@ export function PassScreen({ navigation }: { navigation: Navigation }) {
   );
 }
 const styles = StyleSheet.create({
+  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   container: { flexGrow: 1, backgroundColor: colors.canvas, padding: spacing.lg, paddingTop: 28 },
   header: {
     flexDirection: 'row',
@@ -53,8 +59,7 @@ const styles = StyleSheet.create({
   back: { color: colors.text, fontSize: 32 },
   title: { color: colors.text, fontSize: 17, fontWeight: '800' },
   brandHeader: { alignItems: 'center', gap: 2 },
-  context: { color: colors.gold, fontSize: 7, letterSpacing: 1.2, fontWeight: '900' },
-  more: { color: colors.mutedStrong },
+  context: { color: colors.gold, fontSize: 11, letterSpacing: 1.2, fontWeight: '900' },
   badge: {
     alignSelf: 'flex-start',
     color: colors.mutedStrong,
@@ -62,10 +67,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 9,
     paddingVertical: 6,
-    fontSize: 9,
+    fontSize: 12,
   },
   headline: { color: colors.text, fontSize: 23, fontWeight: '800', marginTop: 13 },
-  subhead: { color: colors.muted, fontSize: 10, marginTop: 7 },
+  subhead: { color: colors.muted, fontSize: 12, marginTop: 7 },
   passCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -73,7 +78,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     alignItems: 'center',
   },
-  passKicker: { alignSelf: 'flex-start', color: colors.muted, fontSize: 9, marginBottom: 13 },
+  passKicker: { alignSelf: 'flex-start', color: colors.muted, fontSize: 12, marginBottom: 13 },
   qr: {
     width: 190,
     height: 190,
@@ -83,23 +88,25 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   qrText: { color: colors.canvas, fontSize: 140, lineHeight: 140 },
-  passName: { color: colors.text, fontSize: 11, fontWeight: '700', marginTop: 15 },
-  passMeta: { color: colors.muted, fontSize: 9, marginTop: 5 },
+  passName: { color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 15 },
+  passMeta: { color: colors.muted, fontSize: 12, marginTop: 5 },
   choiceCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     padding: 15,
     marginTop: 8,
   },
-  choiceTitle: { color: colors.text, fontSize: 11, fontWeight: '700' },
-  choiceText: { color: colors.muted, fontSize: 10, marginTop: 6 },
-  note: { color: colors.muted, fontSize: 9, lineHeight: 14, textAlign: 'center', marginTop: 17 },
+  choiceTitle: { color: colors.text, fontSize: 12, fontWeight: '700' },
+  choiceText: { color: colors.muted, fontSize: 12, marginTop: 6 },
+  note: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 17 },
   help: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: colors.surfaceStrong,
     borderRadius: radius.pill,
     padding: 13,
     alignItems: 'center',
     marginTop: 16,
   },
-  helpText: { color: colors.mutedStrong, fontSize: 10, fontWeight: '700' },
+  helpText: { color: colors.mutedStrong, fontSize: 12, fontWeight: '700' },
 });

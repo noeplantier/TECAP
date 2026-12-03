@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   },
   image: { width: '100%', height: '100%' },
   noImage: { alignItems: 'center', justifyContent: 'center', padding: 6 },
-  noImageText: { color: colors.muted, fontSize: 11, textAlign: 'center' },
+  noImageText: { color: colors.muted, fontSize: 12, textAlign: 'center' },
   mainBadge: {
     position: 'absolute',
     left: 6,
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  mainBadgeText: { color: colors.text, fontSize: 11, fontWeight: '800' },
+  mainBadgeText: { color: colors.text, fontSize: 12, fontWeight: '800' },
   addFrame: {
     alignItems: 'center',
     justifyContent: 'center',

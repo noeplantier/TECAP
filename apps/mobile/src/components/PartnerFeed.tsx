@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   label: {
     alignSelf: 'flex-start',
     color: colors.mutedStrong,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     top: 12,
     left: 12,
     color: colors.text,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.6,
     textTransform: 'uppercase',

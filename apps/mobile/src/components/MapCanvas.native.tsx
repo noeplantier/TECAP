@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     borderColor: colors.text,
     borderWidth: 1,
   },
-  countText: { color: colors.text, fontSize: 9, fontWeight: '900' },
+  countText: { color: colors.text, fontSize: 12, fontWeight: '900' },
   privacyBadge: {
     position: 'absolute',
     left: 10,
@@ -131,5 +131,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  privacyText: { color: colors.text, fontSize: 9, fontWeight: '700' },
+  privacyText: { color: colors.text, fontSize: 12, fontWeight: '700' },
 });

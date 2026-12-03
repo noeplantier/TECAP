@@ -10,9 +10,9 @@ type BrandLogoProps = {
 };
 
 const sizeMap = {
-  small: { logo: 16, tagline: 7, spacing: 0.8 },
-  medium: { logo: 25, tagline: 9, spacing: 1.2 },
-  large: { logo: 36, tagline: 10, spacing: 2.6 },
+  small: { logo: 16, tagline: 11, spacing: 0.8 },
+  medium: { logo: 25, tagline: 11, spacing: 1.2 },
+  large: { logo: 36, tagline: 12, spacing: 2.6 },
 };
 
 export function BrandLogo({ size = 'medium', showTagline = false, logoSource }: BrandLogoProps) {

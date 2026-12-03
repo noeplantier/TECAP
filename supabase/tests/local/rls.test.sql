@@ -830,6 +830,38 @@ select tests.check('pro: anonymous users reach nothing of TÉCAP PRO',
   tests.err('select public.get_partner_feed(''saint-brieuc'')') = '42501'
   and tests.err(format('select public.admin_create_venue(''x'', ''saint-brieuc'', %L)', tests.u(1))) = '42501');
 
+
+-- ---------------------------------------------------------------------------------------
+-- Notifications: a person deletes their own, never someone else's (0017)
+-- ---------------------------------------------------------------------------------------
+select tests.logout();
+insert into public.notifications (user_id, type, title, body)
+select tests.u(u), 'system', 'n' || u || '-' || i, 'corps'
+from unnest(array[1, 2]) u, generate_series(1, 3) i;
+
+select tests.login(tests.u(1));
+select tests.check('notifications: a person sees only their own',
+  tests.n('select 1 from public.notifications where title like ''n%-%''') = 3
+  and tests.n('select 1 from public.notifications where user_id <> auth.uid()') = 0);
+delete from public.notifications where title = 'n1-1';
+delete from public.notifications where title = 'n2-1';
+select tests.check('notifications: deleting one removes only an own row',
+  (select count(*) from public.notifications where title like 'n1-%') = 2
+  and not exists (select 1 from public.notifications where title = 'n1-1'));
+select tests.check('notifications: someone else''s notification cannot be deleted',
+  (select count(*) from public.notifications where user_id = tests.u(2)) = 0);
+delete from public.notifications;
+select tests.check('notifications: delete all removes every own row',
+  (select count(*) from public.notifications) = 0);
+select tests.logout();
+select tests.check('notifications: other people''s rows survive a delete-all',
+  (select count(*) from public.notifications where title like 'n2-%') = 3);
+select tests.anon();
+select tests.err('delete from public.notifications');
+select tests.logout();
+select tests.check('notifications: anonymous users can delete nothing',
+  (select count(*) from public.notifications where title like 'n2-%') = 3);
+
 -- ---------------------------------------------------------------------------------------
 -- Result
 -- ---------------------------------------------------------------------------------------

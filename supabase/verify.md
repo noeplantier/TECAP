@@ -2,7 +2,7 @@
 
 > **État au moment de l'écriture** : le projet Supabase `bzijrulrqhnwycgmhcti` est volontairement
 > **en pause**. Aucune migration n'a été appliquée à distance, aucun seed n'a été lancé, aucune
-> fonction edge n'a été déployée. Les migrations `0012` à `0016` sont écrites et testées **localement
+> fonction edge n'a été déployée. Les migrations `0012` à `0017` sont écrites et testées **localement
 > seulement** (base PostgreSQL jetable, voir « Tests locaux »). Ce document liste ce qu'il faut
 > faire, dans l'ordre, le jour où tu réactives le projet.
 
@@ -29,6 +29,7 @@ préférence d'abord sur une branche Supabase ou un projet de test) :
 | 14  | **`0014_conversation_summaries_pages.sql`**      | **nouveau, jamais appliqué** (à appliquer après 0013)               | non                        |
 | 15  | **`0015_blocked_profiles_list.sql`**             | **nouveau, jamais appliqué** (après 0014)                           | non                        |
 | 16  | **`0016_tecap_pro_partners.sql`**                | **nouveau, jamais appliqué** (après 0015, branche `feat/tecap-pro`) | non                        |
+| 17  | **`0017_notifications_delete.sql`**              | **nouveau, jamais appliqué** (après 0016, branche `feat/tecap-pro`) | non                        |
 
 Avant de commencer : `select version from supabase_migrations.schema_migrations order by 1;`
 (si les migrations passent par la CLI) pour savoir où en est le projet, puis ne rejouer que ce
@@ -103,6 +104,12 @@ update public.venues set is_published = true where name = 'Nom du lieu';
 -- retirer l'accès : le rôle revient à 'user' quand il ne reste aucun lieu
 select public.admin_remove_venue_member('<uuid du lieu>', '<uuid du profil>');
 ```
+
+### Ce que fait 0017
+
+- Une règle `delete` sur `notifications` : chacun peut supprimer **ses** notifications (une ou
+  toutes), jamais celles d'un autre. La création reste réservée au serveur.
+- Un index `(user_id, created_at desc)` pour la liste paginée.
 
 ## 2. Actions manuelles liées à 0012
 

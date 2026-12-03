@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../../theme';
+import { colors, spacing } from '../../theme';
 import { NeonIcon } from '../NeonIcon';
+import { PrimaryButton, SecondaryButton } from '../ui/Button';
 
 /** Shown when the deck is empty: says why, and offers real next steps. */
 export function NoMoreProfiles({
@@ -34,18 +35,14 @@ export function NoMoreProfiles({
           : 'De nouvelles personnes arrivent chaque jour. Reviens plus tard pour découvrir qui sort ce soir.'}
       </Text>
       <View style={styles.actions}>
-        <Pressable onPress={onOpenOutings} accessibilityRole='button' style={styles.primary}>
-          <Text style={styles.primaryText}>Qui sort ce soir ?</Text>
-        </Pressable>
-        <Pressable
+        <PrimaryButton label='Qui sort ce soir ?' onPress={onOpenOutings} style={styles.wide} />
+        <SecondaryButton
+          label='Actualiser'
+          busy={refreshing}
+          busyLabel='Actualisation…'
           onPress={onRefresh}
-          disabled={refreshing}
-          accessibilityRole='button'
-          accessibilityState={{ disabled: refreshing, busy: refreshing }}
-          style={[styles.secondary, refreshing && styles.disabled]}
-        >
-          <Text style={styles.secondaryText}>{refreshing ? 'Actualisation…' : 'Actualiser'}</Text>
-        </Pressable>
+          style={styles.wide}
+        />
         {filtersActive ? (
           <Pressable onPress={onEditFilters} accessibilityRole='button' style={styles.link}>
             <Text style={styles.linkText}>Modifier mes filtres</Text>
@@ -106,30 +103,7 @@ const styles = StyleSheet.create({
     maxWidth: 320,
   },
   actions: { alignSelf: 'stretch', alignItems: 'center', gap: 8, marginTop: 14 },
-  primary: {
-    alignSelf: 'stretch',
-    maxWidth: 340,
-    minHeight: 52,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pink,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  primaryText: { color: colors.text, fontWeight: '900', fontSize: 16 },
-  secondary: {
-    alignSelf: 'stretch',
-    maxWidth: 340,
-    minHeight: 48,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.lineBright,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  secondaryText: { color: colors.text, fontWeight: '700', fontSize: 15 },
-  disabled: { opacity: 0.6 },
+  wide: { alignSelf: 'stretch', maxWidth: 340 },
   link: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   linkText: { color: colors.pinkLight, fontWeight: '700', fontSize: 15 },
 });

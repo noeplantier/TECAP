@@ -1,7 +1,9 @@
 import 'react-native-gesture-handler/jestSetup';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { DiscoverScreen } from '../src/screens/DiscoverScreen';
+import { colors } from '../src/theme';
 import { useAppStore, FREE_LIKE_LIMIT } from '../src/state/useAppStore';
 
 // The shipped mock has no useReducedMotion; with it off, swipe animations complete synchronously.
@@ -32,13 +34,25 @@ afterEach(() => {
 });
 
 describe('DiscoverScreen — illustrated layout', () => {
-  it('has one primary action on the card, named after the person', () => {
+  it('keeps pass, profile and like together under the card, like being the filled one', () => {
     renderScreen();
-    const like = screen.getByTestId('discover-like');
-    expect(like).toBeTruthy();
+    const actions = screen.getByTestId('swipe-actions');
+    expect(actions).toBeTruthy();
+    for (const label of ['Passer', 'Voir la fiche complète', 'J’aime'])
+      expect(screen.getByLabelText(label)).toBeTruthy();
     expect(screen.getAllByLabelText('J’aime')).toHaveLength(1);
-    expect(screen.getByText(/^J’aime \S+/)).toBeTruthy();
-    expect(screen.getByText('Voir la fiche complète')).toBeTruthy();
+    const like = StyleSheet.flatten(screen.getByTestId('discover-like').props.style);
+    expect(like.backgroundColor).toBe(colors.pinkAction);
+    expect(like.width).toBeGreaterThanOrEqual(72);
+  });
+
+  it('opens the full profile from the card actions', () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Voir la fiche complète'));
+    expect(navigation.navigate).toHaveBeenCalledWith(
+      'ProfileDetail',
+      expect.objectContaining({ profileId: expect.any(String) }),
+    );
   });
 
   it('shows the next people as photo cards and opens their profile', () => {

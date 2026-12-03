@@ -1,28 +1,12 @@
-import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, {
-  cancelAnimation,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
 import { colors, radius } from '../../theme';
 
-/** Placeholder with the card's shape while profiles load. Static when reduce-motion is on. */
+/** Placeholder with the card's shape while profiles load. Still: no looping animation. */
 export function SkeletonCard() {
-  const reduceMotion = useReducedMotion();
-  const pulse = useSharedValue(1);
-  useEffect(() => {
-    if (reduceMotion) return;
-    pulse.value = withRepeat(withTiming(0.55, { duration: 900 }), -1, true);
-    return () => cancelAnimation(pulse);
-  }, [pulse, reduceMotion]);
-  const style = useAnimatedStyle(() => ({ opacity: pulse.value }));
   return (
-    <Animated.View
-      style={[styles.card, style]}
+    <View
+      style={styles.card}
+      accessible
       accessibilityRole='progressbar'
       accessibilityLabel='Chargement des profils'
       testID='discover-skeleton'
@@ -32,7 +16,7 @@ export function SkeletonCard() {
         <View style={[styles.line, { width: '38%' }]} />
         <View style={[styles.line, { width: '80%' }]} />
       </View>
-    </Animated.View>
+    </View>
   );
 }
 

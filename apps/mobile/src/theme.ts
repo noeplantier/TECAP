@@ -138,6 +138,8 @@ export const gradients = {
   premiumCta: ['rgba(254,209,118,0.94)', brand.gold, brand.gold],
   matchHalo: ['rgba(248,23,149,0.30)', 'rgba(248,23,149,0.10)', background.base],
   cardOverlay: ['rgba(0,0,0,0)', 'rgba(0,0,0,0.88)'],
+  /** Bottom of a full-bleed photo, so the words on it stay readable. */
+  photoFade: ['rgba(5,5,5,0)', 'rgba(5,5,5,0.55)', 'rgba(5,5,5,0.94)'],
   /** Restrained violet accent behind a header or a celebration. */
   violetAccent: ['rgba(91,58,120,0.42)', 'rgba(91,58,120,0)'],
 } as const;

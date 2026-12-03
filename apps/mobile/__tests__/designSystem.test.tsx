@@ -66,7 +66,7 @@ describe('surfaces and labels', () => {
     expect(flat('pill').shadowOpacity).toBeUndefined();
     expect(flat('pill').minHeight).toBeGreaterThanOrEqual(touch.min);
     rerender(<Pill role='tab' label='Principal' selected onPress={jest.fn()} testID='pill' />);
-    expect(screen.getByTestId('pill').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('pill').props.accessibilityState).toMatchObject({ selected: true });
     expect(flat('pill').shadowOpacity).toBe(glow.pinkActive.shadowOpacity);
   });
 

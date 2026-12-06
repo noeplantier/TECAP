@@ -25,6 +25,15 @@ export function downloadSvg(filename: string, svg: string): boolean {
   return saved;
 }
 
+/** A text file (the figures as CSV). The caller puts the byte order mark in the text. */
+export function downloadText(filename: string, text: string, type = 'text/csv'): boolean {
+  if (!canExportFiles()) return false;
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+  const saved = save(filename, url);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return saved;
+}
+
 export function downloadDataUrl(filename: string, dataUrl: string): boolean {
   return save(filename, dataUrl);
 }

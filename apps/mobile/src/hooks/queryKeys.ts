@@ -38,4 +38,9 @@ export const queryKeys = {
   isAdmin: ['is-platform-admin'] as const,
   adminVenues: ['admin-venues'] as const,
   qrLinks: (venueId: string | undefined) => ['admin-qr-links', venueId] as const,
+  globalCounter: ['admin-global-counter'] as const,
+  venueRanking: (from: string | undefined, city: string | null) =>
+    ['admin-venue-ranking', from ?? 'all', city ?? 'all'] as const,
+  myVenueStats: (from: string | undefined) => ['my-venue-stats', from ?? 'all'] as const,
+  adminVenueRecords: ['admin-venue-records'] as const,
 };

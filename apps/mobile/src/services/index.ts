@@ -19,6 +19,7 @@ export * from './entitlements';
 export * from './waitlist';
 export * from './preregistration';
 export * from './qr';
+export * from './admin';
 export * from './partner';
 export * from './profileDetails';
 export * from './passes';

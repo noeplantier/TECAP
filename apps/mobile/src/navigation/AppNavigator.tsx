@@ -34,6 +34,8 @@ import { ProHomeScreen } from '../screens/pro/ProHomeScreen';
 import { ProOffersScreen } from '../screens/pro/ProOffersScreen';
 import { ProVenueScreen } from '../screens/pro/ProVenueScreen';
 import { VenueDetailScreen, ZoneWaitlistScreen } from '../screens/CommunityScreens';
+import { ConfirmEmailScreen } from '../screens/ConfirmEmailScreen';
+import { PreregisterScreen } from '../screens/PreregisterScreen';
 import { ErrorState, LoadingState } from '../components/StateViews';
 import { useOwnProfile } from '../hooks';
 import { isBackendEnabled, isMisconfigured } from '../lib/runtime';
@@ -116,6 +118,9 @@ type MainTabParamList = {
 type RootParamList = {
   Auth: undefined;
   ZoneWaitlist: undefined;
+  JoinScan: { code: string };
+  Preregister: undefined;
+  ConfirmEmail: { token: string };
   ProHome: undefined;
   ProVenue: undefined;
   ProEvents: undefined;
@@ -129,6 +134,9 @@ const linking: LinkingOptions<RootParamList> = {
     screens: {
       Auth: 'auth',
       ZoneWaitlist: 'waitlist',
+      JoinScan: 'j/:code',
+      Preregister: 'preinscription',
+      ConfirmEmail: 'confirm/:token',
       ProHome: 'pro',
       ProVenue: 'pro/venue',
       ProEvents: 'pro/events',
@@ -353,6 +361,9 @@ export function AppNavigator() {
           <RootStack.Screen name='MainTabs' component={isBackendEnabled ? ProfileGate : MainTabs} />
         )}
         <RootStack.Screen name='ZoneWaitlist' component={ZoneWaitlistScreen} />
+        <RootStack.Screen name='JoinScan' component={PreregisterScreen} />
+        <RootStack.Screen name='Preregister' component={PreregisterScreen} />
+        <RootStack.Screen name='ConfirmEmail' component={ConfirmEmailScreen} />
         {isSignedIn && isBackendEnabled ? (
           <>
             <RootStack.Screen name='ProHome' component={ProHomeScreen} />

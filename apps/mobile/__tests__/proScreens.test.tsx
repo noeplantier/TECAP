@@ -13,6 +13,7 @@ const mock = {
   saveVenueOffer: jest.fn(),
   deleteVenueEvent: jest.fn(),
   fetchPartnerFeed: jest.fn(),
+  fetchMyVenueStats: jest.fn(),
 };
 jest.mock('../src/lib/runtime', () => ({
   isBackendEnabled: true,
@@ -29,6 +30,7 @@ jest.mock('../src/services', () => ({
   saveVenueOffer: (...a: unknown[]) => mock.saveVenueOffer(...a),
   deleteVenueEvent: (...a: unknown[]) => mock.deleteVenueEvent(...a),
   fetchPartnerFeed: (...a: unknown[]) => mock.fetchPartnerFeed(...a),
+  fetchMyVenueStats: (...a: unknown[]) => mock.fetchMyVenueStats(...a),
 }));
 
 const venue = {
@@ -59,6 +61,7 @@ beforeEach(() => {
   mock.fetchVenueEvents.mockResolvedValue([]);
   mock.fetchVenueOffers.mockResolvedValue([]);
   mock.fetchPartnerFeed.mockResolvedValue({ events: [], offers: [] });
+  mock.fetchMyVenueStats.mockResolvedValue([]);
 });
 afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
@@ -92,6 +95,24 @@ describe('TÉCAP PRO home', () => {
     expect(screen.queryByText(/€/)).toBeNull();
     fireEvent.press(screen.getByTestId('pro-row-ProEvents'));
     expect(navigation.navigate).toHaveBeenCalledWith('ProEvents');
+  });
+
+  it('shows the venue’s own figures as totals, with no person in them', async () => {
+    mock.fetchMyVenueStats.mockResolvedValue([
+      {
+        venueId: 'v1',
+        venueName: 'Le Chai',
+        citySlug: 'saint-brieuc',
+        scans: 12,
+        registrations: 4,
+        validated: 3,
+        conversion: 0.25,
+      },
+    ]);
+    renderWith(<ProHomeScreen navigation={navigation} />);
+    expect((await screen.findByTestId('my-figures-scans')).props.children).toBe('12');
+    expect(screen.getByTestId('my-figures-conversion').props.children).toBe('25 %');
+    expect(screen.getByText(/jamais qui a scanné ni où/)).toBeTruthy();
   });
 
   it('asks to define the plan when none is set', async () => {

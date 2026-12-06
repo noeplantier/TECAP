@@ -12,7 +12,12 @@ export const EVENING_STATUS_TYPES = [
 export type EveningStatusType = (typeof EVENING_STATUS_TYPES)[number];
 export type UserRole = 'user' | 'admin' | 'partner' | 'staff';
 export type LeadStatus =
-  'PREINSCRIT' | 'COMPTE_CRÉÉ' | 'INSCRIT TÉCAP NIGHT' | 'PASS GÉNÉRÉ' | 'PASS UTILISÉ';
+  | 'PREINSCRIT'
+  | 'EMAIL_VALIDE'
+  | 'COMPTE_CRÉÉ'
+  | 'INSCRIT TÉCAP NIGHT'
+  | 'PASS GÉNÉRÉ'
+  | 'PASS UTILISÉ';
 export type BraceletChoice = 'I OPEN' | 'I ON VERRA' | 'I EN COUPLE' | 'I PAS DE BRACELET';
 
 export type Profile = {

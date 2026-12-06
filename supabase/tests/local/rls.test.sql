@@ -115,12 +115,14 @@ select tests.check('structure: anonymous users can run no SECURITY DEFINER funct
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prosecdef
      and p.proname not in ('get_rennes_waitlist_status', 'join_rennes_waitlist',
-                           'get_zone_waitlist_status', 'join_zone_waitlist')
+                           'get_zone_waitlist_status', 'join_zone_waitlist',
+                           'record_qr_scan', 'register_preregistration', 'confirm_preregistration')
      and has_function_privilege('anon', p.oid, 'execute')) = 0,
   (select string_agg(p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prosecdef
      and p.proname not in ('get_rennes_waitlist_status', 'join_rennes_waitlist',
-                           'get_zone_waitlist_status', 'join_zone_waitlist')
+                           'get_zone_waitlist_status', 'join_zone_waitlist',
+                           'record_qr_scan', 'register_preregistration', 'confirm_preregistration')
      and has_function_privilege('anon', p.oid, 'execute')));
 select tests.check('structure: signed-in clients have no direct write on server-owned tables',
   not has_table_privilege('authenticated', 'public.messages', 'insert')
@@ -641,23 +643,26 @@ select tests.check('profile: nobody creates a profile for someone else',
 -- Zone waitlist (anonymous)
 -- ---------------------------------------------------------------------------------------
 select tests.anon();
-select tests.check('waitlist: an adult joins a zone and the counter moves',
-  (public.join_zone_waitlist('guingamp', 'Léa', 25::smallint, 'lea@example.test', true) ->> 'count')::int = 1);
-select tests.check('waitlist: the same email is not counted twice',
-  (public.join_zone_waitlist('guingamp', 'Léa', 25::smallint, 'LEA@example.test', true) ->> 'count')::int = 1);
-select tests.check('waitlist: another email is counted',
-  (public.join_zone_waitlist('guingamp', 'Tom', 30::smallint, 'tom@example.test', true) ->> 'count')::int = 2);
+select tests.check('waitlist: an adult joins a zone',
+  tests.err('select public.join_zone_waitlist(''guingamp'', ''Léa'', 25::smallint, ''lea@example.test'', true)') is null);
+select public.join_zone_waitlist('guingamp', 'Léa', 25::smallint, 'LEA@example.test', true);
+select public.join_zone_waitlist('guingamp', 'Tom', 30::smallint, 'tom@example.test', true);
+select tests.logout();
+select tests.check('waitlist: the same email is stored once, with the date of the consent',
+  (select count(*) from public.preinscriptions where lower(city) = 'guingamp') = 2
+  and (select count(*) from public.preinscriptions where lower(city) = 'guingamp' and consent_launch_at is not null) = 2);
+select tests.anon();
 select tests.check('waitlist: minors are refused',
   tests.err('select public.join_zone_waitlist(''guingamp'', ''Kid'', 17::smallint, ''kid@example.test'', true)') = '22023');
 select tests.check('waitlist: consent is required',
   tests.err('select public.join_zone_waitlist(''guingamp'', ''Léa'', 25::smallint, ''x@example.test'', false)') = '22023');
 select tests.check('waitlist: an unknown zone is refused',
   tests.err('select public.join_zone_waitlist(''atlantis'', ''Léa'', 25::smallint, ''y@example.test'', true)') = '22023');
-select tests.check('waitlist: status shows the aggregate only',
-  (public.get_zone_waitlist_status('guingamp') ->> 'count')::int = 2
+select tests.check('waitlist: unconfirmed addresses are not counted (0020)',
+  (public.get_zone_waitlist_status('guingamp') ->> 'count')::int = 0
   and (public.get_zone_waitlist_status('guingamp') ->> 'cityOpen')::boolean = false);
 select tests.check('waitlist: anonymous users cannot read the sign-ups',
-  tests.n('select 1 from public.preinscriptions') = 0);
+  tests.err('select * from public.preinscriptions') = '42501');
 select tests.check('anonymous: private RPCs are not callable',
   tests.err(format('select public.send_catch_request(%L, %L)', tests.id('match_ab'), 'verre')) = '42501'
   and tests.err('select public.delete_own_account()') = '42501'
@@ -928,6 +933,299 @@ select tests.anon();
 select tests.check('profile: anonymous users can call neither function',
   tests.err(format('select * from public.get_public_profile_details(%L)', tests.u(60))) = '42501'
   and tests.err('select * from public.get_my_visited_places()') = '42501');
+select tests.logout();
+
+-- ---------------------------------------------------------------------------------------
+-- QR codes, scans and pre-registrations (0019-0020)
+--   70 partner of venue Q1, 71 partner of venue Q2, 72 plain user; 52 is the admin
+-- ---------------------------------------------------------------------------------------
+select tests.logout();
+insert into auth.users (id, email)
+select tests.u(n), 'user' || n || '@example.test' from unnest(array[70,71,72]) n;
+insert into public.profiles (id, first_name, birth_date, city, city_slug, bio, discover_visible,
+                             is_18_plus_verified, role)
+select tests.u(n), 'P' || n, date '1990-01-01', 'Guingamp', 'guingamp', 'bio', false, true,
+       case when n = 72 then 'user' else 'partner' end::public.user_role
+from unnest(array[70,71,72]) n;
+insert into public.venues (name, city_slug) values
+  ('Le P’tit Café', 'guingamp'), ('Le P’tit Café', 'guingamp'), ('Bar Écume', 'saint-brieuc');
+insert into tests.ctx select 'q1', id from public.venues where slug = 'le-p-tit-cafe';
+insert into tests.ctx select 'q2', id from public.venues where slug = 'bar-ecume';
+insert into public.venue_members (venue_id, user_id)
+values (tests.id('q1'), tests.u(70)), (tests.id('q2'), tests.u(71));
+
+select tests.check('qr: venue slugs are readable, unique and accent-free',
+  (select string_agg(slug, ',' order by slug) from public.venues where name like 'Le P%')
+    = 'le-p-tit-cafe,le-p-tit-cafe-2' and tests.id('q2') is not null);
+update public.venues set slug = 'autre' where id = tests.id('q1');
+select tests.check('qr: a slug is fixed once set',
+  (select slug from public.venues where id = tests.id('q1')) = 'le-p-tit-cafe');
+
+select tests.login(tests.u(52));
+insert into public.venue_private (venue_id, status, contact_email)
+values (tests.id('q1'), 'active', 'gerant@example.test');
+create temp table tests_codes as
+select public.admin_create_qr_link(tests.id('q1'), 'coaster') as code, 'q1' as venue
+union all select public.admin_create_qr_link(tests.id('q2'), 'poster'), 'q2';
+grant all on tests_codes to public;
+select tests.check('qr: codes are 12 unguessable characters and differ',
+  (select bool_and(code ~ '^[0-9a-f]{12}$') and count(distinct code) = 2 from tests_codes));
+
+select tests.login(tests.u(72));
+select tests.check('qr: a user cannot create codes, read contacts or read scans',
+  tests.err(format('select public.admin_create_qr_link(%L, ''coaster'')', tests.id('q1'))) = '42501'
+  and tests.n('select 1 from public.venue_private') = 0
+  and tests.n('select 1 from public.qr_links') = 0
+  and tests.err('select * from public.qr_scans') = '42501'
+  and tests.err('select * from public.scan_salts') = '42501');
+select tests.login(tests.u(70));
+select tests.check('qr: a partner sees their own contact and codes only',
+  tests.n('select 1 from public.venue_private') = 1 and tests.n('select 1 from public.qr_links') = 1);
+select tests.check('qr: a partner cannot edit codes or the partnership status',
+  tests.err('update public.qr_links set is_active = false') = '42501'
+  and tests.n('select 1 from public.venue_private where status = ''active''') = 1);
+update public.venue_private set status = 'prospect';
+select tests.check('qr: a partner''s change of status is ignored',
+  (select status::text from public.venue_private where venue_id = tests.id('q1')) = 'active');
+
+-- Scans: counted anonymously, once per caller every ten minutes.
+select tests.anon();
+select set_config('request.headers', '{"x-forwarded-for":"203.0.113.7","user-agent":"Mozilla/5.0 (iPhone)"}', true);
+select tests.check('scan: a valid code says which venue it belongs to, nothing more',
+  public.record_qr_scan((select code from tests_codes where venue = 'q1'))
+    = '{"valid": true, "venueName": "Le P’tit Café", "citySlug": "guingamp", "cityName": "Guingamp"}'::jsonb);
+select public.record_qr_scan((select code from tests_codes where venue = 'q1'));
+select set_config('request.headers', '{"x-forwarded-for":"203.0.113.8","user-agent":"Mozilla/5.0 (Linux; Android)"}', true);
+select public.record_qr_scan(upper((select code from tests_codes where venue = 'q1')));
+select tests.check('scan: an unknown code is simply not valid',
+  public.record_qr_scan('000000000000') = '{"valid": false}'::jsonb);
+select tests.logout();
+select tests.check('scan: a reload counts once, another caller counts',
+  (select count(*) from public.qr_scans) = 2);
+select tests.check('scan: no address or agent string is stored, only salted hashes and a family',
+  (select bool_and(fingerprint ~ '^[0-9a-f]{64}$' and network ~ '^[0-9a-f]{64}$') from public.qr_scans)
+  and (select string_agg(device, ',' order by device) from public.qr_scans) = 'android,ios'
+  and not exists (select 1 from public.qr_scans s where s::text like '%203.0.113%'));
+-- Two identical phones on the same Wi-Fi: told apart by their tab value, and counted twice.
+select tests.anon();
+select set_config('request.headers', '{"cf-connecting-ip":"198.51.100.4","x-forwarded-for":"1.1.1.1","user-agent":"same-phone"}', true);
+select public.record_qr_scan((select code from tests_codes where venue = 'q2'), 'visit-a');
+select public.record_qr_scan((select code from tests_codes where venue = 'q2'), 'visit-b');
+select public.record_qr_scan((select code from tests_codes where venue = 'q2'), 'visit-b');
+select set_config('request.headers', '{"cf-connecting-ip":"198.51.100.4","x-forwarded-for":"9.9.9.9","user-agent":"same-phone"}', true);
+select public.record_qr_scan((select code from tests_codes where venue = 'q2'), 'visit-a');
+select tests.logout();
+select tests.check('scan: identical phones count apart, and a forged forwarded header changes nothing',
+  (select count(*) from public.qr_scans s join public.qr_links q on q.id = s.qr_link_id
+   where q.venue_id = tests.id('q2')) = 2);
+
+-- Sign-up: separate consents, adults only, one per person, source kept.
+select tests.anon();
+select set_config('request.headers', '{"x-forwarded-for":"203.0.113.20","user-agent":"a"}', true);
+select tests.check('signup: created through a code',
+  public.register_preregistration('Nina', 24::smallint, 'Nina@Example.test', 'guingamp',
+    true, true, false, false, '06 12 34 56 78', (select code from tests_codes where venue = 'q1'))
+  = '{"status": "created"}'::jsonb);
+select tests.check('signup: adults, terms, a real address and a phone for texts are required',
+  tests.err('select public.register_preregistration(''K'', 17::smallint, ''k@example.test'', ''guingamp'', true)') = '22023'
+  and tests.err('select public.register_preregistration(''K'', 20::smallint, ''k@example.test'', ''guingamp'', false)') = '22023'
+  and tests.err('select public.register_preregistration(''K'', 20::smallint, ''pas-un-mail'', ''guingamp'', true)') = '22023'
+  and tests.err('select public.register_preregistration(''K'', 20::smallint, ''k@example.test'', ''guingamp'', true, false, true)') = '22023'
+  and tests.err('select public.register_preregistration(''K'', 20::smallint, ''k@example.test'', ''guingamp'', true, false, false, false, ''abc'')') = '22023');
+select tests.check('signup: the same address or phone is not counted twice and reveals nothing',
+  public.register_preregistration('Autre', 30::smallint, 'nina@example.test', 'saint-brieuc', true,
+    false, false, false, null, (select code from tests_codes where venue = 'q2'))
+    = '{"status": "already_registered"}'::jsonb
+  and public.register_preregistration('Autre', 30::smallint, 'autre@example.test', 'guingamp', true,
+    false, false, false, '+33 (0)6 12 34 56 78') = '{"status": "already_registered"}'::jsonb);
+select tests.check('signup: a robot filling the hidden field gets the same answer and nothing is stored',
+  public.register_preregistration('Bot', 30::smallint, 'bot@example.test', 'guingamp', true,
+    false, false, false, null, null, 'http://spam.test') = '{"status": "created"}'::jsonb);
+select tests.logout();
+select tests.check('signup: one row, first source kept, each consent separate',
+  (select count(*) from public.preinscriptions where email in ('nina@example.test', 'autre@example.test', 'bot@example.test')) = 1
+  and (select venue_id = tests.id('q1') and source = 'qr' and phone_normalized = '+33612345678'
+          and consent_terms_at is not null and consent_launch_at is not null
+          and consent_sms_at is null and consent_partners_at is null
+          and email_validated_at is null and status = 'PREINSCRIT'
+       from public.preinscriptions where email = 'nina@example.test'));
+select tests.anon();
+select set_config('request.headers', '{"x-forwarded-for":"203.0.113.30","user-agent":"b"}', true);
+select public.register_preregistration('R', 30::smallint, 'r' || i || '@example.test', 'saint-brieuc', true)
+from generate_series(1, 5) i;
+select tests.check('signup: one device is limited to five an hour',
+  public.register_preregistration('R', 30::smallint, 'r6@example.test', 'saint-brieuc', true)
+    = '{"status": "rate_limited"}'::jsonb);
+
+select set_config('request.headers', '{"x-forwarded-for":"203.0.113.30","user-agent":"another-phone"}', true);
+select tests.check('signup: another phone on the same Wi-Fi can still sign up',
+  public.register_preregistration('S', 30::smallint, 's1@example.test', 'saint-brieuc', true)
+    = '{"status": "created"}'::jsonb);
+
+-- Confirmation: the token is for the server, the click is public, and it counts once.
+select tests.check('confirm: a browser can never obtain a token',
+  tests.err('select public.issue_confirmation_token(''nina@example.test'')') = '42501');
+select tests.service();
+create temp table tests_token as select public.issue_confirmation_token('NINA@example.test') as token;
+grant all on tests_token to public;
+select tests.logout();
+select tests.check('confirm: only a hash of the token is stored',
+  (select confirm_token_hash <> (select token from tests_token) and length(confirm_token_hash) = 64
+   from public.preinscriptions where email = 'nina@example.test'));
+select tests.anon();
+select tests.check('confirm: a wrong token does nothing, the right one works once',
+  public.confirm_preregistration('faux') = '{"status": "invalid"}'::jsonb
+  and public.confirm_preregistration((select token from tests_token)) = '{"status": "confirmed"}'::jsonb
+  and public.confirm_preregistration((select token from tests_token)) = '{"status": "invalid"}'::jsonb);
+select tests.check('confirm: the zone counter now includes the confirmed person only',
+  (public.get_zone_waitlist_status('guingamp') ->> 'count')::int = 1);
+select tests.service();
+create temp table tests_token2 as select public.issue_confirmation_token('r1@example.test') as token;
+grant all on tests_token2 to public;
+select tests.logout();
+update public.preinscriptions set confirm_token_expires_at = now() - interval '1 minute' where email = 'r1@example.test';
+select tests.anon();
+select tests.check('confirm: an expired token does not validate',
+  public.confirm_preregistration((select token from tests_token2)) = '{"status": "expired"}'::jsonb);
+
+-- Figures: admin sees everything aggregated, a partner their own venue, nobody else anything.
+select tests.login(tests.u(52));
+select tests.check('figures: scans, sign-ups, confirmed and conversion per venue, ranked',
+  (select venue_id = tests.id('q1') and scans = 2 and registrations = 1 and validated = 1 and conversion = 0.5
+   from public.admin_venue_ranking() limit 1)
+  and (select count(*) from public.admin_venue_ranking(p_city_slug => 'saint-brieuc')
+       where city_slug <> 'saint-brieuc') = 0
+  and (select scans from public.admin_venue_ranking(p_to => now() - interval '1 day')
+       where venue_id = tests.id('q1')) = 0);
+select tests.check('figures: the global counter includes sign-ups without a code',
+  (public.admin_global_counter() ->> 'scans')::int = 4
+  and (public.admin_global_counter() ->> 'validated')::int = 1
+  and (public.admin_global_counter() ->> 'registrations')::int >= 6);
+select tests.login(tests.u(70));
+select tests.check('figures: a partner gets their own venue only, as counts',
+  (select count(*) = 1 and bool_and(venue_id = tests.id('q1') and scans = 2 and validated = 1)
+   from public.get_my_venue_stats()));
+select tests.check('figures: a partner reads no sign-up and no global figure',
+  tests.err('select * from public.preinscriptions') = '42501'
+  and tests.err('select * from public.admin_venue_ranking()') = '42501'
+  and tests.err('select public.admin_global_counter()') = '42501'
+  and tests.err('select public.admin_anonymize_preregistration(''nina@example.test'')') = '42501'
+  and (select to_jsonb(s)::text !~* 'email|first_name|phone|@' from public.get_my_venue_stats() s));
+select tests.login(tests.u(72));
+select tests.check('figures: a user gets nothing', tests.n('select * from public.get_my_venue_stats()') = 0);
+
+-- Revocation keeps the history; removal on request keeps the count.
+select tests.login(tests.u(52));
+select public.admin_revoke_qr_link((select id from public.qr_links where venue_id = tests.id('q1')));
+select tests.check('revoke: past scans and sign-ups stay counted',
+  (select scans = 2 and validated = 1 from public.admin_venue_ranking() where venue_id = tests.id('q1')));
+select tests.anon();
+select tests.check('revoke: the old code no longer works',
+  public.record_qr_scan((select code from tests_codes where venue = 'q1')) = '{"valid": false}'::jsonb);
+select tests.login(tests.u(52));
+update public.venue_private set status = 'prospect';
+insert into public.venue_private (venue_id, status) values (tests.id('q2'), 'paused');
+select tests.anon();
+select tests.check('pause: the code of a paused venue stops answering',
+  public.record_qr_scan((select code from tests_codes where venue = 'q2')) = '{"valid": false}'::jsonb);
+select tests.login(tests.u(52));
+select tests.check('removal: personal data goes on request',
+  public.admin_anonymize_preregistration('nina@example.test'));
+select tests.logout();
+select tests.check('removal: nothing identifying is left, the confirmed count stays',
+  not exists (select 1 from public.preinscriptions p where p::text ilike '%nina%' or p.phone_normalized = '+33612345678')
+  and (select count(*) from public.preinscriptions where venue_id = tests.id('q1') and email_validated_at is not null) = 1);
+select set_config('request.headers', '', true);
+
+-- Regeneration (0021): a new code for the same venue and support, the old one dead, history kept.
+select tests.login(tests.u(52));
+update public.venue_private set status = 'active' where venue_id = tests.id('q2');
+create temp table tests_regen as
+select public.admin_regenerate_qr_link((select id from public.qr_links where venue_id = tests.id('q2'))) as code;
+grant all on tests_regen to public;
+select tests.check('regenerate: a new code of the same venue and support, the old link revoked',
+  (select code ~ '^[0-9a-f]{12}$' and code <> (select code from tests_codes where venue = 'q2') from tests_regen)
+  and (select count(*) = 2 and count(*) filter (where is_active) = 1
+              and bool_and(support = 'poster') and bool_and(venue_id = tests.id('q2'))
+       from public.qr_links where venue_id = tests.id('q2'))
+  and (select revoked_at is not null from public.qr_links
+       where code = (select code from tests_codes where venue = 'q2')));
+select tests.check('regenerate: the venue totals and the old link counts do not move',
+  (select scans = 2 from public.admin_venue_ranking() where venue_id = tests.id('q2'))
+  and (select scans = 2 and not is_active from public.admin_qr_links(tests.id('q2'))
+       where code = (select code from tests_codes where venue = 'q2'))
+  and (select scans = 0 and is_active from public.admin_qr_links(tests.id('q2'))
+       where code = (select code from tests_regen)));
+-- The whole suite runs in one transaction, so every created_at is the same instant: give the
+-- new code a later one, as it would have in real life, or the order would depend on random ids.
+select tests.logout();
+update public.qr_links set created_at = now() + interval '1 minute'
+where code = (select code from tests_regen);
+select tests.login(tests.u(52));
+select tests.check('list: newest first, counts of sign-ups and confirmations per code',
+  (select code = (select code from tests_regen) from public.admin_qr_links(tests.id('q2')) limit 1)
+  and (select registrations = 1 and validated = 1 and not is_active
+       from public.admin_qr_links(tests.id('q1')) limit 1)
+  and (select count(*) >= 3 from public.admin_qr_links()));
+select tests.check('regenerate: an unknown link is refused',
+  tests.err('select public.admin_regenerate_qr_link(gen_random_uuid())') = '22023');
+select tests.anon();
+select tests.check('regenerate: the old code is dead, the new one scans',
+  public.record_qr_scan((select code from tests_codes where venue = 'q2')) = '{"valid": false}'::jsonb
+  and (public.record_qr_scan((select code from tests_regen)) ->> 'valid') = 'true');
+select tests.login(tests.u(52));
+select tests.check('regenerate: the scan landed on the new code only',
+  (select scans = 1 from public.admin_qr_links(tests.id('q2')) where code = (select code from tests_regen))
+  and (select scans = 2 from public.admin_qr_links(tests.id('q2'))
+       where code = (select code from tests_codes where venue = 'q2')));
+select tests.login(tests.u(70));
+select tests.check('regenerate and list: partners and users are refused',
+  tests.err(format('select public.admin_regenerate_qr_link(%L)', (select id from public.qr_links limit 1))) = '42501'
+  and tests.err('select * from public.admin_qr_links()') = '42501');
+select tests.login(tests.u(72));
+select tests.check('regenerate and list: users are refused too',
+  tests.err('select * from public.admin_qr_links()') = '42501');
+select tests.anon();
+select tests.check('regenerate and list: anonymous callers are refused',
+  tests.err('select * from public.admin_qr_links()') = '42501'
+  and tests.err('select public.admin_regenerate_qr_link(gen_random_uuid())') = '42501');
+select tests.logout();
+select set_config('request.headers', '', true);
+
+-- Venue management (lot 4): only TÉCAP creates and edits venues and their partnership status.
+select tests.login(tests.u(52));
+create temp table tests_new_venue as
+with created as (
+  insert into public.venues (name, city_slug, plan, is_published)
+  values ('Le Zinc', 'saint-brieuc', 'launch', false) returning id, slug
+)
+select id, slug from created;
+grant all on tests_new_venue to public;
+insert into public.venue_private (venue_id, status, contact_name, contact_email)
+values ((select id from tests_new_venue), 'prospect', 'Marie', 'marie@example.test');
+select tests.check('venues: an admin creates a prospect venue without an owner, its slug comes from the database',
+  (select slug = 'le-zinc' from tests_new_venue)
+  and (select count(*) = 0 from public.venue_members where venue_id = (select id from tests_new_venue))
+  and (select status::text = 'prospect' from public.venue_private where venue_id = (select id from tests_new_venue)));
+update public.venue_private set status = 'active', contact_phone = '0296000000'
+where venue_id = (select id from tests_new_venue);
+update public.venues set plan = 'premium', is_published = true where id = (select id from tests_new_venue);
+select tests.check('venues: an admin sets the status, the plan and the publication',
+  (select status::text = 'active' and contact_phone = '0296000000'
+   from public.venue_private where venue_id = (select id from tests_new_venue))
+  and (select plan::text = 'premium' and is_published from public.venues where id = (select id from tests_new_venue)));
+select tests.check('venues: the figures of a venue with no scan are zero, conversion empty',
+  (select scans = 0 and registrations = 0 and validated = 0 and conversion is null
+   from public.admin_venue_ranking() where venue_id = (select id from tests_new_venue)));
+select tests.login(tests.u(70));
+select tests.check('venues: a partner cannot create a venue or a partnership record',
+  tests.err('insert into public.venues (name, city_slug) values (''Autre bar'', ''saint-brieuc'')') = '42501'
+  and tests.err(format('insert into public.venue_private (venue_id, status) values (%L, ''active'')', (select id from tests_new_venue))) = '42501'
+  and tests.n(format('select 1 from public.venue_private where venue_id = %L', (select id from tests_new_venue))) = 0);
+select tests.login(tests.u(72));
+select tests.check('venues: a user cannot create a venue or a partnership record either',
+  tests.err('insert into public.venues (name, city_slug) values (''Autre bar'', ''saint-brieuc'')') = '42501'
+  and tests.err(format('insert into public.venue_private (venue_id, status) values (%L, ''active'')', (select id from tests_new_venue))) = '42501');
 select tests.logout();
 
 -- ---------------------------------------------------------------------------------------

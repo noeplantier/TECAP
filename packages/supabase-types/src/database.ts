@@ -2,7 +2,14 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type UserRole = 'user' | 'admin' | 'partner' | 'staff';
 export type LeadStatus =
-  'PREINSCRIT' | 'COMPTE_CRÉÉ' | 'INSCRIT TÉCAP NIGHT' | 'PASS GÉNÉRÉ' | 'PASS UTILISÉ';
+  | 'PREINSCRIT'
+  | 'EMAIL_VALIDE'
+  | 'COMPTE_CRÉÉ'
+  | 'INSCRIT TÉCAP NIGHT'
+  | 'PASS GÉNÉRÉ'
+  | 'PASS UTILISÉ';
+export type PartnershipStatus = 'prospect' | 'active' | 'paused';
+export type QrSupport = 'coaster' | 'stand' | 'poster' | 'table' | 'plaque' | 'sticker';
 export type VenuePlan = 'launch' | 'premium' | 'evenings';
 export type PassState = 'generated' | 'used' | 'invalid';
 export type CatchStatus = 'pending' | 'accepted' | 'declined' | 'alternative' | 'expired';
@@ -75,6 +82,17 @@ type Preinscription = Base & {
   referral_code: string | null;
   source: string | null;
   status: LeadStatus;
+  venue_id: string | null;
+  qr_link_id: string | null;
+  phone_normalized: string | null;
+  email_validated_at: string | null;
+  confirm_token_hash: string | null;
+  confirm_token_expires_at: string | null;
+  consent_terms_at: string | null;
+  consent_launch_at: string | null;
+  consent_sms_at: string | null;
+  consent_partners_at: string | null;
+  anonymized_at: string | null;
 };
 type Event = Base & {
   name: string;
@@ -223,7 +241,49 @@ type Venue = Base & {
   is_published: boolean;
   is_promoted: boolean;
   updated_at: string;
+  /** Set by the database from the name, then fixed. */
+  slug: string;
 };
+type VenuePrivate = {
+  venue_id: string;
+  status: PartnershipStatus;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  created_at: string;
+  updated_at: string;
+};
+type QrLink = Base & {
+  venue_id: string;
+  code: string;
+  support: QrSupport;
+  is_active: boolean;
+  revoked_at: string | null;
+};
+type VenueFigures = {
+  venue_id: string;
+  venue_name: string;
+  city_slug: string;
+  scans: number;
+  registrations: number;
+  validated: number;
+  /** Confirmed sign-ups per scan; null without any scan. */
+  conversion: number | null;
+};
+type QrLinkFigures = {
+  id: string;
+  venue_id: string;
+  venue_name: string;
+  code: string;
+  support: QrSupport;
+  is_active: boolean;
+  revoked_at: string | null;
+  created_at: string;
+  scans: number;
+  registrations: number;
+  validated: number;
+};
+type FiguresPeriod = { p_from?: string; p_to?: string };
 type VenueMember = { venue_id: string; user_id: string; created_at: string };
 type Offer = Base & {
   venue_id: string;
@@ -253,7 +313,11 @@ export type Database = {
           Partial<Pick<ProfilePhoto, 'id' | 'sort_order' | 'caption'>>
       >;
       launch_areas: TableContract<LaunchArea, Omit<LaunchArea, 'created_at'>>;
-      preinscriptions: TableContract<Preinscription, InsertOf<Preinscription>>;
+      // No client access: written through register_preregistration and join_zone_waitlist.
+      preinscriptions: TableContract<
+        Preinscription,
+        Pick<Preinscription, 'first_name' | 'age' | 'email' | 'city'> & Partial<Preinscription>
+      >;
       events: TableContract<Event, InsertOf<Event>>;
       event_participants: TableContract<EventParticipant, EventParticipant>;
       evening_statuses: TableContract<EveningStatus, InsertOf<EveningStatus>>;
@@ -276,6 +340,12 @@ export type Database = {
       points_of_interest: TableContract<PointOfInterest, InsertOf<PointOfInterest>>;
       venues: TableContract<Venue, Pick<Venue, 'name' | 'city_slug'> & Partial<Venue>>;
       venue_members: TableContract<VenueMember, VenueMember>;
+      venue_private: TableContract<
+        VenuePrivate,
+        Pick<VenuePrivate, 'venue_id'> & Partial<VenuePrivate>
+      >;
+      // Read only: created and revoked through the admin functions.
+      qr_links: TableContract<QrLink, never>;
       offers: TableContract<
         Offer,
         Pick<Offer, 'venue_id' | 'title' | 'valid_until'> & Partial<Offer>
@@ -365,6 +435,39 @@ export type Database = {
         Returns: Json;
       };
       get_rennes_waitlist_status: { Args: Record<string, never>; Returns: Json };
+      record_qr_scan: { Args: { p_code: string; p_visit?: string }; Returns: Json };
+      register_preregistration: {
+        Args: {
+          p_first_name: string;
+          p_age: number;
+          p_email: string;
+          p_city_slug: string;
+          p_consent_terms: boolean;
+          p_consent_launch?: boolean;
+          p_consent_sms?: boolean;
+          p_consent_partners?: boolean;
+          p_phone?: string;
+          p_code?: string;
+          p_website?: string;
+        };
+        Returns: Json;
+      };
+      confirm_preregistration: { Args: { p_token: string }; Returns: Json };
+      admin_create_qr_link: {
+        Args: { p_venue: string; p_support: QrSupport };
+        Returns: string;
+      };
+      admin_revoke_qr_link: { Args: { p_link: string }; Returns: undefined };
+      admin_regenerate_qr_link: { Args: { p_link: string }; Returns: string };
+      admin_qr_links: { Args: { p_venue?: string }; Returns: QrLinkFigures[] };
+      is_platform_admin: { Args: Record<string, never>; Returns: boolean };
+      admin_anonymize_preregistration: { Args: { p_email: string }; Returns: boolean };
+      admin_venue_ranking: {
+        Args: FiguresPeriod & { p_city_slug?: string };
+        Returns: VenueFigures[];
+      };
+      admin_global_counter: { Args: Record<string, never>; Returns: Json };
+      get_my_venue_stats: { Args: FiguresPeriod; Returns: VenueFigures[] };
       join_rennes_waitlist: {
         Args: { p_first_name: string; p_age: number; p_email: string; p_consent: boolean };
         Returns: Json;
@@ -375,6 +478,8 @@ export type Database = {
       lead_status: LeadStatus;
       pass_state: PassState;
       venue_plan: VenuePlan;
+      partnership_status: PartnershipStatus;
+      qr_support: QrSupport;
     };
     CompositeTypes: Record<string, never>;
   };

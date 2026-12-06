@@ -34,6 +34,12 @@ import { ProHomeScreen } from '../screens/pro/ProHomeScreen';
 import { ProOffersScreen } from '../screens/pro/ProOffersScreen';
 import { ProVenueScreen } from '../screens/pro/ProVenueScreen';
 import { VenueDetailScreen, ZoneWaitlistScreen } from '../screens/CommunityScreens';
+import { AdminDashboardScreen } from '../screens/AdminDashboardScreen';
+import { AdminPrivacyScreen } from '../screens/AdminPrivacyScreen';
+import { AdminQrScreen } from '../screens/AdminQrScreen';
+import { AdminVenuesScreen } from '../screens/AdminVenuesScreen';
+import { ConfirmEmailScreen } from '../screens/ConfirmEmailScreen';
+import { PreregisterScreen } from '../screens/PreregisterScreen';
 import { ErrorState, LoadingState } from '../components/StateViews';
 import { useOwnProfile } from '../hooks';
 import { isBackendEnabled, isMisconfigured } from '../lib/runtime';
@@ -116,10 +122,17 @@ type MainTabParamList = {
 type RootParamList = {
   Auth: undefined;
   ZoneWaitlist: undefined;
+  JoinScan: { code: string };
+  Preregister: undefined;
+  ConfirmEmail: { token: string };
   ProHome: undefined;
   ProVenue: undefined;
   ProEvents: undefined;
   ProOffers: undefined;
+  AdminDashboard: undefined;
+  AdminVenues: undefined;
+  AdminPrivacy: undefined;
+  AdminQr: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList>;
 };
 const navigationRef = createNavigationContainerRef<RootParamList>();
@@ -129,10 +142,17 @@ const linking: LinkingOptions<RootParamList> = {
     screens: {
       Auth: 'auth',
       ZoneWaitlist: 'waitlist',
+      JoinScan: 'j/:code',
+      Preregister: 'preinscription',
+      ConfirmEmail: 'confirm/:token',
       ProHome: 'pro',
       ProVenue: 'pro/venue',
       ProEvents: 'pro/events',
       ProOffers: 'pro/offers',
+      AdminDashboard: 'pro/admin',
+      AdminVenues: 'pro/admin/venues',
+      AdminPrivacy: 'pro/admin/privacy',
+      AdminQr: 'pro/qr',
       MainTabs: {
         path: '',
         screens: {
@@ -353,12 +373,19 @@ export function AppNavigator() {
           <RootStack.Screen name='MainTabs' component={isBackendEnabled ? ProfileGate : MainTabs} />
         )}
         <RootStack.Screen name='ZoneWaitlist' component={ZoneWaitlistScreen} />
+        <RootStack.Screen name='JoinScan' component={PreregisterScreen} />
+        <RootStack.Screen name='Preregister' component={PreregisterScreen} />
+        <RootStack.Screen name='ConfirmEmail' component={ConfirmEmailScreen} />
         {isSignedIn && isBackendEnabled ? (
           <>
             <RootStack.Screen name='ProHome' component={ProHomeScreen} />
             <RootStack.Screen name='ProVenue' component={ProVenueScreen} />
             <RootStack.Screen name='ProEvents' component={ProEventsScreen} />
             <RootStack.Screen name='ProOffers' component={ProOffersScreen} />
+            <RootStack.Screen name='AdminDashboard' component={AdminDashboardScreen} />
+            <RootStack.Screen name='AdminVenues' component={AdminVenuesScreen} />
+            <RootStack.Screen name='AdminPrivacy' component={AdminPrivacyScreen} />
+            <RootStack.Screen name='AdminQr' component={AdminQrScreen} />
           </>
         ) : null}
       </RootStack.Navigator>

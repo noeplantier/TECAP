@@ -1,3 +1,4 @@
+import { InstallCard } from '../components/pwa/PwaPrompts';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
@@ -20,6 +21,7 @@ import {
   useSetPhotoCaption,
   useOwnGallery,
   useOwnProfile,
+  useIsAdmin,
   usePartnerVenue,
   useRemoveGalleryPhoto,
   useSetMainPhoto,
@@ -57,6 +59,7 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
   const gallery = useOwnGallery();
   const setCaption = useSetPhotoCaption();
   const partnerVenue = usePartnerVenue();
+  const isAdmin = useIsAdmin();
   const updateProfile = useUpdateOwnProfile();
   const addPhoto = useAddGalleryPhoto();
   const removePhoto = useRemoveGalleryPhoto();
@@ -547,6 +550,8 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
             ) : null}
           </ProfileSection>
 
+          <InstallCard />
+
           <View style={styles.card}>
             <Pressable
               onPress={() => goToOutings(navigation, 'EveningStatus')}
@@ -575,6 +580,23 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                   <View style={styles.rowCopy}>
                     <Text style={styles.rowTitle}>TÉCAP PRO</Text>
                     <Text style={styles.rowHint}>{partnerVenue.data.name} · espace partenaire</Text>
+                  </View>
+                  <Text style={styles.chevron}>›</Text>
+                </Pressable>
+              </>
+            ) : null}
+            {isAdmin.data === true ? (
+              <>
+                <View style={styles.rule} />
+                <Pressable
+                  onPress={() => navigation.navigate('AdminDashboard')}
+                  accessibilityRole='button'
+                  testID='open-admin'
+                  style={[styles.linkRow, styles.inset]}
+                >
+                  <View style={styles.rowCopy}>
+                    <Text style={styles.rowTitle}>Tableau de bord TÉCAP</Text>
+                    <Text style={styles.rowHint}>Admin · chiffres, lieux, codes QR</Text>
                   </View>
                   <Text style={styles.chevron}>›</Text>
                 </Pressable>

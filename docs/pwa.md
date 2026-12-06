@@ -81,19 +81,33 @@ méta iOS, zones sûres) ; page hors ligne autonome ; en-têtes Netlify ; compor
 ce qui n'est jamais touché ni gardé, secours hors ligne) ; conditions d'enregistrement, invite,
 iOS, standalone, mise à jour.
 
-**Vérifié à la main dans le navigateur du panneau** : la page exportée charge, le manifest et
+**Vérifié à la main en local, dans le navigateur du panneau** : la page exportée charge, le manifest et
 les trois icônes se téléchargent avec les bonnes dimensions, le thème, la langue, les liens
-d'icônes et le fond sont ceux attendus, et le worker n'est pas enregistré en `http`.
+d'icônes et le fond sont ceux attendus, et le worker n'est pas enregistré en `http`. Ce navigateur refuse l'enregistrement sur `http` ; en https, voir plus bas.
+
+**Vérifié le 6 décembre 2026 sur le site déployé** (`https://tecapmobile.netlify.app`, lecture
+seule, navigateur du panneau) :
+
+- tous les fichiers (page, `sw.js`, manifest, page hors ligne, icônes, favicon) répondent en 200
+  avec le bon type ; le repli de l'application fonctionne sur `/j/<code>` ;
+- les en-têtes sont ceux de `netlify.toml` : `no-cache` et `Service-Worker-Allowed: /` sur
+  `sw.js`, `no-cache` sur la page et la page hors ligne, `application/manifest+json`,
+  `immutable` sur le bundle, un jour sur les icônes ;
+- le worker s'enregistre tout seul en https, passe à l'état « activated », avec la portée `/` et un
+  contrôleur actif ; son cache `tecap-static-v1` contient la page hors ligne, l'icône, le bundle et
+  la police, et rien d'autre : ni page HTML, ni réponse d'un autre domaine ; aucune erreur dans la
+  console.
 
 **Non vérifié** :
 
-- le cycle de vie réel du service worker (ce navigateur refuse tout enregistrement : le fichier
-  est servi correctement, mais l'installation, l'activation, le mode hors ligne et la mise à jour
-  n'ont été testés que dans le bac à sable) ;
-- l'installation sur un vrai téléphone (Android, iPhone), l'aspect de l'icône masquée et de l'écran
-  de lancement, les zones sûres sur un appareil à encoche ;
-- Lighthouse (non lancé : l'outil n'est pas une dépendance du dépôt) ;
-- les en-têtes Netlify en production (rien n'est déployé).
+- le mode hors ligne réel : la page hors ligne est bien en cache, mais son affichage au rechargement
+  sans réseau n'a été vu que dans le bac à sable (le navigateur du panneau ne permet pas de couper
+  le réseau) ;
+- la mise à jour : le message « nouvelle version » n'a été vu que dans les tests ; il faudrait un
+  second déploiement ;
+- l'installation sur un vrai téléphone (Android, iPhone), l'invite d'installation, l'aspect de
+  l'icône masquée et de l'écran de lancement, les zones sûres sur un appareil à encoche ;
+- Lighthouse (non lancé : l'outil n'est pas une dépendance du dépôt).
 
 ## Contrôle manuel après déploiement
 

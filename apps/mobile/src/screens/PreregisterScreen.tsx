@@ -23,6 +23,7 @@ import {
   type PreregistrationErrors,
   type PreregistrationValues,
 } from '../lib/preregistration';
+import { InstallCard } from '../components/pwa/PwaPrompts';
 import { isBackendEnabled } from '../lib/runtime';
 import { DEFAULT_ZONE, PILOT_ZONES } from '../lib/zones';
 import { describeError, type RegistrationOutcome } from '../services';
@@ -435,6 +436,7 @@ function Done({
           </Text>
         </Card>
       ) : null}
+      <InstallCard testID='install-card-done' />
     </View>
   );
 }

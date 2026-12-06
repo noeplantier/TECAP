@@ -1,3 +1,4 @@
+import { InstallCard } from '../components/pwa/PwaPrompts';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
@@ -548,6 +549,8 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
               </Text>
             ) : null}
           </ProfileSection>
+
+          <InstallCard />
 
           <View style={styles.card}>
             <Pressable

@@ -2,7 +2,7 @@
 
 > **État au moment de l'écriture** : le projet Supabase `bzijrulrqhnwycgmhcti` est volontairement
 > **en pause**. Aucune migration n'a été appliquée à distance, aucun seed n'a été lancé, aucune
-> fonction edge n'a été déployée. Les migrations `0012` à `0018` sont écrites et testées **localement
+> fonction edge n'a été déployée. Les migrations `0012` à `0020` sont écrites et testées **localement
 > seulement** (base PostgreSQL jetable, voir « Tests locaux »). Ce document liste ce qu'il faut
 > faire, dans l'ordre, le jour où tu réactives le projet.
 
@@ -11,26 +11,28 @@
 À appliquer **dans cet ordre exact**, une migration à la fois, sur un projet réactivé (de
 préférence d'abord sur une branche Supabase ou un projet de test) :
 
-| #   | Fichier                                          | Rôle                                                                | Déjà appliqué à distance ? |
-| --- | ------------------------------------------------ | ------------------------------------------------------------------- | -------------------------- |
-| 1   | `0001_init.sql`                                  | schéma de base, RLS                                                 | à vérifier                 |
-| 2   | `0002_social_mvp.sql`                            | conversations, invitations, achats, blocages, signalements          | à vérifier                 |
-| 3   | `0003_backend_actions.sql`                       | première version de `record_swipe`                                  | à vérifier                 |
-| 4   | `0004_realtime_geo_discovery.sql`                | zones, position privée, découverte                                  | à vérifier                 |
-| 5   | `0005_catch_notifications.sql`                   | notifications d'invitation                                          | à vérifier                 |
-| 6   | `0006_points_of_interest.sql`                    | lieux                                                               | à vérifier                 |
-| 7   | `0007_map_realtime_performance.sql`              | carte, index                                                        | à vérifier                 |
-| 8   | `0008_rennes_waitlist.sql`                       | liste d'attente Rennes                                              | à vérifier                 |
-| 9   | `0009_secure_profiles_geo_chat.sql`              | profils privés, chat idempotent, bucket privé                       | à vérifier                 |
-| 10  | `0010_discovery_rpc_acl.sql`                     | droits de la découverte                                             | à vérifier                 |
-| 11  | `0011_profile_photos_storage.sql`                | bucket photos **public** (remplacé par 0012)                        | à vérifier                 |
-| 12  | **`0012_safety_invitations_private_photos.sql`** | **nouveau, jamais appliqué**                                        | non                        |
-| 13  | **`0013_discovery_filters_quota.sql`**           | **nouveau, jamais appliqué** (à appliquer après 0012)               | non                        |
-| 14  | **`0014_conversation_summaries_pages.sql`**      | **nouveau, jamais appliqué** (à appliquer après 0013)               | non                        |
-| 15  | **`0015_blocked_profiles_list.sql`**             | **nouveau, jamais appliqué** (après 0014)                           | non                        |
-| 16  | **`0016_tecap_pro_partners.sql`**                | **nouveau, jamais appliqué** (après 0015, branche `feat/tecap-pro`) | non                        |
-| 17  | **`0017_notifications_delete.sql`**              | **nouveau, jamais appliqué** (après 0016, branche `feat/tecap-pro`) | non                        |
-| 18  | **`0018_rich_profiles.sql`**                     | **nouveau, jamais appliqué** (après 0017, branche `feat/tecap-pro`) | non                        |
+| #   | Fichier                                          | Rôle                                                                       | Déjà appliqué à distance ? |
+| --- | ------------------------------------------------ | -------------------------------------------------------------------------- | -------------------------- |
+| 1   | `0001_init.sql`                                  | schéma de base, RLS                                                        | à vérifier                 |
+| 2   | `0002_social_mvp.sql`                            | conversations, invitations, achats, blocages, signalements                 | à vérifier                 |
+| 3   | `0003_backend_actions.sql`                       | première version de `record_swipe`                                         | à vérifier                 |
+| 4   | `0004_realtime_geo_discovery.sql`                | zones, position privée, découverte                                         | à vérifier                 |
+| 5   | `0005_catch_notifications.sql`                   | notifications d'invitation                                                 | à vérifier                 |
+| 6   | `0006_points_of_interest.sql`                    | lieux                                                                      | à vérifier                 |
+| 7   | `0007_map_realtime_performance.sql`              | carte, index                                                               | à vérifier                 |
+| 8   | `0008_rennes_waitlist.sql`                       | liste d'attente Rennes                                                     | à vérifier                 |
+| 9   | `0009_secure_profiles_geo_chat.sql`              | profils privés, chat idempotent, bucket privé                              | à vérifier                 |
+| 10  | `0010_discovery_rpc_acl.sql`                     | droits de la découverte                                                    | à vérifier                 |
+| 11  | `0011_profile_photos_storage.sql`                | bucket photos **public** (remplacé par 0012)                               | à vérifier                 |
+| 12  | **`0012_safety_invitations_private_photos.sql`** | **nouveau, jamais appliqué**                                               | non                        |
+| 13  | **`0013_discovery_filters_quota.sql`**           | **nouveau, jamais appliqué** (à appliquer après 0012)                      | non                        |
+| 14  | **`0014_conversation_summaries_pages.sql`**      | **nouveau, jamais appliqué** (à appliquer après 0013)                      | non                        |
+| 15  | **`0015_blocked_profiles_list.sql`**             | **nouveau, jamais appliqué** (après 0014)                                  | non                        |
+| 16  | **`0016_tecap_pro_partners.sql`**                | **nouveau, jamais appliqué** (après 0015, branche `feat/tecap-pro`)        | non                        |
+| 17  | **`0017_notifications_delete.sql`**              | **nouveau, jamais appliqué** (après 0016, branche `feat/tecap-pro`)        | non                        |
+| 18  | **`0018_rich_profiles.sql`**                     | **nouveau, jamais appliqué** (après 0017, branche `feat/tecap-pro`)        | non                        |
+| 19  | **`0019_lead_status_email_validated.sql`**       | **nouveau, jamais appliqué** (après 0018, **seule** : valeur d’enum)       | non                        |
+| 20  | **`0020_partner_qr_preregistration.sql`**        | **nouveau, jamais appliqué** (après 0019, branche `feat/tecap-pro-qr-pwa`) | non                        |
 
 Avant de commencer : `select version from supabase_migrations.schema_migrations order by 1;`
 (si les migrations passent par la CLI) pour savoir où en est le projet, puis ne rejouer que ce
@@ -128,6 +130,68 @@ publiée **qu'après** application de la 0018, sinon l'écran Profil échoue.
 propre ligne `passes` (offre et état compris). Les passages n'en dépendent pas, mais la billetterie
 TÉCAP Night mérite d'être durcie avant tout usage réel.
 
+### Ce que font 0019 et 0020 (QR terrain et préinscription)
+
+**0019 doit être validée seule avant 0020** : PostgreSQL refuse d’utiliser une valeur d’enum dans
+la transaction qui l’ajoute.
+
+- `venues.slug` (généré depuis le nom, unique, **figé** ensuite) ; les lieux existants en reçoivent un.
+- `venue_private` : statut `prospect | active | paused` et contact. Lisible par l’admin et les membres
+  du lieu seulement (`venues` est lisible par les utilisateurs une fois publié).
+- `qr_links` : un code court de 12 caractères par lieu et par support. Jamais supprimé : un code
+  révoqué ne fonctionne plus, ses chiffres restent.
+- `qr_scans` : heure, empreinte salée du jour, famille d’appareil. **Aucune adresse IP, aucun nom.**
+  Les sels de plus d’un jour sont supprimés.
+- `preinscriptions` est étendue (lieu et code d’origine, téléphone normalisé, quatre consentements
+  datés, confirmation de l’e-mail). Plus aucun accès direct pour les clients.
+- Fonctions anonymes : `record_qr_scan`, `register_preregistration`, `confirm_preregistration`.
+- `issue_confirmation_token` : **rôle service uniquement**. Le jeton ne doit jamais atteindre le
+  navigateur de la personne, sinon la confirmation ne prouve rien.
+- Admin : `admin_create_qr_link`, `admin_revoke_qr_link`, `admin_venue_ranking`,
+  `admin_global_counter`, `admin_anonymize_preregistration`. Partenaire : `get_my_venue_stats`
+  (ses lieux, des totaux).
+
+**Changement de comportement** : les compteurs de zone (`get_zone_waitlist_status`,
+`join_zone_waitlist`), donc **le seuil d’ouverture d’une ville**, ne comptent plus que les adresses
+**confirmées**. Les préinscriptions déjà en base ne comptent plus tant qu’elles ne sont pas
+confirmées. Vérifie avant d’appliquer :
+
+```sql
+select city, count(*) from public.preinscriptions group by city order by 2 desc;
+```
+
+**Limites à connaître**
+
+- **Aucun service d’e-mail n’est branché.** Tant qu’aucun serveur n’appelle
+  `issue_confirmation_token` et n’envoie le lien, personne n’est « validé » : le compteur validé
+  reste à 0 et aucune zone ne s’ouvre.
+- Le passage au statut `COMPTE_CRÉÉ` à la création du compte n’est pas implémenté.
+- Les plafonds s’appuient sur les en-têtes `cf-connecting-ip` puis `x-forwarded-for` : **à vérifier
+  sur le vrai serveur** (si les deux sont absents, tout le monde partage le même plafond).
+  Plafonds : scans 30/h par appareil et 300/h par réseau ; inscriptions 5/h et 60/h.
+- La réponse `already_registered` indique qu’une adresse ou un numéro est déjà inscrit (sans autre
+  donnée) ; les plafonds limitent les essais en série.
+- `join_zone_waitlist` (écran existant) n’a pas de plafond.
+- L’âge est déclaratif.
+
+**Après application** (SQL Editor, rôle service) :
+
+```sql
+-- statut et contact d’un lieu
+insert into public.venue_private (venue_id, status, contact_name, contact_email)
+values ('<uuid du lieu>', 'active', 'Prénom Nom', 'contact@exemple.fr')
+on conflict (venue_id) do update
+  set status = excluded.status, contact_name = excluded.contact_name,
+      contact_email = excluded.contact_email, updated_at = now();
+-- un code par support (coaster, stand, poster, table, plaque, sticker)
+select public.admin_create_qr_link('<uuid du lieu>', 'coaster');
+-- chiffres
+select * from public.admin_venue_ranking();
+select public.admin_global_counter();
+-- demande de suppression d’une personne
+select public.admin_anonymize_preregistration('adresse@exemple.fr');
+```
+
 ## 2. Actions manuelles liées à 0012
 
 1. **Photos existantes** : les fichiers du bucket public `tecap-profile-photos` ne sont plus
@@ -158,11 +222,13 @@ where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
 -- 3.2 Buckets privés (attendu : public = false pour les deux)
 select id, public from storage.buckets where id in ('profile-photos', 'tecap-profile-photos');
 
--- 3.3 Aucune fonction SECURITY DEFINER appelable en anonyme, sauf la liste d'attente (attendu : 0 ligne)
+-- 3.3 Aucune fonction SECURITY DEFINER appelable en anonyme, sauf la liste d'attente, le scan QR
+--     et la préinscription (attendu : 0 ligne)
 select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public' and p.prosecdef
   and p.proname not in ('get_rennes_waitlist_status','join_rennes_waitlist',
-                        'get_zone_waitlist_status','join_zone_waitlist')
+                        'get_zone_waitlist_status','join_zone_waitlist',
+                        'record_qr_scan','register_preregistration','confirm_preregistration')
   and has_function_privilege('anon', p.oid, 'execute');
 
 -- 3.4 Chaque fonction SECURITY DEFINER fixe son search_path (attendu : 0 ligne)
@@ -242,8 +308,8 @@ seulement si tu l'as réellement fait.
 `supabase/tests/local/run.sh` crée une base PostgreSQL **jetable** (socket local dans un dossier
 temporaire, aucun réseau), applique `stubs.sql` (équivalents minimaux des schémas `auth` et
 `storage`) puis **toutes** les migrations dans l'ordre, puis `rls.test.sql`
-(≈120 contrôles : isolation, blocages, quota, invitations, statuts, photos, intégrité des profils,
-liste d'attente, suppression de compte, droits anonymes). Tout est supprimé à la fin.
+(225 contrôles : isolation, blocages, quota, invitations, statuts, photos, intégrité des profils,
+liste d'attente, partenaires, QR et préinscription, suppression de compte, droits anonymes). Tout est supprimé à la fin.
 
 ```bash
 supabase/tests/local/run.sh                  # migrations + tests

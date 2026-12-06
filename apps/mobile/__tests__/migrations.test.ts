@@ -120,3 +120,80 @@ describe('migration 0016 (TÉCAP PRO)', () => {
     expect(m).not.toMatch(/\bprice\b|\bamount\b|stripe/i);
   });
 });
+
+describe('migrations 0019-0020 (QR codes and pre-registration)', () => {
+  const enumOnly = sql(files.find((name) => name.startsWith('0019'))!);
+  const m = sql(files.find((name) => name.startsWith('0020'))!);
+  const statements = (text: string) =>
+    text
+      .replace(/--.*$/gm, '')
+      .split(';')
+      .map((statement) => statement.trim())
+      .filter(Boolean);
+
+  // PostgreSQL refuses to use an enum value in the transaction that adds it.
+  it('adds the new status in its own migration', () => {
+    expect(statements(enumOnly)).toEqual([
+      "alter type public.lead_status add value if not exists 'EMAIL_VALIDE'",
+    ]);
+  });
+
+  it('gives clients no access to scans, salts, attempts or pre-registrations', () => {
+    expect(m).toMatch(
+      /revoke all on public\.qr_scans, public\.scan_salts, public\.registration_attempts\s+from anon, authenticated/,
+    );
+    expect(m).toMatch(/revoke all on public\.preinscriptions from anon, authenticated/);
+    expect(m).not.toMatch(/create policy \w+ on public\.(preinscriptions|qr_scans)/);
+  });
+
+  it('never stores an IP address or a raw agent string', () => {
+    const scans = m.slice(m.indexOf('table if not exists public.qr_scans'));
+    const columns = scans.slice(0, scans.indexOf(');'));
+    expect(columns).not.toMatch(/\bip\b|ip_address|inet|user_agent|email|first_name/i);
+  });
+
+  it('hands the confirmation token to the server only', () => {
+    expect(m).toMatch(
+      /revoke all on function public\.issue_confirmation_token\(text\) from public, anon, authenticated/,
+    );
+    expect(m).toMatch(
+      /grant execute on function public\.issue_confirmation_token\(text\) to service_role;/,
+    );
+  });
+
+  it('opens only the scan, sign-up and confirmation functions to anonymous callers', () => {
+    const open = [...m.matchAll(/grant execute on function public\.(\w+)\([^)]*\)\s+to anon/g)].map(
+      (match) => match[1],
+    );
+    expect(open.sort()).toEqual([
+      'confirm_preregistration',
+      'record_qr_scan',
+      'register_preregistration',
+    ]);
+  });
+
+  it('is documented, and has an SQL test for every function', () => {
+    const verify = readFileSync(join(SUPABASE_DIR, 'verify.md'), 'utf8');
+    expect(verify).toMatch(/0019_lead_status_email_validated\.sql/);
+    expect(verify).toMatch(/0020_partner_qr_preregistration\.sql/);
+    const tests = readFileSync(join(SUPABASE_DIR, 'tests', 'local', 'rls.test.sql'), 'utf8');
+    for (const rpc of [
+      'record_qr_scan',
+      'register_preregistration',
+      'issue_confirmation_token',
+      'confirm_preregistration',
+      'admin_create_qr_link',
+      'admin_revoke_qr_link',
+      'admin_anonymize_preregistration',
+      'admin_venue_ranking',
+      'admin_global_counter',
+      'get_my_venue_stats',
+    ]) {
+      expect({ rpc, tested: tests.includes(rpc) }).toEqual({ rpc, tested: true });
+    }
+  });
+
+  it('adds no price or payment', () => {
+    expect(m).not.toMatch(/\bprice\b|\bamount\b|stripe|subscription/i);
+  });
+});

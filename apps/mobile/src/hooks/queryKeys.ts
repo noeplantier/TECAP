@@ -35,4 +35,7 @@ export const queryKeys = {
   visitedPlaces: ['visited-places'] as const,
   waitlist: (citySlug: string) => ['zone-waitlist', citySlug] as const,
   qrScan: (code: string | null) => ['qr-scan', code] as const,
+  isAdmin: ['is-platform-admin'] as const,
+  adminVenues: ['admin-venues'] as const,
+  qrLinks: (venueId: string | undefined) => ['admin-qr-links', venueId] as const,
 };

@@ -12,6 +12,7 @@ const mock = {
   unblockProfile: jest.fn(),
   deleteOwnAccount: jest.fn(),
   fetchMyVenue: jest.fn(),
+  isPlatformAdmin: jest.fn(),
   setPhotoCaption: jest.fn(),
 };
 jest.mock('../src/lib/runtime', () => ({
@@ -29,6 +30,7 @@ jest.mock('../src/services', () => ({
   unblockProfile: (...a: unknown[]) => mock.unblockProfile(...a),
   deleteOwnAccount: (...a: unknown[]) => mock.deleteOwnAccount(...a),
   fetchMyVenue: (...a: unknown[]) => mock.fetchMyVenue(...a),
+  isPlatformAdmin: (...a: unknown[]) => mock.isPlatformAdmin(...a),
   setPhotoCaption: (...a: unknown[]) => mock.setPhotoCaption(...a),
   fetchLaunchAreas: () => Promise.resolve([]),
   fetchPointsOfInterest: () =>
@@ -78,6 +80,7 @@ beforeEach(() => {
   mock.fetchOwnGallery.mockResolvedValue({ avatarPath: null, photos: [] });
   mock.fetchBlockedProfiles.mockResolvedValue([]);
   mock.fetchMyVenue.mockResolvedValue(null);
+  mock.isPlatformAdmin.mockResolvedValue(false);
 });
 afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
@@ -277,5 +280,28 @@ describe('ProfileScreen (backend)', () => {
     fireEvent.press(screen.getByText('Supprimer définitivement'));
     await waitFor(() => expect(mock.deleteOwnAccount).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/ton compte existe peut-être encore/)).toBeTruthy();
+  });
+});
+
+describe('ProfileScreen — admin door', () => {
+  it('shows the QR tools to a TÉCAP admin only', async () => {
+    mock.isPlatformAdmin.mockResolvedValue(true);
+    renderProfile();
+    expect(await screen.findByTestId('open-admin-qr')).toBeTruthy();
+    screen.unmount();
+
+    mock.isPlatformAdmin.mockResolvedValue(false);
+    renderProfile();
+    await screen.findByTestId('edit-profile');
+    await waitFor(() => expect(mock.isPlatformAdmin).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('open-admin-qr')).toBeNull();
+  });
+
+  it('hides it when the check fails, instead of guessing', async () => {
+    mock.isPlatformAdmin.mockRejectedValue(new TypeError('Network request failed'));
+    renderProfile();
+    await screen.findByTestId('edit-profile');
+    await waitFor(() => expect(mock.isPlatformAdmin).toHaveBeenCalled());
+    expect(screen.queryByTestId('open-admin-qr')).toBeNull();
   });
 });

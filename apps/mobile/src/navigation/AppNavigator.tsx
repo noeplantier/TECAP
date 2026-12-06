@@ -34,6 +34,7 @@ import { ProHomeScreen } from '../screens/pro/ProHomeScreen';
 import { ProOffersScreen } from '../screens/pro/ProOffersScreen';
 import { ProVenueScreen } from '../screens/pro/ProVenueScreen';
 import { VenueDetailScreen, ZoneWaitlistScreen } from '../screens/CommunityScreens';
+import { AdminQrScreen } from '../screens/AdminQrScreen';
 import { ConfirmEmailScreen } from '../screens/ConfirmEmailScreen';
 import { PreregisterScreen } from '../screens/PreregisterScreen';
 import { ErrorState, LoadingState } from '../components/StateViews';
@@ -125,6 +126,7 @@ type RootParamList = {
   ProVenue: undefined;
   ProEvents: undefined;
   ProOffers: undefined;
+  AdminQr: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList>;
 };
 const navigationRef = createNavigationContainerRef<RootParamList>();
@@ -141,6 +143,7 @@ const linking: LinkingOptions<RootParamList> = {
       ProVenue: 'pro/venue',
       ProEvents: 'pro/events',
       ProOffers: 'pro/offers',
+      AdminQr: 'pro/qr',
       MainTabs: {
         path: '',
         screens: {
@@ -370,6 +373,7 @@ export function AppNavigator() {
             <RootStack.Screen name='ProVenue' component={ProVenueScreen} />
             <RootStack.Screen name='ProEvents' component={ProEventsScreen} />
             <RootStack.Screen name='ProOffers' component={ProOffersScreen} />
+            <RootStack.Screen name='AdminQr' component={AdminQrScreen} />
           </>
         ) : null}
       </RootStack.Navigator>

@@ -20,6 +20,7 @@ import {
   useSetPhotoCaption,
   useOwnGallery,
   useOwnProfile,
+  useIsAdmin,
   usePartnerVenue,
   useRemoveGalleryPhoto,
   useSetMainPhoto,
@@ -57,6 +58,7 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
   const gallery = useOwnGallery();
   const setCaption = useSetPhotoCaption();
   const partnerVenue = usePartnerVenue();
+  const isAdmin = useIsAdmin();
   const updateProfile = useUpdateOwnProfile();
   const addPhoto = useAddGalleryPhoto();
   const removePhoto = useRemoveGalleryPhoto();
@@ -575,6 +577,23 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                   <View style={styles.rowCopy}>
                     <Text style={styles.rowTitle}>TÉCAP PRO</Text>
                     <Text style={styles.rowHint}>{partnerVenue.data.name} · espace partenaire</Text>
+                  </View>
+                  <Text style={styles.chevron}>›</Text>
+                </Pressable>
+              </>
+            ) : null}
+            {isAdmin.data === true ? (
+              <>
+                <View style={styles.rule} />
+                <Pressable
+                  onPress={() => navigation.navigate('AdminQr')}
+                  accessibilityRole='button'
+                  testID='open-admin-qr'
+                  style={[styles.linkRow, styles.inset]}
+                >
+                  <View style={styles.rowCopy}>
+                    <Text style={styles.rowTitle}>Codes QR</Text>
+                    <Text style={styles.rowHint}>Admin TÉCAP · créer, imprimer, révoquer</Text>
                   </View>
                   <Text style={styles.chevron}>›</Text>
                 </Pressable>

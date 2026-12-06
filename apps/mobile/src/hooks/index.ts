@@ -12,3 +12,4 @@ export * from './prefetch';
 export * from './useMapPois';
 export * from './partner';
 export * from './preregistration';
+export * from './qrAdmin';

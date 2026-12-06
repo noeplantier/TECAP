@@ -270,6 +270,19 @@ type VenueFigures = {
   /** Confirmed sign-ups per scan; null without any scan. */
   conversion: number | null;
 };
+type QrLinkFigures = {
+  id: string;
+  venue_id: string;
+  venue_name: string;
+  code: string;
+  support: QrSupport;
+  is_active: boolean;
+  revoked_at: string | null;
+  created_at: string;
+  scans: number;
+  registrations: number;
+  validated: number;
+};
 type FiguresPeriod = { p_from?: string; p_to?: string };
 type VenueMember = { venue_id: string; user_id: string; created_at: string };
 type Offer = Base & {
@@ -445,6 +458,9 @@ export type Database = {
         Returns: string;
       };
       admin_revoke_qr_link: { Args: { p_link: string }; Returns: undefined };
+      admin_regenerate_qr_link: { Args: { p_link: string }; Returns: string };
+      admin_qr_links: { Args: { p_venue?: string }; Returns: QrLinkFigures[] };
+      is_platform_admin: { Args: Record<string, never>; Returns: boolean };
       admin_anonymize_preregistration: { Args: { p_email: string }; Returns: boolean };
       admin_venue_ranking: {
         Args: FiguresPeriod & { p_city_slug?: string };

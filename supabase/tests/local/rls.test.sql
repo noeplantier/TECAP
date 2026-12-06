@@ -1137,6 +1137,55 @@ select tests.check('removal: nothing identifying is left, the confirmed count st
   and (select count(*) from public.preinscriptions where venue_id = tests.id('q1') and email_validated_at is not null) = 1);
 select set_config('request.headers', '', true);
 
+-- Regeneration (0021): a new code for the same venue and support, the old one dead, history kept.
+select tests.login(tests.u(52));
+update public.venue_private set status = 'active' where venue_id = tests.id('q2');
+create temp table tests_regen as
+select public.admin_regenerate_qr_link((select id from public.qr_links where venue_id = tests.id('q2'))) as code;
+grant all on tests_regen to public;
+select tests.check('regenerate: a new code of the same venue and support, the old link revoked',
+  (select code ~ '^[0-9a-f]{12}$' and code <> (select code from tests_codes where venue = 'q2') from tests_regen)
+  and (select count(*) = 2 and count(*) filter (where is_active) = 1
+              and bool_and(support = 'poster') and bool_and(venue_id = tests.id('q2'))
+       from public.qr_links where venue_id = tests.id('q2'))
+  and (select revoked_at is not null from public.qr_links
+       where code = (select code from tests_codes where venue = 'q2')));
+select tests.check('regenerate: the venue totals and the old link counts do not move',
+  (select scans = 2 from public.admin_venue_ranking() where venue_id = tests.id('q2'))
+  and (select scans = 2 and not is_active from public.admin_qr_links(tests.id('q2'))
+       where code = (select code from tests_codes where venue = 'q2'))
+  and (select scans = 0 and is_active from public.admin_qr_links(tests.id('q2'))
+       where code = (select code from tests_regen)));
+select tests.check('list: newest first, counts of sign-ups and confirmations per code',
+  (select code = (select code from tests_regen) from public.admin_qr_links(tests.id('q2')) limit 1)
+  and (select registrations = 1 and validated = 1 and not is_active
+       from public.admin_qr_links(tests.id('q1')) limit 1)
+  and (select count(*) >= 3 from public.admin_qr_links()));
+select tests.check('regenerate: an unknown link is refused',
+  tests.err('select public.admin_regenerate_qr_link(gen_random_uuid())') = '22023');
+select tests.anon();
+select tests.check('regenerate: the old code is dead, the new one scans',
+  public.record_qr_scan((select code from tests_codes where venue = 'q2')) = '{"valid": false}'::jsonb
+  and (public.record_qr_scan((select code from tests_regen)) ->> 'valid') = 'true');
+select tests.login(tests.u(52));
+select tests.check('regenerate: the scan landed on the new code only',
+  (select scans = 1 from public.admin_qr_links(tests.id('q2')) where code = (select code from tests_regen))
+  and (select scans = 2 from public.admin_qr_links(tests.id('q2'))
+       where code = (select code from tests_codes where venue = 'q2')));
+select tests.login(tests.u(70));
+select tests.check('regenerate and list: partners and users are refused',
+  tests.err(format('select public.admin_regenerate_qr_link(%L)', (select id from public.qr_links limit 1))) = '42501'
+  and tests.err('select * from public.admin_qr_links()') = '42501');
+select tests.login(tests.u(72));
+select tests.check('regenerate and list: users are refused too',
+  tests.err('select * from public.admin_qr_links()') = '42501');
+select tests.anon();
+select tests.check('regenerate and list: anonymous callers are refused',
+  tests.err('select * from public.admin_qr_links()') = '42501'
+  and tests.err('select public.admin_regenerate_qr_link(gen_random_uuid())') = '42501');
+select tests.logout();
+select set_config('request.headers', '', true);
+
 -- ---------------------------------------------------------------------------------------
 -- Result
 -- ---------------------------------------------------------------------------------------

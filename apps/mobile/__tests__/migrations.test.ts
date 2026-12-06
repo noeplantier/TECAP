@@ -197,3 +197,30 @@ describe('migrations 0019-0020 (QR codes and pre-registration)', () => {
     expect(m).not.toMatch(/\bprice\b|\bamount\b|stripe|subscription/i);
   });
 });
+
+describe('migration 0021 (QR admin tools)', () => {
+  const m = sql(files.find((name) => name.startsWith('0021'))!);
+
+  it('is admin only, and never open to anonymous callers', () => {
+    expect((m.match(/raise exception 'admin only'/g) ?? []).length).toBe(2);
+    expect(m).toMatch(
+      /revoke all on function public\.admin_regenerate_qr_link\(uuid\) from public, anon/,
+    );
+    expect(m).toMatch(/revoke all on function public\.admin_qr_links\(uuid\) from public, anon/);
+    expect(m).not.toMatch(/to anon/);
+  });
+
+  it('revokes and re-issues instead of deleting, so counts survive', () => {
+    expect(m).not.toMatch(/\bdelete\b|\bdrop\b/i);
+    expect(m).toMatch(/set is_active = false, revoked_at = coalesce\(revoked_at, now\(\)\)/);
+  });
+
+  it('is documented and tested', () => {
+    expect(readFileSync(join(SUPABASE_DIR, 'verify.md'), 'utf8')).toMatch(
+      /0021_qr_admin_tools\.sql/,
+    );
+    const tests = readFileSync(join(SUPABASE_DIR, 'tests', 'local', 'rls.test.sql'), 'utf8');
+    expect(tests).toMatch(/admin_regenerate_qr_link/);
+    expect(tests).toMatch(/admin_qr_links/);
+  });
+});

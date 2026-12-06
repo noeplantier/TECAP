@@ -2,7 +2,7 @@
 
 > **État au moment de l'écriture** : le projet Supabase `bzijrulrqhnwycgmhcti` est volontairement
 > **en pause**. Aucune migration n'a été appliquée à distance, aucun seed n'a été lancé, aucune
-> fonction edge n'a été déployée. Les migrations `0012` à `0020` sont écrites et testées **localement
+> fonction edge n'a été déployée. Les migrations `0012` à `0021` sont écrites et testées **localement
 > seulement** (base PostgreSQL jetable, voir « Tests locaux »). Ce document liste ce qu'il faut
 > faire, dans l'ordre, le jour où tu réactives le projet.
 
@@ -33,6 +33,7 @@ préférence d'abord sur une branche Supabase ou un projet de test) :
 | 18  | **`0018_rich_profiles.sql`**                     | **nouveau, jamais appliqué** (après 0017, branche `feat/tecap-pro`)        | non                        |
 | 19  | **`0019_lead_status_email_validated.sql`**       | **nouveau, jamais appliqué** (après 0018, **seule** : valeur d’enum)       | non                        |
 | 20  | **`0020_partner_qr_preregistration.sql`**        | **nouveau, jamais appliqué** (après 0019, branche `feat/tecap-pro-qr-pwa`) | non                        |
+| 21  | **`0021_qr_admin_tools.sql`**                    | **nouveau, jamais appliqué** (après 0020, branche `feat/tecap-pro-qr-pwa`) | non                        |
 
 Avant de commencer : `select version from supabase_migrations.schema_migrations order by 1;`
 (si les migrations passent par la CLI) pour savoir où en est le projet, puis ne rejouer que ce
@@ -173,6 +174,15 @@ select city, count(*) from public.preinscriptions group by city order by 2 desc;
   donnée) ; les plafonds limitent les essais en série.
 - `join_zone_waitlist` (écran existant) n’a pas de plafond.
 - L’âge est déclaratif.
+
+### Ce que fait 0021
+
+- `admin_regenerate_qr_link(lien)` : révoque le code et en émet un nouveau, **même lieu, même
+  support**, en une seule opération. Rien n'est supprimé : l'ancien lien garde ses scans et ses
+  préinscriptions, et les totaux du lieu (qui additionnent tous ses liens) ne bougent pas.
+- `admin_qr_links(lieu)` : les codes d'un lieu (ou de tous), du plus récent au plus ancien, avec
+  scans, préinscriptions et validées **par code**. Des totaux, jamais une personne.
+- Les deux sont réservées à l'admin. Aucune table ni colonne ne change.
 
 **Après application** (SQL Editor, rôle service) :
 

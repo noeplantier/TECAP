@@ -34,7 +34,10 @@ import { ProHomeScreen } from '../screens/pro/ProHomeScreen';
 import { ProOffersScreen } from '../screens/pro/ProOffersScreen';
 import { ProVenueScreen } from '../screens/pro/ProVenueScreen';
 import { VenueDetailScreen, ZoneWaitlistScreen } from '../screens/CommunityScreens';
+import { AdminDashboardScreen } from '../screens/AdminDashboardScreen';
+import { AdminPrivacyScreen } from '../screens/AdminPrivacyScreen';
 import { AdminQrScreen } from '../screens/AdminQrScreen';
+import { AdminVenuesScreen } from '../screens/AdminVenuesScreen';
 import { ConfirmEmailScreen } from '../screens/ConfirmEmailScreen';
 import { PreregisterScreen } from '../screens/PreregisterScreen';
 import { ErrorState, LoadingState } from '../components/StateViews';
@@ -126,6 +129,9 @@ type RootParamList = {
   ProVenue: undefined;
   ProEvents: undefined;
   ProOffers: undefined;
+  AdminDashboard: undefined;
+  AdminVenues: undefined;
+  AdminPrivacy: undefined;
   AdminQr: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList>;
 };
@@ -143,6 +149,9 @@ const linking: LinkingOptions<RootParamList> = {
       ProVenue: 'pro/venue',
       ProEvents: 'pro/events',
       ProOffers: 'pro/offers',
+      AdminDashboard: 'pro/admin',
+      AdminVenues: 'pro/admin/venues',
+      AdminPrivacy: 'pro/admin/privacy',
       AdminQr: 'pro/qr',
       MainTabs: {
         path: '',
@@ -373,6 +382,9 @@ export function AppNavigator() {
             <RootStack.Screen name='ProVenue' component={ProVenueScreen} />
             <RootStack.Screen name='ProEvents' component={ProEventsScreen} />
             <RootStack.Screen name='ProOffers' component={ProOffersScreen} />
+            <RootStack.Screen name='AdminDashboard' component={AdminDashboardScreen} />
+            <RootStack.Screen name='AdminVenues' component={AdminVenuesScreen} />
+            <RootStack.Screen name='AdminPrivacy' component={AdminPrivacyScreen} />
             <RootStack.Screen name='AdminQr' component={AdminQrScreen} />
           </>
         ) : null}

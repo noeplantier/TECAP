@@ -586,14 +586,14 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
               <>
                 <View style={styles.rule} />
                 <Pressable
-                  onPress={() => navigation.navigate('AdminQr')}
+                  onPress={() => navigation.navigate('AdminDashboard')}
                   accessibilityRole='button'
-                  testID='open-admin-qr'
+                  testID='open-admin'
                   style={[styles.linkRow, styles.inset]}
                 >
                   <View style={styles.rowCopy}>
-                    <Text style={styles.rowTitle}>Codes QR</Text>
-                    <Text style={styles.rowHint}>Admin TÉCAP · créer, imprimer, révoquer</Text>
+                    <Text style={styles.rowTitle}>Tableau de bord TÉCAP</Text>
+                    <Text style={styles.rowHint}>Admin · chiffres, lieux, codes QR</Text>
                   </View>
                   <Text style={styles.chevron}>›</Text>
                 </Pressable>

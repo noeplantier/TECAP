@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { MyFigures } from '../../components/pro/MyFigures';
 import { proStyles } from '../../components/pro/ProParts';
 import { useVenueEvents, useVenueOffers } from '../../hooks';
 import { PLAN_INFO } from '../../lib/pro';
@@ -83,6 +84,8 @@ function Dashboard({
           Information seulement : aucun paiement ni abonnement dans l’application.
         </Text>
       </View>
+
+      <MyFigures venueId={venueId} />
 
       {rows.map((row) => (
         <Pressable

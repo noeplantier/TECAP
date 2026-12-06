@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { AdminGate, type AdminNavigation } from '../components/admin/AdminGate';
 import { QrPreview } from '../components/admin/QrPreview';
 import {
   Badge,
@@ -11,13 +12,11 @@ import {
   LoadingState,
   Pill,
   PrimaryButton,
-  ScreenHeader,
   SecondaryButton,
 } from '../components/ui';
 import {
   useAdminVenues,
   useCreateQrLink,
-  useIsAdmin,
   useQrLinks,
   useRegenerateQrLink,
   useRevokeQrLink,
@@ -28,7 +27,7 @@ import { buildSheetHtml, supportLabel, SUPPORTS } from '../lib/qrSheets';
 import { describeError, type AdminVenue, type QrLink, type QrSupport } from '../services';
 import { colors, spacing, typography } from '../theme';
 
-type Props = { navigation?: { navigate?: (screen: string) => void; goBack?: () => void } };
+type Props = { navigation?: AdminNavigation };
 type Pending = { kind: 'revoke' | 'regenerate'; link: QrLink };
 
 /**
@@ -36,41 +35,14 @@ type Pending = { kind: 'revoke' | 'regenerate'; link: QrLink };
  * PNG, print its sheet, revoke it or replace it. Who may do what is decided by the database.
  */
 export function AdminQrScreen({ navigation }: Props) {
-  const admin = useIsAdmin();
-  const back = () =>
-    navigation?.goBack ? navigation.goBack() : navigation?.navigate?.('MainTabs');
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.page}
-      keyboardShouldPersistTaps='handled'
+    <AdminGate
+      navigation={navigation}
+      title='Codes QR'
+      subtitle='Un code par lieu et par support, à imprimer et à poser.'
     >
-      <View style={styles.column}>
-        <ScreenHeader
-          kicker='TÉCAP PRO · ADMIN'
-          title='Codes QR'
-          subtitle='Un code par lieu et par support, à imprimer et à poser.'
-          onBack={back}
-        />
-        {admin.isLoading ? (
-          <LoadingState label='Vérification de ton accès…' />
-        ) : admin.isError ? (
-          <ErrorState
-            error={admin.error}
-            title='Accès indisponible'
-            onRetry={() => void admin.refetch()}
-          />
-        ) : admin.data !== true ? (
-          <EmptyState
-            icon='✦'
-            title='Réservé à l’équipe TÉCAP'
-            body='Cet outil crée et révoque les codes QR des lieux partenaires.'
-          />
-        ) : (
-          <Tools />
-        )}
-      </View>
-    </ScrollView>
+      <Tools />
+    </AdminGate>
   );
 }
 
@@ -380,9 +352,6 @@ function LinkCard({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
-  page: { flexGrow: 1, padding: spacing.lg, paddingBottom: 60 },
-  column: { width: '100%', maxWidth: 560, alignSelf: 'center', gap: spacing.md },
   title: { ...typography.cardTitle, color: colors.text, flex: 1 },
   copy: { ...typography.body, color: colors.mutedStrong },
   code: { ...typography.bodySmall, color: colors.muted },

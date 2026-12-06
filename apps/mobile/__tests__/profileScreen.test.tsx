@@ -287,14 +287,14 @@ describe('ProfileScreen — admin door', () => {
   it('shows the QR tools to a TÉCAP admin only', async () => {
     mock.isPlatformAdmin.mockResolvedValue(true);
     renderProfile();
-    expect(await screen.findByTestId('open-admin-qr')).toBeTruthy();
+    expect(await screen.findByTestId('open-admin')).toBeTruthy();
     screen.unmount();
 
     mock.isPlatformAdmin.mockResolvedValue(false);
     renderProfile();
     await screen.findByTestId('edit-profile');
     await waitFor(() => expect(mock.isPlatformAdmin).toHaveBeenCalledTimes(2));
-    expect(screen.queryByTestId('open-admin-qr')).toBeNull();
+    expect(screen.queryByTestId('open-admin')).toBeNull();
   });
 
   it('hides it when the check fails, instead of guessing', async () => {
@@ -302,6 +302,6 @@ describe('ProfileScreen — admin door', () => {
     renderProfile();
     await screen.findByTestId('edit-profile');
     await waitFor(() => expect(mock.isPlatformAdmin).toHaveBeenCalled());
-    expect(screen.queryByTestId('open-admin-qr')).toBeNull();
+    expect(screen.queryByTestId('open-admin')).toBeNull();
   });
 });

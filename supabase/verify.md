@@ -184,6 +184,13 @@ select city, count(*) from public.preinscriptions group by city order by 2 desc;
   scans, préinscriptions et validées **par code**. Des totaux, jamais une personne.
 - Les deux sont réservées à l'admin. Aucune table ni colonne ne change.
 
+**Écrans admin du lot 4 (aucune migration)** : ils utilisent ce qui existe déjà. Un lieu créé depuis
+l'écran « Lieux partenaires » est inséré directement dans `venues` (politique `venues_staff_write`,
+admin seulement) sans propriétaire : c'est un prospect, son identifiant de lieu et son slug viennent
+de la base ; son statut et son contact vont dans `venue_private`. Un partenaire ne peut ni créer de
+lieu ni écrire dans `venue_private` (contrôlé dans `supabase/tests/local/rls.test.sql`). Le rattachement
+d'un compte partenaire reste `admin_add_venue_member`.
+
 **Après application** (SQL Editor, rôle service) :
 
 ```sql

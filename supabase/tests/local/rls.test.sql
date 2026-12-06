@@ -1156,6 +1156,12 @@ select tests.check('regenerate: the venue totals and the old link counts do not 
        where code = (select code from tests_codes where venue = 'q2'))
   and (select scans = 0 and is_active from public.admin_qr_links(tests.id('q2'))
        where code = (select code from tests_regen)));
+-- The whole suite runs in one transaction, so every created_at is the same instant: give the
+-- new code a later one, as it would have in real life, or the order would depend on random ids.
+select tests.logout();
+update public.qr_links set created_at = now() + interval '1 minute'
+where code = (select code from tests_regen);
+select tests.login(tests.u(52));
 select tests.check('list: newest first, counts of sign-ups and confirmations per code',
   (select code = (select code from tests_regen) from public.admin_qr_links(tests.id('q2')) limit 1)
   and (select registrations = 1 and validated = 1 and not is_active
@@ -1185,6 +1191,42 @@ select tests.check('regenerate and list: anonymous callers are refused',
   and tests.err('select public.admin_regenerate_qr_link(gen_random_uuid())') = '42501');
 select tests.logout();
 select set_config('request.headers', '', true);
+
+-- Venue management (lot 4): only TÉCAP creates and edits venues and their partnership status.
+select tests.login(tests.u(52));
+create temp table tests_new_venue as
+with created as (
+  insert into public.venues (name, city_slug, plan, is_published)
+  values ('Le Zinc', 'saint-brieuc', 'launch', false) returning id, slug
+)
+select id, slug from created;
+grant all on tests_new_venue to public;
+insert into public.venue_private (venue_id, status, contact_name, contact_email)
+values ((select id from tests_new_venue), 'prospect', 'Marie', 'marie@example.test');
+select tests.check('venues: an admin creates a prospect venue without an owner, its slug comes from the database',
+  (select slug = 'le-zinc' from tests_new_venue)
+  and (select count(*) = 0 from public.venue_members where venue_id = (select id from tests_new_venue))
+  and (select status::text = 'prospect' from public.venue_private where venue_id = (select id from tests_new_venue)));
+update public.venue_private set status = 'active', contact_phone = '0296000000'
+where venue_id = (select id from tests_new_venue);
+update public.venues set plan = 'premium', is_published = true where id = (select id from tests_new_venue);
+select tests.check('venues: an admin sets the status, the plan and the publication',
+  (select status::text = 'active' and contact_phone = '0296000000'
+   from public.venue_private where venue_id = (select id from tests_new_venue))
+  and (select plan::text = 'premium' and is_published from public.venues where id = (select id from tests_new_venue)));
+select tests.check('venues: the figures of a venue with no scan are zero, conversion empty',
+  (select scans = 0 and registrations = 0 and validated = 0 and conversion is null
+   from public.admin_venue_ranking() where venue_id = (select id from tests_new_venue)));
+select tests.login(tests.u(70));
+select tests.check('venues: a partner cannot create a venue or a partnership record',
+  tests.err('insert into public.venues (name, city_slug) values (''Autre bar'', ''saint-brieuc'')') = '42501'
+  and tests.err(format('insert into public.venue_private (venue_id, status) values (%L, ''active'')', (select id from tests_new_venue))) = '42501'
+  and tests.n(format('select 1 from public.venue_private where venue_id = %L', (select id from tests_new_venue))) = 0);
+select tests.login(tests.u(72));
+select tests.check('venues: a user cannot create a venue or a partnership record either',
+  tests.err('insert into public.venues (name, city_slug) values (''Autre bar'', ''saint-brieuc'')') = '42501'
+  and tests.err(format('insert into public.venue_private (venue_id, status) values (%L, ''active'')', (select id from tests_new_venue))) = '42501');
+select tests.logout();
 
 -- ---------------------------------------------------------------------------------------
 -- Result

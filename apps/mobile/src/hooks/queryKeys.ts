@@ -34,4 +34,5 @@ export const queryKeys = {
   publicDetails: (profileId: string | undefined) => ['public-details', profileId] as const,
   visitedPlaces: ['visited-places'] as const,
   waitlist: (citySlug: string) => ['zone-waitlist', citySlug] as const,
+  qrScan: (code: string | null) => ['qr-scan', code] as const,
 };

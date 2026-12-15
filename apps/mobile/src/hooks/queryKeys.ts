@@ -30,6 +30,7 @@ export const queryKeys = {
   myVenue: ['pro-venue'] as const,
   venueEvents: (venueId: string | undefined) => ['pro-venue-events', venueId] as const,
   venueOffers: (venueId: string | undefined) => ['pro-venue-offers', venueId] as const,
+  eventInterest: (venueId: string | undefined) => ['pro-event-interest', venueId] as const,
   partnerFeed: (citySlug: string) => ['partner-feed', citySlug] as const,
   publicDetails: (profileId: string | undefined) => ['public-details', profileId] as const,
   visitedPlaces: ['visited-places'] as const,

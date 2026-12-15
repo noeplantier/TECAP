@@ -1,4 +1,4 @@
-import type { VenuePlan } from '@tecap/supabase-types';
+import type { OfferKind, VenueCategory, VenuePlan } from '@tecap/supabase-types';
 
 /**
  * TÉCAP PRO plans. Labels and feature lists only, copied from the partner brochure: no price, no
@@ -53,7 +53,42 @@ export const VENUE_LIMITS = {
   eventDescription: 1000,
   offerTitle: 80,
   offerDescription: 400,
+  phone: 30,
+  website: 200,
+  practicalInfo: 400,
+  eventInfo: 400,
 } as const;
+
+export const CATEGORIES: readonly { key: VenueCategory; label: string }[] = [
+  { key: 'bar', label: 'Bar' },
+  { key: 'pub', label: 'Pub' },
+  { key: 'club', label: 'Club' },
+  { key: 'restaurant', label: 'Restaurant festif' },
+  { key: 'festival', label: 'Festival' },
+  { key: 'organizer', label: 'Organisateur' },
+  { key: 'other', label: 'Autre' },
+];
+
+export function categoryLabel(category: VenueCategory | null | undefined): string | null {
+  return category ? (CATEGORIES.find((item) => item.key === category)?.label ?? null) : null;
+}
+
+export const OFFER_KINDS: readonly { key: OfferKind; label: string }[] = [
+  { key: 'happy_hour', label: 'Happy hour' },
+  { key: 'student', label: 'Étudiants' },
+  { key: 'free_entry', label: 'Entrée gratuite' },
+  { key: 'event', label: 'Offre événement' },
+  { key: 'other', label: 'Autre offre' },
+];
+
+export function offerKindLabel(kind: OfferKind | null | undefined): string {
+  return OFFER_KINDS.find((item) => item.key === kind)?.label ?? 'Offre';
+}
+
+/** A link the app may open: http or https only, no spaces. */
+export function isHttpUrl(value: string): boolean {
+  return /^https?:\/\/[^\s]+$/i.test(value.trim());
+}
 
 export type VenueDraft = {
   name: string;
@@ -61,6 +96,13 @@ export type VenueDraft = {
   address: string;
   hours: string;
   vibe: string;
+  category: VenueCategory | null;
+  phone: string;
+  website: string;
+  practicalInfo: string;
+  /** Both or neither. A venue is a public place, so its position is public too. */
+  latitude: number | null;
+  longitude: number | null;
 };
 
 /** French message for the first problem, or null when the venue sheet can be saved. */
@@ -77,6 +119,16 @@ export function validateVenue(draft: VenueDraft): string | null {
     return `Les horaires font ${VENUE_LIMITS.hours} caractères au maximum.`;
   if (draft.vibe.length > VENUE_LIMITS.vibe)
     return `L’ambiance fait ${VENUE_LIMITS.vibe} caractères au maximum.`;
+  if (draft.phone.length > VENUE_LIMITS.phone)
+    return `Le téléphone fait ${VENUE_LIMITS.phone} caractères au maximum.`;
+  if (draft.website.trim() && !isHttpUrl(draft.website))
+    return 'Le site doit commencer par http:// ou https://.';
+  if (draft.website.length > VENUE_LIMITS.website)
+    return `Le site fait ${VENUE_LIMITS.website} caractères au maximum.`;
+  if (draft.practicalInfo.length > VENUE_LIMITS.practicalInfo)
+    return `Les infos pratiques font ${VENUE_LIMITS.practicalInfo} caractères au maximum.`;
+  if ((draft.latitude === null) !== (draft.longitude === null))
+    return 'La position est incomplète : retire-la ou replace-la.';
   return null;
 }
 
@@ -106,11 +158,12 @@ export type EventDraft = {
   date: string;
   start: string;
   end: string;
+  info: string;
   published: boolean;
 };
 
 export type ParsedEvent =
-  | { ok: true; name: string; description: string; startsAt: string; endsAt: string }
+  | { ok: true; name: string; description: string; info: string; startsAt: string; endsAt: string }
   | { ok: false; error: string };
 
 /**
@@ -128,6 +181,8 @@ export function parseEventDraft(draft: EventDraft): ParsedEvent {
       ok: false,
       error: `La description fait ${VENUE_LIMITS.eventDescription} caractères au maximum.`,
     };
+  if (draft.info.length > VENUE_LIMITS.eventInfo)
+    return { ok: false, error: `Les infos font ${VENUE_LIMITS.eventInfo} caractères au maximum.` };
   const day = parseFrenchDate(draft.date);
   if (!day) return { ok: false, error: 'Date invalide. Format attendu : JJ/MM/AAAA.' };
   const start = parseClock(draft.start);
@@ -141,6 +196,7 @@ export function parseEventDraft(draft: EventDraft): ParsedEvent {
     ok: true,
     name,
     description: draft.description.trim(),
+    info: draft.info.trim(),
     startsAt: startsAt.toISOString(),
     endsAt: endsAt.toISOString(),
   };
@@ -150,11 +206,21 @@ export type OfferDraft = {
   title: string;
   description: string;
   until: string;
+  kind: OfferKind;
+  /** An event of the same venue, for an "event" offer. */
+  eventId: string | null;
   published: boolean;
 };
 
 export type ParsedOffer =
-  | { ok: true; title: string; description: string; validUntil: string }
+  | {
+      ok: true;
+      title: string;
+      description: string;
+      validUntil: string;
+      kind: OfferKind;
+      eventId: string | null;
+    }
   | { ok: false; error: string };
 
 /** An offer is valid until the end of the chosen day. */
@@ -168,6 +234,8 @@ export function parseOfferDraft(draft: OfferDraft, now: Date = new Date()): Pars
       ok: false,
       error: `La description fait ${VENUE_LIMITS.offerDescription} caractères au maximum.`,
     };
+  if (draft.kind === 'event' && !draft.eventId)
+    return { ok: false, error: 'Choisis l’événement concerné par cette offre.' };
   const day = parseFrenchDate(draft.until);
   if (!day) return { ok: false, error: 'Date de fin invalide. Format attendu : JJ/MM/AAAA.' };
   const validUntil = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59);
@@ -177,6 +245,8 @@ export function parseOfferDraft(draft: OfferDraft, now: Date = new Date()): Pars
     title,
     description: draft.description.trim(),
     validUntil: validUntil.toISOString(),
+    kind: draft.kind,
+    eventId: draft.kind === 'event' ? draft.eventId : null,
   };
 }
 

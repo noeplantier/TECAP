@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MyFigures } from '../../components/pro/MyFigures';
 import { proStyles } from '../../components/pro/ProParts';
-import { useVenueEvents, useVenueOffers } from '../../hooks';
+import { useEventInterest, useVenueEvents, useVenueOffers } from '../../hooks';
 import { PLAN_INFO } from '../../lib/pro';
 import { colors } from '../../theme';
 import { ProGate, type ProNavigation } from './ProGate';
@@ -26,12 +26,15 @@ function Dashboard({
 }) {
   const events = useVenueEvents(venueId);
   const offers = useVenueOffers(venueId);
+  const interest = useEventInterest(venueId);
+  const interested = (interest.data ?? []).reduce((sum, row) => sum + row.interested, 0);
+  const going = (interest.data ?? []).reduce((sum, row) => sum + row.going, 0);
   const plan = venue.plan ? PLAN_INFO[venue.plan] : null;
   const rows = [
     {
       screen: 'ProVenue',
       title: 'Fiche établissement',
-      hint: 'Nom, photos, description, adresse, horaires, ambiance',
+      hint: 'Logo, photos, catégorie, adresse, position, horaires, contact, aperçu',
     },
     {
       screen: 'ProEvents',
@@ -83,6 +86,25 @@ function Dashboard({
         <Text style={proStyles.muted}>
           Information seulement : aucun paiement ni abonnement dans l’application.
         </Text>
+      </View>
+
+      <View style={proStyles.card} testID='pro-interest'>
+        <Text style={proStyles.cardTitle}>Intérêt pour tes événements</Text>
+        {interest.isError ? (
+          <Text style={proStyles.muted}>Compteurs indisponibles pour le moment.</Text>
+        ) : interest.isLoading ? (
+          <Text style={proStyles.muted}>Chargement…</Text>
+        ) : (
+          <>
+            <Text style={proStyles.body}>
+              {interested} intéressé(s) · {going} y vont
+            </Text>
+            <Text style={proStyles.muted}>
+              Des indications, pas des présences confirmées : tu ne vois jamais qui, seulement
+              combien. Détail par événement dans « Événements et soirées ».
+            </Text>
+          </>
+        )}
       </View>
 
       <MyFigures venueId={venueId} />

@@ -50,6 +50,7 @@ describe('event form', () => {
     date: '12/12/2026',
     start: '21:00',
     end: '02:00',
+    info: '',
     published: true,
   };
 
@@ -76,30 +77,75 @@ describe('event form', () => {
 
 describe('offer form', () => {
   const now = new Date(2026, 11, 3, 10, 0);
+  const base = { description: '', kind: 'other' as const, eventId: null, published: true };
   it('is valid until the end of the chosen day, and not in the past', () => {
-    const ok = parseOfferDraft(
-      { title: 'Cocktail offert', description: '', until: '03/12/2026', published: true },
-      now,
-    );
+    const ok = parseOfferDraft({ ...base, title: 'Cocktail offert', until: '03/12/2026' }, now);
     expect(ok.ok).toBe(true);
     if (ok.ok) expect(new Date(ok.validUntil).getHours()).toBe(23);
     expect(
-      parseOfferDraft(
-        { title: 'Cocktail offert', description: '', until: '02/12/2026', published: true },
-        now,
-      ),
+      parseOfferDraft({ ...base, title: 'Cocktail offert', until: '02/12/2026' }, now),
     ).toEqual({ ok: false, error: 'La date de fin doit être dans le futur.' });
-    expect(
-      parseOfferDraft({ title: 'ab', description: '', until: '03/12/2026', published: true }, now),
-    ).toMatchObject({ ok: false });
+    expect(parseOfferDraft({ ...base, title: 'ab', until: '03/12/2026' }, now)).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it('needs an event for an event offer, and ignores a stale link for the other kinds', () => {
+    const draft = { ...base, title: 'Entrée offerte', until: '10/12/2026' };
+    expect(parseOfferDraft({ ...draft, kind: 'event' }, now)).toEqual({
+      ok: false,
+      error: 'Choisis l’événement concerné par cette offre.',
+    });
+    expect(parseOfferDraft({ ...draft, kind: 'event', eventId: 'e1' }, now)).toMatchObject({
+      ok: true,
+      eventId: 'e1',
+    });
+    expect(parseOfferDraft({ ...draft, kind: 'happy_hour', eventId: 'e1' }, now)).toMatchObject({
+      ok: true,
+      kind: 'happy_hour',
+      eventId: null,
+    });
   });
 });
 
 describe('venue form', () => {
   it('needs a name and respects the length limits', () => {
-    const base = { name: 'Le Chai', description: '', address: '', hours: '', vibe: '' };
+    const base = {
+      name: 'Le Chai',
+      description: '',
+      address: '',
+      hours: '',
+      vibe: '',
+      category: null,
+      phone: '',
+      website: '',
+      practicalInfo: '',
+      latitude: null,
+      longitude: null,
+    };
     expect(validateVenue(base)).toBeNull();
     expect(validateVenue({ ...base, name: 'A' })).toMatch(/au moins 2/);
     expect(validateVenue({ ...base, description: 'x'.repeat(1001) })).toMatch(/1000/);
+  });
+
+  it('accepts only http(s) websites, and a position that is complete', () => {
+    const base = {
+      name: 'Le Chai',
+      description: '',
+      address: '',
+      hours: '',
+      vibe: '',
+      category: 'bar' as const,
+      phone: '',
+      website: '',
+      practicalInfo: '',
+      latitude: null,
+      longitude: null,
+    };
+    expect(validateVenue({ ...base, website: 'https://lechai.fr' })).toBeNull();
+    expect(validateVenue({ ...base, website: 'javascript:alert(1)' })).toMatch(/http/);
+    expect(validateVenue({ ...base, website: 'lechai.fr' })).toMatch(/http/);
+    expect(validateVenue({ ...base, latitude: 48.51, longitude: -2.76 })).toBeNull();
+    expect(validateVenue({ ...base, latitude: 48.51 })).toMatch(/position/);
   });
 });

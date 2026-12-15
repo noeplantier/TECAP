@@ -234,6 +234,19 @@ select public.admin_anonymize_preregistration('adresse@exemple.fr');
   de logo dans le bucket public restent permises à tout membre (seul un propriétaire peut les
   rattacher à la fiche).
 
+**Équipe d'un lieu** (aucun écran : c'est une action TÉCAP, en SQL, rôle service) :
+
+```sql
+-- un second compte rattaché au lieu, avec des droits réduits (événements et offres seulement)
+select public.admin_add_venue_member('<uuid du lieu>', '<uuid du profil>');
+select public.admin_set_member_role('<uuid du lieu>', '<uuid du profil>', 'staff');
+-- rôles possibles : 'owner' (modifie la fiche) ou 'staff'
+```
+
+**Pour qu'un lieu apparaisse sur la carte** : il doit être publié (`is_published`) et avoir placé son
+repère depuis la fiche PRO (latitude et longitude). Sans repère, il reste dans l'agenda et dans sa
+fiche, mais pas sur la carte.
+
 **Après application** : `select * from public.get_event_interest_summary();` (rôle service : vide
 tant que personne n'a répondu).
 

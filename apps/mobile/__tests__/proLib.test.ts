@@ -1,6 +1,7 @@
 import {
   formatFrenchDate,
   parseClock,
+  missingSheetParts,
   parseEventDraft,
   parseFrenchDate,
   parseOfferDraft,
@@ -105,6 +106,30 @@ describe('offer form', () => {
       kind: 'happy_hour',
       eventId: null,
     });
+  });
+});
+
+describe('sheet checklist', () => {
+  it('lists only what is missing, and nothing for a complete sheet', () => {
+    expect(
+      missingSheetParts({ category: null, latitude: null, logo_path: null, photo_paths: [] }),
+    ).toHaveLength(4);
+    expect(
+      missingSheetParts({
+        category: 'bar',
+        latitude: 48.5,
+        logo_path: 'v/l.png',
+        photo_paths: ['v/a.jpg'],
+      }),
+    ).toEqual([]);
+    expect(
+      missingSheetParts({
+        category: 'bar',
+        latitude: null,
+        logo_path: 'v/l.png',
+        photo_paths: ['v/a.jpg'],
+      }),
+    ).toEqual(['Place ton repère : sans lui, ton lieu n’apparaît pas sur la carte.']);
   });
 });
 

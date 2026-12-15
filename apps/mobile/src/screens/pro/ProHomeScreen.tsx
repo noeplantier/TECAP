@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MyFigures } from '../../components/pro/MyFigures';
 import { proStyles } from '../../components/pro/ProParts';
 import { useEventInterest, useVenueEvents, useVenueOffers } from '../../hooks';
-import { PLAN_INFO } from '../../lib/pro';
+import { missingSheetParts, PLAN_INFO } from '../../lib/pro';
 import { colors } from '../../theme';
 import { ProGate, type ProNavigation } from './ProGate';
 
@@ -20,7 +20,15 @@ function Dashboard({
   venueId,
   navigation,
 }: {
-  venue: { name: string; plan: keyof typeof PLAN_INFO | null; is_published: boolean };
+  venue: {
+    name: string;
+    plan: keyof typeof PLAN_INFO | null;
+    is_published: boolean;
+    category?: string | null;
+    latitude?: number | null;
+    logo_path?: string | null;
+    photo_paths?: string[];
+  };
   venueId: string;
   navigation: ProNavigation;
 }) {
@@ -30,6 +38,7 @@ function Dashboard({
   const interested = (interest.data ?? []).reduce((sum, row) => sum + row.interested, 0);
   const going = (interest.data ?? []).reduce((sum, row) => sum + row.going, 0);
   const plan = venue.plan ? PLAN_INFO[venue.plan] : null;
+  const missing = missingSheetParts(venue);
   const rows = [
     {
       screen: 'ProVenue',
@@ -64,6 +73,17 @@ function Dashboard({
             : 'TÉCAP publie ton établissement après vérification. Tu peux déjà préparer ta fiche, tes événements et tes offres.'}
         </Text>
       </View>
+
+      {missing.length ? (
+        <View style={proStyles.card} testID='pro-sheet-todo'>
+          <Text style={proStyles.cardTitle}>Complète ta fiche</Text>
+          {missing.map((line) => (
+            <Text key={line} style={proStyles.body}>
+              • {line}
+            </Text>
+          ))}
+        </View>
+      ) : null}
 
       <View style={proStyles.card} testID='pro-plan'>
         <Text style={proStyles.cardTitle}>Ta formule</Text>

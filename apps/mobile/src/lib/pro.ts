@@ -260,3 +260,19 @@ export function formatEventWhen(startsAtIso: string): string {
   const date = new Date(startsAtIso);
   return `${date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} · ${formatClockText(date)}`;
 }
+
+/** What a venue sheet still lacks to be found and recognised. Lines for the partner, not rules. */
+export function missingSheetParts(venue: {
+  category?: string | null;
+  latitude?: number | null;
+  logo_path?: string | null;
+  photo_paths?: string[];
+}): string[] {
+  const lines: string[] = [];
+  if (!venue.category) lines.push('Choisis une catégorie : elle sert aux filtres de l’agenda.');
+  if (venue.latitude === null || venue.latitude === undefined)
+    lines.push('Place ton repère : sans lui, ton lieu n’apparaît pas sur la carte.');
+  if (!venue.photo_paths?.length) lines.push('Ajoute au moins une photo.');
+  if (!venue.logo_path) lines.push('Ajoute ton logo.');
+  return lines;
+}

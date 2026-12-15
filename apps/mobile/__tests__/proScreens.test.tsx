@@ -135,6 +135,26 @@ describe('TÉCAP PRO home', () => {
     expect(screen.queryByText(/intéressé\(s\)/)).toBeNull();
   });
 
+  it('lists what the sheet still lacks, and nothing once it is complete', async () => {
+    renderWith(<ProHomeScreen navigation={navigation} />);
+    expect(await screen.findByTestId('pro-sheet-todo')).toBeTruthy();
+    expect(screen.getByText(/ton lieu n’apparaît pas sur la carte/)).toBeTruthy();
+  });
+
+  it('shows no checklist for a complete sheet', async () => {
+    mock.fetchMyVenue.mockResolvedValue({
+      ...venue,
+      category: 'bar',
+      latitude: 48.5,
+      longitude: -2.7,
+      logo_path: 'v1/logo.png',
+      photo_paths: ['v1/a.jpg'],
+    });
+    renderWith(<ProHomeScreen navigation={navigation} />);
+    expect(await screen.findByTestId('pro-plan')).toBeTruthy();
+    expect(screen.queryByTestId('pro-sheet-todo')).toBeNull();
+  });
+
   it('asks to define the plan when none is set', async () => {
     mock.fetchMyVenue.mockResolvedValue({ ...venue, plan: null, is_published: true });
     renderWith(<ProHomeScreen navigation={navigation} />);

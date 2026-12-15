@@ -26,14 +26,17 @@ export type VenueSheetData = {
 export function VenueSheet({
   venue,
   testID = 'venue-sheet',
+  showCover = true,
 }: {
   venue: VenueSheetData;
   testID?: string;
+  /** False when the page already shows the first photo as its hero. */
+  showCover?: boolean;
 }) {
   const photos = venue.photoUrls;
   return (
     <Card tone='pink' testID={testID}>
-      {photos[0] ? (
+      {showCover && photos[0] ? (
         <Image
           source={{ uri: photos[0] }}
           style={styles.cover}
@@ -84,9 +87,9 @@ export function VenueSheet({
           <Text style={styles.linkText}>{venue.website}</Text>
         </Pressable>
       ) : null}
-      {photos.length > 1 ? (
+      {photos.length > (showCover ? 1 : 0) ? (
         <View style={styles.thumbs}>
-          {photos.slice(1).map((uri) => (
+          {photos.slice(showCover ? 1 : 0).map((uri) => (
             <Image key={uri} source={{ uri }} style={styles.thumb} resizeMode='cover' />
           ))}
         </View>

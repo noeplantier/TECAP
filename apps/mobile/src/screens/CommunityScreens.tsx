@@ -18,9 +18,14 @@ import {
   useLaunchAreas,
   useOwnStatus,
   usePointsOfInterest,
+  usePublishedVenues,
+  useVenueSheet,
   useWaitlistStatus,
 } from '../hooks';
 import { ErrorState } from '../components/StateViews';
+import { PartnerVenueSection } from '../components/venue/PartnerVenueSection';
+import { categoryLabel } from '../lib/pro';
+import { venuePhotoUrl } from '../services';
 import { describeError, type ZoneWaitlistStatus } from '../services';
 import { DEFAULT_ZONE, pilotZoneNames, PILOT_ZONES, type PilotZone } from '../lib/zones';
 import { isBackendEnabled } from '../lib/runtime';
@@ -32,7 +37,7 @@ type Navigation = {
   navigate: (screen: string, params?: unknown) => void;
   goBack?: () => void;
 };
-type VenueRoute = { params?: { venue?: string; count?: number; kind?: string } };
+type VenueRoute = { params?: { venue?: string; venueId?: string; count?: number; kind?: string } };
 
 function toCitySlug(name: string) {
   return (
@@ -58,6 +63,7 @@ export function VenueDetailScreen({
     launchAreasQuery.data?.find((area) => area.name === city) ?? launchAreasQuery.data?.[0];
   const citySlug = activeArea?.slug ?? toCitySlug(city);
   const poisQuery = usePointsOfInterest(citySlug);
+  const publishedVenues = usePublishedVenues(citySlug);
   const remoteProfiles = useDiscoverProfiles();
   const remoteStatus = useOwnStatus();
   const outingStatus = useAppStore((state) => state.outingStatus);
@@ -70,6 +76,14 @@ export function VenueDetailScreen({
       ),
     [poisQuery.data, venue],
   );
+  // A partner venue is found by id (map, agenda) or, from the older name-only links, by name.
+  const partnerId =
+    route?.params?.venueId ??
+    (publishedVenues.data ?? []).find(
+      (item) => item.name.trim().toLowerCase() === venue.trim().toLowerCase(),
+    )?.id;
+  const sheetQuery = useVenueSheet(partnerId);
+  const sheet = sheetQuery.data ?? null;
   const people = useMemo(() => {
     const source = isBackendEnabled ? (remoteProfiles.data ?? []) : demoProfiles;
     // Only people who shared this very place: never a stand-in list.
@@ -96,10 +110,17 @@ export function VenueDetailScreen({
   // Backend mode shows the venue's own photo, or a neutral card: never a stock photo that would
   // pass for the real place.
   const heroPhoto = isBackendEnabled
-    ? (poiMedia?.photo_url ?? poiMedia?.image_url ?? undefined)
+    ? ((sheet?.venue.photo_paths[0] ? venuePhotoUrl(sheet.venue.photo_paths[0]) : undefined) ??
+      poiMedia?.photo_url ??
+      poiMedia?.image_url ??
+      undefined)
     : demoPhotos.night;
   const count = route?.params?.count ?? matchingPoi?.participant_count ?? people.length;
-  const type = route?.params?.kind ?? matchingPoi?.subtitle ?? 'Lieu partagé';
+  const type =
+    categoryLabel(sheet?.venue.category) ??
+    route?.params?.kind ??
+    matchingPoi?.subtitle ??
+    'Lieu partagé';
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
@@ -129,14 +150,27 @@ export function VenueDetailScreen({
         </View>
         <Text style={styles.liveDot}>● CE SOIR</Text>
       </View>
-      <View style={styles.detailsCard}>
-        <Text style={styles.section}>À propos</Text>
-        <Text style={styles.copy}>
-          {matchingPoi?.description ??
-            `Lieu partagé par des membres dans ${city}. Aucune position GPS automatique.`}
-        </Text>
-        {matchingPoi?.starts_at && <Text style={styles.copy}>◷ {matchingPoi.starts_at}</Text>}
-      </View>
+      {sheet ? (
+        <PartnerVenueSection sheet={sheet} />
+      ) : (
+        <>
+          {partnerId && sheetQuery.isError ? (
+            <ErrorState
+              error={sheetQuery.error}
+              title='Fiche indisponible'
+              onRetry={() => void sheetQuery.refetch()}
+            />
+          ) : null}
+          <View style={styles.detailsCard}>
+            <Text style={styles.section}>À propos</Text>
+            <Text style={styles.copy}>
+              {matchingPoi?.description ??
+                `Lieu partagé par des membres dans ${city}. Aucune position GPS automatique.`}
+            </Text>
+            {matchingPoi?.starts_at && <Text style={styles.copy}>◷ {matchingPoi.starts_at}</Text>}
+          </View>
+        </>
+      )}
       <View style={styles.sectionRow}>
         <Text style={styles.section}>Qui est de sortie ?</Text>
         <Text style={styles.caption}>Aperçu public · 18+</Text>

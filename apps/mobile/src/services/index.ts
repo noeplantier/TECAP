@@ -21,5 +21,6 @@ export * from './preregistration';
 export * from './qr';
 export * from './admin';
 export * from './partner';
+export * from './venues';
 export * from './profileDetails';
 export * from './passes';

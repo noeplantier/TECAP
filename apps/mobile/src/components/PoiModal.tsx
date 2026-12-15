@@ -18,6 +18,7 @@ export function openPoi(navigation: NavigationProp, poi: TecapPoi) {
   else
     goToOutings(navigation, 'VenueDetail', {
       venue: poi.name,
+      venueId: poi.venueId,
       count: poi.participantCount,
       kind: categoryLabels[poi.category],
     });

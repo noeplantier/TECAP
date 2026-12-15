@@ -20,6 +20,8 @@ export type TecapPoi = {
   startsAt?: string;
   action: 'event' | 'outings' | 'invite' | 'profile';
   photoUrl?: string;
+  /** Set when the point is a partner venue: its sheet opens from this id. */
+  venueId?: string;
 };
 
 const poiPhotosByCategory: Record<PoiCategory, string> = {

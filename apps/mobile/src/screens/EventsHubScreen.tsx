@@ -253,6 +253,13 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
           {statusError}
         </Text>
       ) : null}
+      <SecondaryButton
+        tone='gold'
+        label='Agenda des soirées'
+        accessibilityLabel='Ouvrir l’agenda des soirées'
+        onPress={() => navigation.navigate('Agenda')}
+        testID='open-agenda'
+      />
       {mapCard}
       <SectionTitle
         eyebrow={`${peopleOutTonight.length} plan${peopleOutTonight.length > 1 ? 's' : ''} partagé${peopleOutTonight.length > 1 ? 's' : ''}`.toLocaleUpperCase(

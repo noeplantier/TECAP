@@ -11,6 +11,11 @@ export type LeadStatus =
 export type PartnershipStatus = 'prospect' | 'active' | 'paused';
 export type QrSupport = 'coaster' | 'stand' | 'poster' | 'table' | 'plaque' | 'sticker';
 export type VenuePlan = 'launch' | 'premium' | 'evenings';
+export type VenueCategory =
+  'bar' | 'pub' | 'club' | 'restaurant' | 'festival' | 'organizer' | 'other';
+export type MemberRole = 'owner' | 'staff';
+export type OfferKind = 'happy_hour' | 'student' | 'free_entry' | 'event' | 'other';
+export type EventInterestKind = 'interested' | 'going';
 export type PassState = 'generated' | 'used' | 'invalid';
 export type CatchStatus = 'pending' | 'accepted' | 'declined' | 'alternative' | 'expired';
 
@@ -104,6 +109,8 @@ type Event = Base & {
   is_published: boolean;
   venue_id: string | null;
   description: string;
+  /** Free practical line (entrance, dress code, ...). */
+  info: string;
 };
 type EventParticipant = {
   event_id: string;
@@ -243,6 +250,17 @@ type Venue = Base & {
   updated_at: string;
   /** Set by the database from the name, then fixed. */
   slug: string;
+  category: VenueCategory | null;
+  /** Both or neither: a venue is a public place, so exact coordinates are fine. */
+  latitude: number | null;
+  longitude: number | null;
+  logo_path: string | null;
+  phone: string;
+  /** http(s) only; empty when there is none. */
+  website: string;
+  practical_info: string;
+  /** Reserved for later plans: nothing reads it, only TÉCAP writes it. */
+  entitlements: Record<string, unknown>;
 };
 type VenuePrivate = {
   venue_id: string;
@@ -284,7 +302,23 @@ type QrLinkFigures = {
   validated: number;
 };
 type FiguresPeriod = { p_from?: string; p_to?: string };
-type VenueMember = { venue_id: string; user_id: string; created_at: string };
+type VenueMember = { venue_id: string; user_id: string; created_at: string; role: MemberRole };
+/** A user's own state for an event. Written only through set_event_interest(). */
+type EventInterest = {
+  user_id: string;
+  event_id: string;
+  kind: EventInterestKind;
+  created_at: string;
+};
+/** Totals per event, for the venue's members and TÉCAP admins. No identity. */
+type EventInterestSummary = {
+  event_id: string;
+  venue_id: string;
+  event_name: string;
+  starts_at: string;
+  interested: number;
+  going: number;
+};
 type Offer = Base & {
   venue_id: string;
   title: string;
@@ -293,6 +327,9 @@ type Offer = Base & {
   valid_until: string;
   is_published: boolean;
   updated_at: string;
+  kind: OfferKind;
+  /** An event of the same venue, for an "event" offer. */
+  event_id: string | null;
 };
 
 type InsertOf<Row extends object> = Partial<Row> & Omit<Row, 'id' | 'created_at'>;
@@ -318,7 +355,7 @@ export type Database = {
         Preinscription,
         Pick<Preinscription, 'first_name' | 'age' | 'email' | 'city'> & Partial<Preinscription>
       >;
-      events: TableContract<Event, InsertOf<Event>>;
+      events: TableContract<Event, Omit<InsertOf<Event>, 'info'> & Partial<Pick<Event, 'info'>>>;
       event_participants: TableContract<EventParticipant, EventParticipant>;
       evening_statuses: TableContract<EveningStatus, InsertOf<EveningStatus>>;
       passes: TableContract<Pass, InsertOf<Pass>>;
@@ -339,7 +376,12 @@ export type Database = {
       device_push_tokens: TableContract<DevicePushToken, InsertOf<DevicePushToken>>;
       points_of_interest: TableContract<PointOfInterest, InsertOf<PointOfInterest>>;
       venues: TableContract<Venue, Pick<Venue, 'name' | 'city_slug'> & Partial<Venue>>;
-      venue_members: TableContract<VenueMember, VenueMember>;
+      venue_members: TableContract<
+        VenueMember,
+        Pick<VenueMember, 'venue_id' | 'user_id'> & Partial<VenueMember>
+      >;
+      // Read only: written through set_event_interest().
+      event_interest: TableContract<EventInterest, never>;
       venue_private: TableContract<
         VenuePrivate,
         Pick<VenuePrivate, 'venue_id'> & Partial<VenuePrivate>
@@ -376,6 +418,17 @@ export type Database = {
         Returns: string;
       };
       admin_add_venue_member: { Args: { p_venue: string; p_user: string }; Returns: undefined };
+      admin_set_member_role: {
+        Args: { p_venue: string; p_user: string; p_role: MemberRole };
+        Returns: undefined;
+      };
+      /** `p_kind: null` clears the state. Returns the state that applies afterwards. */
+      set_event_interest: {
+        Args: { p_event: string; p_kind: EventInterestKind | null };
+        Returns: EventInterestKind | null;
+      };
+      get_event_interest_summary: { Args: { p_venue?: string }; Returns: EventInterestSummary[] };
+      is_venue_owner: { Args: { p_venue: string }; Returns: boolean };
       admin_remove_venue_member: { Args: { p_venue: string; p_user: string }; Returns: undefined };
       get_conversation_summaries: { Args: Record<string, never>; Returns: Json };
       get_conversation_messages: {
@@ -479,6 +532,8 @@ export type Database = {
       pass_state: PassState;
       venue_plan: VenuePlan;
       partnership_status: PartnershipStatus;
+      venue_category: VenueCategory;
+      offer_kind: OfferKind;
       qr_support: QrSupport;
     };
     CompositeTypes: Record<string, never>;

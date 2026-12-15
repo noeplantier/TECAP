@@ -2,7 +2,7 @@
 
 > **État au moment de l'écriture** : le projet Supabase `bzijrulrqhnwycgmhcti` est volontairement
 > **en pause**. Aucune migration n'a été appliquée à distance, aucun seed n'a été lancé, aucune
-> fonction edge n'a été déployée. Les migrations `0012` à `0021` sont écrites et testées **localement
+> fonction edge n'a été déployée. Les migrations `0012` à `0022` sont écrites et testées **localement
 > seulement** (base PostgreSQL jetable, voir « Tests locaux »). Ce document liste ce qu'il faut
 > faire, dans l'ordre, le jour où tu réactives le projet.
 
@@ -34,6 +34,7 @@ préférence d'abord sur une branche Supabase ou un projet de test) :
 | 19  | **`0019_lead_status_email_validated.sql`**       | **nouveau, jamais appliqué** (après 0018, **seule** : valeur d’enum)       | non                        |
 | 20  | **`0020_partner_qr_preregistration.sql`**        | **nouveau, jamais appliqué** (après 0019, branche `feat/tecap-pro-qr-pwa`) | non                        |
 | 21  | **`0021_qr_admin_tools.sql`**                    | **nouveau, jamais appliqué** (après 0020, branche `feat/tecap-pro-qr-pwa`) | non                        |
+| 22  | **`0022_pro_v1_catalog.sql`**                    | **nouveau, jamais appliqué** (après 0021, branche `feat/tecap-pro-v1`)     | non                        |
 
 Avant de commencer : `select version from supabase_migrations.schema_migrations order by 1;`
 (si les migrations passent par la CLI) pour savoir où en est le projet, puis ne rejouer que ce
@@ -208,6 +209,33 @@ select public.admin_global_counter();
 -- demande de suppression d’une personne
 select public.admin_anonymize_preregistration('adresse@exemple.fr');
 ```
+
+### Ce que fait 0022 (TÉCAP PRO v1 : fiche, rôles, offres, intérêt)
+
+- **Fiche du lieu** : catégorie (`venue_category`), coordonnées (`latitude`/`longitude`, les deux
+  ou aucune), logo, téléphone, site (`http(s)` seulement), infos pratiques, et `entitlements`
+  (jsonb) **que rien ne lit** : réservé à de futures formules, modifiable par TÉCAP seulement,
+  comme `plan`. Aucun prix, aucun moteur de formule.
+- **Propriétaire ou équipe** : `venue_members.role` (`owner` par défaut, donc aucun changement pour
+  l'existant). Seul un propriétaire modifie la fiche ; l'équipe gère événements et offres.
+  `admin_set_member_role(lieu, utilisateur, rôle)` est réservée à l'admin.
+- **Événements et offres** : champ `events.info` ; type d'offre (`happy_hour`, `student`,
+  `free_entry`, `event`, `other`) et lien facultatif vers un événement **du même lieu**.
+- **« Ça m'intéresse » / « J'y vais »** : table `event_interest`, un seul état par utilisateur et
+  événement, écrite uniquement par `set_event_interest(événement, 'interested'|'going'|null)`
+  (événement publié, lieu publié, pas terminé). Un utilisateur ne lit que ses propres lignes.
+  `get_event_interest_summary(lieu)` donne des **totaux** aux membres du lieu et aux admins, sans
+  identité. Ce sont des indicateurs d'intérêt, jamais une preuve de présence.
+- **Choix de réutilisation** : pas de table `partner_accounts` (le rôle `partner` du profil et
+  `venue_members` suffisent), pas de `venue_photos` (`photo_paths` existe), `preinscriptions`
+  tient lieu de `preregistrations`. La lecture des fiches, événements et offres publiés reste
+  réservée aux utilisateurs connectés, comme avant.
+- **Limites** : pas de limitation de débit sur `set_event_interest` ; les écritures de photos et
+  de logo dans le bucket public restent permises à tout membre (seul un propriétaire peut les
+  rattacher à la fiche).
+
+**Après application** : `select * from public.get_event_interest_summary();` (rôle service : vide
+tant que personne n'a répondu).
 
 ## 2. Actions manuelles liées à 0012
 

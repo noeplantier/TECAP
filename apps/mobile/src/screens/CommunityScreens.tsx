@@ -23,6 +23,7 @@ import {
   useWaitlistStatus,
 } from '../hooks';
 import { ErrorState } from '../components/StateViews';
+import { ScreenHeader } from '../components/ui';
 import { PartnerVenueSection } from '../components/venue/PartnerVenueSection';
 import { categoryLabel } from '../lib/pro';
 import { venuePhotoUrl } from '../services';
@@ -124,32 +125,42 @@ export function VenueDetailScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
-      <Header eyebrow={isBackendEnabled ? 'FICHE LIEU' : 'FICHE LIEU · DÉMO'} />
-      <View style={styles.venueHero}>
-        {heroPhoto ? (
-          <Image
-            source={{ uri: heroPhoto }}
-            style={StyleSheet.absoluteFillObject}
-            testID='venue-hero-photo'
-          />
-        ) : null}
-        <View style={styles.venueShade} />
-        <Text style={styles.heroEyebrow}>
-          ✦ {city.toLocaleUpperCase('fr-FR')} · {type.toLocaleUpperCase('fr-FR')}
-        </Text>
-        <Text style={styles.heroTitle}>{venue}</Text>
-        <Text style={styles.heroMeta}>⌖ {city}</Text>
-      </View>
-      <View style={styles.attendanceCard}>
-        <Text style={styles.attendanceNumber}>{count}</Text>
-        <View style={styles.grow}>
-          <Text style={styles.name}>
-            personne{count > 1 ? 's' : ''} y {count > 1 ? 'sont' : 'est'}
+      <ScreenHeader
+        kicker={isBackendEnabled ? 'FICHE LIEU' : 'FICHE LIEU · DÉMO'}
+        title={sheet ? sheet.venue.name : ''}
+        onBack={() => (navigation.goBack ? navigation.goBack() : goToOutings(navigation))}
+      />
+      {/* A partner without a photo gets no empty frame: the header already says where we are. */}
+      {!sheet || heroPhoto ? (
+        <View style={styles.venueHero}>
+          {heroPhoto ? (
+            <Image
+              source={{ uri: heroPhoto }}
+              style={StyleSheet.absoluteFillObject}
+              testID='venue-hero-photo'
+            />
+          ) : null}
+          <View style={styles.venueShade} />
+          <Text style={styles.heroEyebrow}>
+            ✦ {city.toLocaleUpperCase('fr-FR')} · {type.toLocaleUpperCase('fr-FR')}
           </Text>
-          <Text style={styles.copy}>Statuts partagés volontairement ce soir</Text>
+          <Text style={styles.heroTitle}>{venue}</Text>
+          <Text style={styles.heroMeta}>⌖ {city}</Text>
         </View>
-        <Text style={styles.liveDot}>● CE SOIR</Text>
-      </View>
+      ) : null}
+      {/* A partner page is about the venue: "0 person there" is left out. */}
+      {!sheet || count > 0 ? (
+        <View style={styles.attendanceCard}>
+          <Text style={styles.attendanceNumber}>{count}</Text>
+          <View style={styles.grow}>
+            <Text style={styles.name}>
+              personne{count > 1 ? 's' : ''} y {count > 1 ? 'sont' : 'est'}
+            </Text>
+            <Text style={styles.copy}>Statuts partagés volontairement ce soir</Text>
+          </View>
+          <Text style={styles.liveDot}>● CE SOIR</Text>
+        </View>
+      ) : null}
       {sheet ? (
         <PartnerVenueSection sheet={sheet} />
       ) : (
@@ -206,7 +217,11 @@ export function VenueDetailScreen({
       )}
       <PrimaryButton
         label={
-          alreadyThere ? 'Tu y es déjà · modifier mon statut' : 'J’y vais · publier mon statut'
+          alreadyThere
+            ? 'Tu y es déjà · modifier mon statut'
+            : sheet
+              ? 'Je sors ici · publier mon statut'
+              : 'J’y vais · publier mon statut'
         }
         onPress={() => navigation.navigate('EveningStatus', { venue })}
       />

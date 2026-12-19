@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   FormField,
   Notice,
@@ -20,6 +20,9 @@ import { pickPhoto } from '../../lib/pickPhoto';
 import {
   CATEGORIES,
   categoryLabel,
+  directionsUrl,
+  nudgePosition,
+  parseCoordinates,
   validateVenue,
   VENUE_LIMITS,
   type VenueDraft,
@@ -220,7 +223,10 @@ function VenueForm({ venue }: { venue: PartnerVenue }) {
     website: draft.website.trim(),
     logoUrl: venue.logo_path ? venuePhotoUrl(venue.logo_path) : null,
     photoUrls: venue.photo_paths.map(venuePhotoUrl),
-    onMap: draft.latitude !== null && draft.longitude !== null,
+    position:
+      draft.latitude !== null && draft.longitude !== null
+        ? { latitude: draft.latitude, longitude: draft.longitude }
+        : null,
   };
 
   return (
@@ -407,7 +413,7 @@ function VenueForm({ venue }: { venue: PartnerVenue }) {
           {draft.latitude !== null
             ? 'Ton lieu a un repère sur la carte.'
             : 'Pas de repère : ton lieu n’apparaît pas encore sur la carte.'}{' '}
-          Place-le depuis ton établissement : c’est la position de l’appareil à cet instant.
+          Place-le depuis ton établissement (position de l’appareil), puis ajuste-le si besoin.
         </Text>
         {!readOnly ? (
           <>
@@ -430,6 +436,21 @@ function VenueForm({ venue }: { venue: PartnerVenue }) {
             ) : null}
           </>
         ) : null}
+        {!readOnly ? (
+          <PinAdjust
+            position={
+              draft.latitude !== null && draft.longitude !== null
+                ? { latitude: draft.latitude, longitude: draft.longitude }
+                : null
+            }
+            disabled={save.isPending}
+            onChange={(position) => {
+              setSaved(false);
+              setLocationNotice(null);
+              setDraft((current) => ({ ...current, ...position }));
+            }}
+          />
+        ) : null}
         {locationNotice ? <Notice kind={locationNotice.kind} text={locationNotice.text} /> : null}
       </View>
       {error ? <Notice kind='error' text={error} /> : null}
@@ -446,7 +467,91 @@ function VenueForm({ venue }: { venue: PartnerVenue }) {
   );
 }
 
+const STEP_METRES = 10;
+const MOVES = [
+  { label: '↑ Nord', north: STEP_METRES, east: 0 },
+  { label: '↓ Sud', north: -STEP_METRES, east: 0 },
+  { label: '← Ouest', north: 0, east: -STEP_METRES },
+  { label: '→ Est', north: 0, east: STEP_METRES },
+];
+
+/**
+ * Fine tuning of the pin without any geocoding service: nudge it by a few metres, paste the
+ * coordinates copied from a map application, and check the result on a public map.
+ */
+function PinAdjust({
+  position,
+  disabled,
+  onChange,
+}: {
+  position: { latitude: number; longitude: number } | null;
+  disabled: boolean;
+  onChange: (position: { latitude: number; longitude: number }) => void;
+}) {
+  const [text, setText] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const apply = () => {
+    const parsed = parseCoordinates(text);
+    setInvalid(!parsed);
+    if (!parsed) return;
+    setText('');
+    onChange(parsed);
+  };
+  return (
+    <View style={styles.adjust}>
+      {position ? (
+        <>
+          <Text style={proStyles.muted} testID='venue-coordinates'>
+            {position.latitude}, {position.longitude}
+          </Text>
+          <View style={styles.pills}>
+            {MOVES.map((move) => (
+              <Pill
+                key={move.label}
+                label={move.label}
+                selected={false}
+                disabled={disabled}
+                onPress={() => onChange(nudgePosition(position, move.north, move.east))}
+                testID={`venue-nudge-${move.north}-${move.east}`}
+              />
+            ))}
+          </View>
+          <Text style={proStyles.muted}>Chaque appui déplace le repère de {STEP_METRES} m.</Text>
+          <SecondaryButton
+            label='Vérifier sur la carte'
+            onPress={() =>
+              void Linking.openURL(directionsUrl(position.latitude, position.longitude))
+            }
+            testID='venue-check-map'
+          />
+        </>
+      ) : null}
+      <FormField
+        label='Ou colle des coordonnées'
+        value={text}
+        onChangeText={(value) => {
+          setText(value);
+          setInvalid(false);
+        }}
+        placeholder='48.5142, -2.7658'
+        error={invalid ? 'Attendu : latitude, longitude (deux nombres).' : null}
+        disabled={disabled}
+        testID='venue-coordinates-input'
+      />
+      {text.trim() ? (
+        <SecondaryButton
+          label='Utiliser ces coordonnées'
+          onPress={apply}
+          disabled={disabled}
+          testID='venue-coordinates-apply'
+        />
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  adjust: { gap: 10 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   logoRow: { flexDirection: 'row', alignItems: 'center' },
   logo: { width: 72, height: 72, borderRadius: radius.md },

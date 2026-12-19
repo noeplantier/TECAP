@@ -20,7 +20,10 @@ export function sheetDataFor(venue: PublicVenue): VenueSheetData {
     website: venue.website,
     logoUrl: venue.logo_path ? venuePhotoUrl(venue.logo_path) : null,
     photoUrls: venue.photo_paths.map(venuePhotoUrl),
-    onMap: venue.latitude !== null && venue.longitude !== null,
+    position:
+      venue.latitude !== null && venue.longitude !== null
+        ? { latitude: Number(venue.latitude), longitude: Number(venue.longitude) }
+        : null,
   };
 }
 
@@ -29,7 +32,7 @@ export function PartnerVenueSection({ sheet }: { sheet: VenueSheetContent }) {
   const eventNames = new Map(sheet.events.map((event) => [event.id, event.name]));
   return (
     <View style={styles.wrap} testID='partner-venue-section'>
-      <VenueSheet venue={sheetDataFor(sheet.venue)} showCover={false} />
+      <VenueSheet venue={sheetDataFor(sheet.venue)} showCover={false} showName={false} />
       <Text style={styles.section} accessibilityRole='header'>
         Prochains événements
       </Text>

@@ -1,7 +1,10 @@
 import {
   formatFrenchDate,
   parseClock,
+  directionsUrl,
   missingSheetParts,
+  nudgePosition,
+  parseCoordinates,
   parseEventDraft,
   parseFrenchDate,
   parseOfferDraft,
@@ -106,6 +109,33 @@ describe('offer form', () => {
       kind: 'happy_hour',
       eventId: null,
     });
+  });
+});
+
+describe('venue position', () => {
+  it('reads coordinates as a map application copies them, and refuses the rest', () => {
+    expect(parseCoordinates('48.5142, -2.7658')).toEqual({ latitude: 48.5142, longitude: -2.7658 });
+    expect(parseCoordinates(' 48.5142 -2.7658 ')).toEqual({
+      latitude: 48.5142,
+      longitude: -2.7658,
+    });
+    expect(parseCoordinates('12 rue du Port')).toBeNull();
+    expect(parseCoordinates('95, 2')).toBeNull();
+    expect(parseCoordinates('48.5, 200')).toBeNull();
+  });
+
+  it('moves a pin by metres', () => {
+    const start = { latitude: 48.5, longitude: -2.7 };
+    const moved = nudgePosition(start, 111.32, 0);
+    expect(moved.latitude).toBeCloseTo(48.501, 5);
+    expect(moved.longitude).toBe(-2.7);
+    expect(nudgePosition(start, 0, 10).longitude).toBeGreaterThan(-2.7);
+  });
+
+  it('links to a map centred on the pin', () => {
+    expect(directionsUrl(48.5, -2.7)).toBe(
+      'https://www.openstreetmap.org/?mlat=48.5&mlon=-2.7#map=18/48.5/-2.7',
+    );
   });
 });
 

@@ -2,14 +2,17 @@ import { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { demoPhotos, demoProfiles, demoVenues } from '../lib/demo';
-import { demoPois, SAINT_BRIEUC_CENTER, type TecapPoi } from '../lib/mapData';
+import { applyAgendaFilter, NO_FILTER } from '../lib/agenda';
+import { SAINT_BRIEUC_CENTER } from '../lib/mapData';
+import { formatClockText } from '../lib/pro';
 import { MapCanvas } from '../components/MapCanvas';
 import {
+  useAgenda,
   useDiscoverProfiles,
   useEvents,
+  useMapPois,
   useLaunchAreas,
   useOwnStatus,
-  usePointsOfInterest,
   useRemoveStatus,
 } from '../hooks';
 import { clockTime, statusTypeLabel } from '../lib/outings';
@@ -59,28 +62,12 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
   const activeArea =
     launchAreasQuery.data?.find((area) => area.name === city) ?? launchAreasQuery.data?.[0];
   const citySlug = activeArea?.slug ?? toCitySlug(city);
-  const poisQuery = usePointsOfInterest(citySlug);
-
-  const backendMarkers: TecapPoi[] = useMemo(
-    () =>
-      (poisQuery.data ?? []).map((poi) => ({
-        id: poi.id,
-        category: poi.category,
-        name: poi.name,
-        subtitle: poi.subtitle,
-        description: poi.description,
-        latitude: Number(poi.latitude),
-        longitude: Number(poi.longitude),
-        city,
-        citySlug: poi.city_slug,
-        participantCount: poi.participant_count,
-        accent: poi.accent,
-        icon: poi.icon,
-        isPremium: poi.is_premium,
-        startsAt: poi.starts_at ?? undefined,
-        action: poi.action,
-      })),
-    [city, poisQuery.data],
+  // The same points as the full map, partner venues included.
+  const { pois } = useMapPois(city);
+  const agenda = useAgenda(citySlug);
+  const tonight = useMemo(
+    () => applyAgendaFilter(agenda.data ?? [], { ...NO_FILTER, range: 'today' }),
+    [agenda.data],
   );
   const mapRegion = useMemo(
     () =>
@@ -135,7 +122,10 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
         emoji: '✦',
       }))
     : demoVenues;
-  const event = remoteEvents.data?.[0];
+  // Only TÉCAP's own events (no venue) are announced as such; partners have their section.
+  const event = (remoteEvents.data ?? []).find(
+    (item) => !item.venue_id && Date.parse(item.ends_at) > Date.now(),
+  );
   const mapCard = (
     <Card tone='pink' style={styles.mapCard}>
       <View style={styles.mapCardHeader}>
@@ -163,7 +153,7 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
         <MapCanvas
           height={246}
           initialRegion={mapRegion}
-          markers={isBackendEnabled ? backendMarkers : demoPois}
+          markers={pois}
           onMarkerPress={() => navigation.navigate('Map')}
         />
       ) : (
@@ -260,6 +250,39 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
         onPress={() => navigation.navigate('Agenda')}
         testID='open-agenda'
       />
+      {tonight.length ? (
+        <>
+          <SectionTitle
+            title='Ce soir chez nos partenaires'
+            action={{ label: 'Agenda', onPress: () => navigation.navigate('Agenda') }}
+          />
+          {tonight.slice(0, 3).map((item) => (
+            <Pressable
+              key={item.id}
+              style={styles.venue}
+              accessibilityRole='button'
+              testID={`tonight-${item.id}`}
+              onPress={() =>
+                navigation.navigate('VenueDetail', {
+                  venue: item.venueName,
+                  venueId: item.venueId,
+                })
+              }
+            >
+              <View style={styles.venueIcon}>
+                <Text style={styles.venueIconText}>✦</Text>
+              </View>
+              <View style={styles.venueCopy}>
+                <Text style={styles.venueName}>{item.name}</Text>
+                <Text style={styles.venueMeta}>
+                  {item.venueName} · {formatClockText(new Date(item.startsAt))}
+                </Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
       {mapCard}
       <SectionTitle
         eyebrow={`${peopleOutTonight.length} plan${peopleOutTonight.length > 1 ? 's' : ''} partagé${peopleOutTonight.length > 1 ? 's' : ''}`.toLocaleUpperCase(
@@ -315,64 +338,70 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
         label='♛ Tes likes réciproques'
         onPress={() => navigation.navigate('WhoLikedMe')}
       />
-      <SectionTitle
-        title='Les lieux du soir'
-        action={{ label: 'Tout voir', onPress: () => navigation.navigate('Map') }}
-      />
-      {venues.length ? (
-        venues.map((venue) => (
-          <Pressable
-            key={venue.name}
-            style={styles.venue}
-            onPress={() =>
-              navigation.navigate('VenueDetail', {
-                venue: venue.name,
-                count: venue.count,
-                kind: venue.type,
-              })
-            }
-          >
-            <View style={styles.venueIcon}>
-              <Text style={styles.venueIconText}>⌖</Text>
-            </View>
-            <View style={styles.venueCopy}>
-              <Text style={styles.venueName}>
-                {venue.name} {venue.emoji}
-              </Text>
-              <Text style={styles.venueMeta}>
-                {venue.count} personnes · {venue.type}
-              </Text>
-            </View>
-            <Text style={styles.chevron}>›</Text>
-          </Pressable>
-        ))
-      ) : (
-        <Text style={styles.peopleEmpty}>
-          Aucun lieu renseigné ce soir pour le moment. Ouvre la carte pour explorer la zone.
-        </Text>
-      )}
-      <Pressable
-        onPress={() => navigation.navigate('Night')}
-        accessibilityRole='button'
-        style={styles.event}
-      >
-        <Image source={{ uri: demoPhotos.night }} style={styles.eventImage} />
-        <View style={styles.eventShade} />
-        <View style={styles.eventCopy}>
-          <Text style={styles.eventEyebrow}>
-            {event ? 'ÉVÉNEMENT TÉCAP' : 'ÉVÉNEMENT À CONFIRMER'}
-          </Text>
-          <Text style={styles.eventTitle}>On se capte IRL.</Text>
-          <Text style={styles.eventMeta}>
-            {event
-              ? `${new Date(event.starts_at).toLocaleDateString('fr-FR')} · ${event.venue} · ${event.city}`
-              : 'Aucune date ni aucun lieu confirmés'}
-          </Text>
-        </View>
-        <View style={styles.eventCta}>
-          <Text style={styles.eventCtaText}>Découvrir</Text>
-        </View>
-      </Pressable>
+      {venues.length || !tonight.length ? (
+        <>
+          <SectionTitle
+            title='Les lieux du soir'
+            action={{ label: 'Tout voir', onPress: () => navigation.navigate('Map') }}
+          />
+          {venues.length ? (
+            venues.map((venue) => (
+              <Pressable
+                key={venue.name}
+                style={styles.venue}
+                onPress={() =>
+                  navigation.navigate('VenueDetail', {
+                    venue: venue.name,
+                    count: venue.count,
+                    kind: venue.type,
+                  })
+                }
+              >
+                <View style={styles.venueIcon}>
+                  <Text style={styles.venueIconText}>⌖</Text>
+                </View>
+                <View style={styles.venueCopy}>
+                  <Text style={styles.venueName}>
+                    {venue.name} {venue.emoji}
+                  </Text>
+                  <Text style={styles.venueMeta}>
+                    {venue.count} personnes · {venue.type}
+                  </Text>
+                </View>
+                <Text style={styles.chevron}>›</Text>
+              </Pressable>
+            ))
+          ) : (
+            <Text style={styles.peopleEmpty}>
+              Aucun lieu renseigné ce soir pour le moment. Ouvre la carte pour explorer la zone.
+            </Text>
+          )}
+        </>
+      ) : null}
+      {!isBackendEnabled || event ? (
+        <Pressable
+          onPress={() => navigation.navigate('Night')}
+          accessibilityRole='button'
+          style={styles.event}
+        >
+          <Image source={{ uri: demoPhotos.night }} style={styles.eventImage} />
+          <View style={styles.eventShade} />
+          <View style={styles.eventCopy}>
+            <Text style={styles.eventEyebrow}>
+              {event ? 'ÉVÉNEMENT TÉCAP' : 'ÉVÉNEMENT À CONFIRMER'}
+            </Text>
+            <Text style={styles.eventTitle}>On se capte IRL.</Text>
+            <Text style={styles.eventMeta}>
+              {event
+                ? `${new Date(event.starts_at).toLocaleDateString('fr-FR')} · ${event.venue} · ${event.city}`
+                : 'Aucune date ni aucun lieu confirmés'}
+            </Text>
+          </View>
+          <View style={styles.eventCta}>
+            <Text style={styles.eventCtaText}>Découvrir</Text>
+          </View>
+        </Pressable>
+      ) : null}
       <Text style={styles.note}>
         Les lieux sont partagés volontairement. Aucune localisation individuelle n’est affichée.
       </Text>

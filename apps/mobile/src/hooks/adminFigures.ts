@@ -1,3 +1,4 @@
+import type { MemberRole } from '@tecap/supabase-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isBackendEnabled } from '../lib/runtime';
 import {
@@ -9,6 +10,10 @@ import {
   fetchVenueRanking,
   updateAdminVenue,
   type AdminVenueInput,
+  addVenueTeamMember,
+  fetchVenueTeam,
+  removeVenueTeamMember,
+  setVenueTeamRole,
 } from '../services';
 import { queryKeys } from './queryKeys';
 
@@ -64,4 +69,33 @@ export function useAnonymizePreregistration() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.globalCounter });
     },
   });
+}
+
+export const useVenueTeam = (venueId: string) =>
+  useQuery({
+    queryKey: queryKeys.venueTeam(venueId),
+    queryFn: () => fetchVenueTeam(venueId),
+    enabled: isBackendEnabled,
+  });
+
+/** Add, change or remove a team member, then re-read the team: the server decides. */
+export function useVenueTeamActions(venueId: string) {
+  const queryClient = useQueryClient();
+  const onSettled = () => queryClient.invalidateQueries({ queryKey: queryKeys.venueTeam(venueId) });
+  return {
+    add: useMutation({
+      mutationFn: ({ email, role }: { email: string; role: MemberRole }) =>
+        addVenueTeamMember(venueId, email, role),
+      onSettled,
+    }),
+    setRole: useMutation({
+      mutationFn: ({ userId, role }: { userId: string; role: MemberRole }) =>
+        setVenueTeamRole(venueId, userId, role),
+      onSettled,
+    }),
+    remove: useMutation({
+      mutationFn: (userId: string) => removeVenueTeamMember(venueId, userId),
+      onSettled,
+    }),
+  };
 }

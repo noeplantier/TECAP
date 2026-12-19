@@ -1,6 +1,6 @@
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Badge, Card } from '../ui';
-import { isHttpUrl } from '../../lib/pro';
+import { directionsUrl, isHttpUrl } from '../../lib/pro';
 import { colors, radius, spacing, typography } from '../../theme';
 
 export type VenueSheetData = {
@@ -15,8 +15,8 @@ export type VenueSheetData = {
   website: string;
   logoUrl: string | null;
   photoUrls: string[];
-  /** True when the venue has a position on the map. */
-  onMap: boolean;
+  /** Where the venue placed its pin, or null. A venue is a public place. */
+  position: { latitude: number; longitude: number } | null;
 };
 
 /**
@@ -27,11 +27,14 @@ export function VenueSheet({
   venue,
   testID = 'venue-sheet',
   showCover = true,
+  showName = true,
 }: {
   venue: VenueSheetData;
   testID?: string;
   /** False when the page already shows the first photo as its hero. */
   showCover?: boolean;
+  /** False when the page header already says the name. */
+  showName?: boolean;
 }) {
   const photos = venue.photoUrls;
   return (
@@ -55,38 +58,21 @@ export function VenueSheet({
           />
         ) : null}
         <View style={styles.headCopy}>
-          <Text style={styles.name} accessibilityRole='header'>
-            {venue.name || 'Nom du lieu'}
-          </Text>
+          {showName ? (
+            <Text style={styles.name} accessibilityRole='header'>
+              {venue.name || 'Nom du lieu'}
+            </Text>
+          ) : null}
           {venue.categoryLabel ? <Badge label={venue.categoryLabel} tone='gold' /> : null}
         </View>
       </View>
       {venue.vibe ? <Text style={styles.vibe}>{venue.vibe}</Text> : null}
       {venue.description ? <Text style={styles.body}>{venue.description}</Text> : null}
       <Line label='Adresse' value={venue.address} />
-      {venue.onMap ? <Text style={styles.muted}>Repéré sur la carte TÉCAP.</Text> : null}
       <Line label='Horaires' value={venue.hours} />
       <Line label='Infos pratiques' value={venue.practicalInfo} />
-      {venue.phone ? (
-        <Pressable
-          onPress={() => void Linking.openURL(`tel:${venue.phone.replace(/[^\d+]/g, '')}`)}
-          accessibilityRole='link'
-          accessibilityLabel={`Appeler ${venue.phone}`}
-          style={styles.link}
-        >
-          <Text style={styles.linkText}>{venue.phone}</Text>
-        </Pressable>
-      ) : null}
-      {venue.website && isHttpUrl(venue.website) ? (
-        <Pressable
-          onPress={() => void Linking.openURL(venue.website)}
-          accessibilityRole='link'
-          accessibilityLabel='Ouvrir le site'
-          style={styles.link}
-        >
-          <Text style={styles.linkText}>{venue.website}</Text>
-        </Pressable>
-      ) : null}
+      <Line label='Téléphone' value={venue.phone} />
+      <Actions venue={venue} />
       {photos.length > (showCover ? 1 : 0) ? (
         <View style={styles.thumbs}>
           {photos.slice(showCover ? 1 : 0).map((uri) => (
@@ -95,6 +81,43 @@ export function VenueSheet({
         </View>
       ) : null}
     </Card>
+  );
+}
+
+/** The three things someone does with a venue: call it, open its site, go there. */
+function Actions({ venue }: { venue: VenueSheetData }) {
+  const phone = venue.phone.replace(/[^\d+]/g, '');
+  const site = venue.website && isHttpUrl(venue.website) ? venue.website : null;
+  const position = venue.position;
+  if (!phone && !site && !position) return null;
+  return (
+    <View style={styles.actions}>
+      {position ? (
+        <Action
+          label='Itinéraire'
+          hint='Voir le lieu sur une carte'
+          url={directionsUrl(position.latitude, position.longitude)}
+        />
+      ) : null}
+      {phone ? (
+        <Action label='Appeler' hint={`Appeler ${venue.phone}`} url={`tel:${phone}`} />
+      ) : null}
+      {site ? <Action label='Site' hint='Ouvrir le site' url={site} /> : null}
+    </View>
+  );
+}
+
+function Action({ label, hint, url }: { label: string; hint: string; url: string }) {
+  return (
+    <Pressable
+      onPress={() => void Linking.openURL(url)}
+      accessibilityRole='link'
+      accessibilityLabel={hint}
+      style={styles.action}
+      testID={`venue-action-${label}`}
+    >
+      <Text style={styles.actionText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -116,10 +139,19 @@ const styles = StyleSheet.create({
   name: { ...typography.title, color: colors.text },
   vibe: { ...typography.bodySmall, color: colors.gold },
   body: { ...typography.body, color: colors.mutedStrong },
-  muted: { ...typography.caption, color: colors.muted },
   label: { ...typography.eyebrow, color: colors.gold },
-  link: { minHeight: 44, justifyContent: 'center' },
-  linkText: { ...typography.body, color: colors.pinkLight, textDecorationLine: 'underline' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  action: {
+    flexGrow: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.pink,
+  },
+  actionText: { ...typography.body, color: colors.text, fontWeight: '800' },
   thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   thumb: { width: 72, height: 72, borderRadius: radius.sm },
 });

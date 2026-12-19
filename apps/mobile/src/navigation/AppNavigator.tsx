@@ -173,6 +173,8 @@ const linking: LinkingOptions<RootParamList> = {
             screens: {
               OutingsHome: '',
               Map: 'map',
+              Agenda: 'agenda',
+              VenueDetail: 'venue',
               EveningStatus: 'evening-status',
               Night: 'night',
               Pass: 'pass',

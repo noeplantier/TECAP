@@ -37,7 +37,11 @@ export function AgendaEventCard({
           ) : (
             <Text style={styles.venue}>{event.venueName}</Text>
           )}
-          {label ? <Badge label={label} tone='gold' /> : null}
+          {label ? (
+            <View>
+              <Badge label={label} tone='gold' />
+            </View>
+          ) : null}
         </View>
       ) : null}
       {event.description ? <Text style={styles.body}>{event.description}</Text> : null}
@@ -50,8 +54,13 @@ export function AgendaEventCard({
 const styles = StyleSheet.create({
   when: { ...typography.eyebrow, color: colors.gold },
   name: { ...typography.title, color: colors.text },
-  venueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  venueLink: { minHeight: 44, justifyContent: 'center' },
+  venueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  venueLink: { minHeight: 44, justifyContent: 'center', flexShrink: 1 },
   venue: { ...typography.body, color: colors.pinkLight },
   body: { ...typography.body, color: colors.mutedStrong },
   info: { ...typography.bodySmall, color: colors.muted },

@@ -276,3 +276,36 @@ export function missingSheetParts(venue: {
   if (!venue.logo_path) lines.push('Ajoute ton logo.');
   return lines;
 }
+
+/** A public map page centred on a venue's pin. */
+export function directionsUrl(latitude: number, longitude: number): string {
+  return `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=18/${latitude}/${longitude}`;
+}
+
+/**
+ * "48.5142, -2.7658" (as a map application copies it) → a position, or null when the text is not
+ * two numbers inside the range of the globe.
+ */
+export function parseCoordinates(text: string): { latitude: number; longitude: number } | null {
+  const match = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(text);
+  if (!match) return null;
+  const latitude = Math.round(Number(match[1]) * 1e6) / 1e6;
+  const longitude = Math.round(Number(match[2]) * 1e6) / 1e6;
+  return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
+}
+
+/** Moves a pin by a few metres: north and east are positive. */
+export function nudgePosition(
+  position: { latitude: number; longitude: number },
+  north: number,
+  east: number,
+): { latitude: number; longitude: number } {
+  const metresPerDegree = 111_320;
+  const latitude = position.latitude + north / metresPerDegree;
+  const longitude =
+    position.longitude + east / (metresPerDegree * Math.cos((position.latitude * Math.PI) / 180));
+  return {
+    latitude: Math.round(latitude * 1e6) / 1e6,
+    longitude: Math.round(longitude * 1e6) / 1e6,
+  };
+}

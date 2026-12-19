@@ -10,7 +10,7 @@ import {
 import { isBackendEnabled } from '../lib/runtime';
 import { useAppStore } from '../state/useAppStore';
 import type { PointOfInterest } from '../services';
-import type { PublicVenue } from '../services';
+import { venuePhotoUrl, type PublicVenue } from '../services';
 import { useLaunchAreas, useHotspots, usePointsOfInterest } from './queries';
 import { usePublishedVenues } from './venues';
 
@@ -61,6 +61,8 @@ export function venueToPoi(venue: PublicVenue, city: string): TecapPoi | null {
     accent: 'gold',
     icon: '✦',
     action: 'outings',
+    // Its own photo or none: never a stock picture that would pass for the real place.
+    photoUrl: venue.photo_paths[0] ? venuePhotoUrl(venue.photo_paths[0]) : undefined,
   };
 }
 

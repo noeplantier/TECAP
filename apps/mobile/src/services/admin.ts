@@ -1,4 +1,4 @@
-import type { VenuePlan } from '@tecap/supabase-types';
+import type { MemberRole, VenuePlan } from '@tecap/supabase-types';
 import type { Figures } from '../lib/figures';
 import { db } from './client';
 
@@ -208,4 +208,60 @@ export async function anonymizePreregistration(email: string): Promise<boolean> 
   });
   if (error) throw error;
   return data === true;
+}
+
+export type VenueTeamMember = {
+  userId: string;
+  firstName: string;
+  email: string;
+  role: MemberRole;
+};
+
+export type AddMemberResult = 'added' | 'already_member' | 'unknown_account';
+
+/** A venue's team. Admin only: the server refuses everyone else. */
+export async function fetchVenueTeam(venueId: string): Promise<VenueTeamMember[]> {
+  const { data, error } = await db().rpc('admin_venue_members', { p_venue: venueId });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    userId: row.user_id,
+    firstName: row.first_name,
+    email: row.email,
+    role: row.role,
+  }));
+}
+
+export async function addVenueTeamMember(
+  venueId: string,
+  email: string,
+  role: MemberRole,
+): Promise<AddMemberResult> {
+  const { data, error } = await db().rpc('admin_add_venue_member_by_email', {
+    p_venue: venueId,
+    p_email: email.trim(),
+    p_role: role,
+  });
+  if (error) throw error;
+  return data as AddMemberResult;
+}
+
+export async function setVenueTeamRole(
+  venueId: string,
+  userId: string,
+  role: MemberRole,
+): Promise<void> {
+  const { error } = await db().rpc('admin_set_member_role', {
+    p_venue: venueId,
+    p_user: userId,
+    p_role: role,
+  });
+  if (error) throw error;
+}
+
+export async function removeVenueTeamMember(venueId: string, userId: string): Promise<void> {
+  const { error } = await db().rpc('admin_remove_venue_member', {
+    p_venue: venueId,
+    p_user: userId,
+  });
+  if (error) throw error;
 }

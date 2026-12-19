@@ -153,3 +153,44 @@ export function nextInterest(
 ): EventInterestKind | null {
   return current === pressed ? null : pressed;
 }
+
+/** "Ce soir", "Demain", or the date, for the heading of a day of events. */
+export function dayLabel(key: string, now: Date = new Date()): string {
+  if (key === dayKey(now)) return 'Ce soir';
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  if (key === dayKey(tomorrow)) return 'Demain';
+  const [year, month, day] = key.split('-').map(Number);
+  const label = new Date(year!, month! - 1, day!).toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  return label.charAt(0).toLocaleUpperCase('fr-FR') + label.slice(1);
+}
+
+/** Events already sorted by start, gathered under the day they begin. */
+export function groupByDay(
+  events: readonly AgendaEvent[],
+): { key: string; events: AgendaEvent[] }[] {
+  const groups: { key: string; events: AgendaEvent[] }[] = [];
+  for (const event of events) {
+    const key = dayKey(new Date(event.startsAt));
+    const last = groups[groups.length - 1];
+    if (last?.key === key) last.events.push(event);
+    else groups.push({ key, events: [event] });
+  }
+  return groups;
+}
+
+/** The venues with at least one event in a date range, with the soonest of them. */
+export function venuesInRange(
+  events: readonly AgendaEvent[],
+  range: DateRange,
+  now: Date = new Date(),
+): Map<string, AgendaEvent> {
+  const found = new Map<string, AgendaEvent>();
+  for (const event of applyAgendaFilter(events, { ...NO_FILTER, range }, now)) {
+    if (!found.has(event.venueId)) found.set(event.venueId, event);
+  }
+  return found;
+}

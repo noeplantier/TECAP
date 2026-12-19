@@ -1,6 +1,9 @@
 import {
   applyAgendaFilter,
   dayKey,
+  dayLabel,
+  groupByDay,
+  venuesInRange,
   eventDays,
   monthGrid,
   nextInterest,
@@ -102,6 +105,41 @@ describe('calendar grid', () => {
   it('does not add an empty last week', () => {
     // February 2027 starts on a Monday and has 28 days: exactly four weeks.
     expect(monthGrid(2027, 1)).toHaveLength(4);
+  });
+});
+
+describe('days of the list', () => {
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour);
+
+  it('names tonight and tomorrow, and dates the others', () => {
+    expect(dayLabel('2026-12-09', now)).toBe('Ce soir');
+    expect(dayLabel('2026-12-10', now)).toBe('Demain');
+    expect(dayLabel('2026-12-18', now)).toContain('18');
+  });
+
+  it('gathers the events under the day they begin', () => {
+    const groups = groupByDay([
+      event('a', at(9, 19)),
+      event('b', at(9, 22)),
+      event('c', at(10, 21)),
+    ]);
+    expect(groups.map((group) => [group.key, group.events.map((e) => e.id)])).toEqual([
+      ['2026-12-09', ['a', 'b']],
+      ['2026-12-10', ['c']],
+    ]);
+  });
+
+  it('gives each venue with an event in the range its soonest one', () => {
+    const found = venuesInRange(
+      [
+        event('later', at(9, 23)),
+        event('first', at(9, 20)),
+        event('other', at(20, 20), { venueId: 'v2' }),
+      ],
+      'today',
+      now,
+    );
+    expect([...found.entries()].map(([venue, e]) => [venue, e.id])).toEqual([['v1', 'first']]);
   });
 });
 

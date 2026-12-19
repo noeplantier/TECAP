@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { PartnerVenueSection } from '../src/components/venue/PartnerVenueSection';
 import { EventInterestButtons } from '../src/components/venue/EventInterestButtons';
 import { venueToPoi } from '../src/hooks/useMapPois';
-import { dayKey, type AgendaEvent } from '../src/lib/agenda';
+import { dayKey, dayLabel, type AgendaEvent } from '../src/lib/agenda';
 import { AgendaScreen } from '../src/screens/AgendaScreen';
 
 let mockBackend = true;
@@ -159,6 +159,7 @@ describe('agenda', () => {
     mock.fetchAgenda.mockResolvedValue([agendaEvent('a', soon), agendaEvent('b', later)]);
     renderWith(<AgendaScreen navigation={navigation} />);
     await screen.findByText('Soirée a');
+    fireEvent.press(screen.getByTestId('agenda-view-calendar'));
     const today = dayKey(new Date(soon));
     if (!screen.queryByTestId(`calendar-day-${today}`))
       fireEvent.press(screen.getByTestId('calendar-prev'));
@@ -178,6 +179,30 @@ describe('agenda', () => {
     expect(screen.getByTestId('agenda-none')).toBeTruthy();
     fireEvent.press(screen.getByTestId('agenda-reset'));
     expect(screen.getByText('Soirée a')).toBeTruthy();
+  });
+
+  it('groups the list by day, and shows the user’s own choices on request', async () => {
+    mock.fetchMyEventInterest.mockResolvedValue({ b: 'going' });
+    mock.fetchAgenda.mockResolvedValue([
+      agendaEvent('a', soon),
+      agendaEvent('b', soon + 5 * 24 * 3600 * 1000),
+    ]);
+    renderWith(<AgendaScreen navigation={navigation} />);
+    await screen.findByText('Soirée a');
+    expect(screen.getByText(dayLabel(dayKey(new Date(soon))))).toBeTruthy();
+    fireEvent.press(await screen.findByTestId('agenda-mine'));
+    expect(screen.queryByText('Soirée a')).toBeNull();
+    expect(screen.getByText('Soirée b')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('agenda-mine'));
+    expect(screen.getByText('Soirée a')).toBeTruthy();
+  });
+
+  it('offers no own-choices filter before there is any', async () => {
+    mock.fetchAgenda.mockResolvedValue([agendaEvent('a', soon)]);
+    renderWith(<AgendaScreen navigation={navigation} />);
+    await screen.findByText('Soirée a');
+    expect(screen.queryByTestId('agenda-mine')).toBeNull();
+    expect(screen.queryByTestId('event-calendar')).toBeNull();
   });
 
   it('opens the venue sheet by id from an event', async () => {
@@ -252,6 +277,9 @@ describe('partner venue for users', () => {
     const sheet = screen.getByTestId('venue-sheet');
     expect(within(sheet).getByText('Terrasse chauffée')).toBeTruthy();
     expect(within(sheet).getByText('02 96 00 00 00')).toBeTruthy();
+    expect(within(sheet).getByTestId('venue-action-Itinéraire')).toBeTruthy();
+    expect(within(sheet).getByTestId('venue-action-Appeler')).toBeTruthy();
+    expect(within(sheet).getByTestId('venue-action-Site')).toBeTruthy();
     expect(screen.getByTestId('interest-going-e1')).toBeTruthy();
     expect(screen.getByText('Offre événement')).toBeTruthy();
     expect(screen.getByText('Pour : Soirée e1')).toBeTruthy();

@@ -48,4 +48,5 @@ export const queryKeys = {
     ['admin-venue-ranking', from ?? 'all', city ?? 'all'] as const,
   myVenueStats: (from: string | undefined) => ['my-venue-stats', from ?? 'all'] as const,
   adminVenueRecords: ['admin-venue-records'] as const,
+  venueTeam: (venueId: string) => ['admin-venue-team', venueId] as const,
 };

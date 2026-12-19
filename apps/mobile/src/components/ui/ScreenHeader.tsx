@@ -31,9 +31,11 @@ export function ScreenHeader({
         </View>
         <View style={styles.side} />
       </View>
-      <Text style={styles.title} accessibilityRole='header'>
-        {title}
-      </Text>
+      {title ? (
+        <Text style={styles.title} accessibilityRole='header'>
+          {title}
+        </Text>
+      ) : null}
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
   );

@@ -9,7 +9,12 @@ import {
 } from '../../components/pro/ProParts';
 import { EmptyState, ErrorState, LoadingState } from '../../components/StateViews';
 import { ToggleRow } from '../../components/ui';
-import { useDeleteVenueEvent, useSaveVenueEvent, useVenueEvents } from '../../hooks';
+import {
+  useDeleteVenueEvent,
+  useEventInterest,
+  useSaveVenueEvent,
+  useVenueEvents,
+} from '../../hooks';
 import {
   formatClockText,
   formatEventWhen,
@@ -27,6 +32,7 @@ const EMPTY: EventDraft = {
   date: '',
   start: '21:00',
   end: '02:00',
+  info: '',
   published: true,
 };
 
@@ -39,6 +45,7 @@ function draftFrom(event: VenueEvent): EventDraft {
     date: formatFrenchDate(start),
     start: formatClockText(start),
     end: formatClockText(end),
+    info: event.info,
     published: event.is_published,
   };
 }
@@ -59,6 +66,8 @@ function Events({ venueId }: { venueId: string }) {
   const events = useVenueEvents(venueId);
   const save = useSaveVenueEvent(venueId);
   const remove = useDeleteVenueEvent(venueId);
+  const interest = useEventInterest(venueId);
+  const totals = new Map((interest.data ?? []).map((row) => [row.eventId, row]));
   const [editing, setEditing] = useState<{ id?: string; draft: EventDraft } | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +86,7 @@ function Events({ venueId }: { venueId: string }) {
         id: editing.id,
         name: parsed.name,
         description: parsed.description,
+        info: parsed.info,
         startsAt: parsed.startsAt,
         endsAt: parsed.endsAt,
         published: editing.draft.published,
@@ -130,6 +140,15 @@ function Events({ venueId }: { venueId: string }) {
           onChangeText={setField('description')}
           multiline
           maxLength={VENUE_LIMITS.eventDescription}
+          disabled={save.isPending}
+        />
+        <FormField
+          label='Infos pratiques'
+          value={editing.draft.info}
+          onChangeText={setField('info')}
+          multiline
+          maxLength={VENUE_LIMITS.eventInfo}
+          placeholder='Ex. Entrée libre, DJ set dès 22h, vestiaire sur place'
           disabled={save.isPending}
         />
         <FormField
@@ -225,6 +244,13 @@ function Events({ venueId }: { venueId: string }) {
             <Text style={[proStyles.tag, !event.is_published && proStyles.tagOff]}>
               {event.is_published ? 'Publié' : 'Brouillon'}
             </Text>
+            {event.is_published ? (
+              <Text style={proStyles.muted} testID={`event-interest-${event.id}`}>
+                {interest.isError
+                  ? 'Compteurs indisponibles pour le moment.'
+                  : `${totals.get(event.id)?.interested ?? 0} intéressé(s) · ${totals.get(event.id)?.going ?? 0} y vont`}
+              </Text>
+            ) : null}
             <View style={styles.actions}>
               <View style={styles.action}>
                 <SecondaryButton

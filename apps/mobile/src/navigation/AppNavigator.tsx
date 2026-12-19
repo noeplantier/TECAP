@@ -33,6 +33,7 @@ import { ProEventsScreen } from '../screens/pro/ProEventsScreen';
 import { ProHomeScreen } from '../screens/pro/ProHomeScreen';
 import { ProOffersScreen } from '../screens/pro/ProOffersScreen';
 import { ProVenueScreen } from '../screens/pro/ProVenueScreen';
+import { AgendaScreen } from '../screens/AgendaScreen';
 import { VenueDetailScreen, ZoneWaitlistScreen } from '../screens/CommunityScreens';
 import { AdminDashboardScreen } from '../screens/AdminDashboardScreen';
 import { AdminPrivacyScreen } from '../screens/AdminPrivacyScreen';
@@ -89,7 +90,8 @@ type OutingsParamList = {
   EveningStatus: { venue?: string } | undefined;
   Night: undefined;
   Pass: undefined;
-  VenueDetail: { venue?: string; count?: number; kind?: string } | undefined;
+  VenueDetail: { venue?: string; venueId?: string; count?: number; kind?: string } | undefined;
+  Agenda: undefined;
   WhoLikedMe: undefined;
 };
 type MessagesParamList = {
@@ -171,6 +173,8 @@ const linking: LinkingOptions<RootParamList> = {
             screens: {
               OutingsHome: '',
               Map: 'map',
+              Agenda: 'agenda',
+              VenueDetail: 'venue',
               EveningStatus: 'evening-status',
               Night: 'night',
               Pass: 'pass',
@@ -251,6 +255,7 @@ function OutingsStackScreen() {
       <OutingsStack.Screen name='Night' component={NightScreen} />
       <OutingsStack.Screen name='Pass' component={PassScreen} />
       <OutingsStack.Screen name='VenueDetail' component={VenueDetailScreen} />
+      <OutingsStack.Screen name='Agenda' component={AgendaScreen} />
       <OutingsStack.Screen name='WhoLikedMe' component={LikesScreen} />
     </OutingsStack.Navigator>
   );

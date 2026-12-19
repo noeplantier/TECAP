@@ -14,3 +14,4 @@ export * from './partner';
 export * from './preregistration';
 export * from './qrAdmin';
 export * from './adminFigures';
+export * from './venues';

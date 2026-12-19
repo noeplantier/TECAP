@@ -53,9 +53,11 @@ export function MapCanvas({ initialRegion, markers, onMarkerPress, height = 360 
               ]}
             >
               <Text style={styles.markerIcon}>{categoryIcon[marker.category]}</Text>
-              <View style={styles.countBadge}>
-                <Text style={styles.countText}>{marker.participantCount}</Text>
-              </View>
+              {marker.participantCount > 0 ? (
+                <View style={styles.countBadge}>
+                  <Text style={styles.countText}>{marker.participantCount}</Text>
+                </View>
+              ) : null}
             </Pressable>
           </Marker>
         ))}

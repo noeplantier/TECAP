@@ -207,7 +207,7 @@ export function MapCanvas({ initialRegion, markers, onMarkerPress, height = 360 
     markers.forEach((marker) => {
       const icon = L.divIcon({
         className: 'tecap-leaflet-marker',
-        html: `<span class="tecap-marker-shell ${categoryClass[marker.accent]}">${categoryIcon[marker.category]}<b class="tecap-marker-count">${marker.participantCount}</b></span>`,
+        html: `<span class="tecap-marker-shell ${categoryClass[marker.accent]}">${categoryIcon[marker.category]}${marker.participantCount > 0 ? `<b class="tecap-marker-count">${marker.participantCount}</b>` : ''}</span>`,
         iconSize: [46, 46],
         iconAnchor: [23, 23],
       });

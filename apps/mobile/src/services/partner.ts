@@ -1,4 +1,4 @@
-import type { Tables, VenuePlan } from '@tecap/supabase-types';
+import type { MemberRole, OfferKind, Tables, VenuePlan } from '@tecap/supabase-types';
 import { db, requireUserId } from './client';
 import { PhotoUploadError } from './photos';
 import { VENUE_LIMITS, type VenueDraft } from '../lib/pro';
@@ -14,17 +14,19 @@ const VENUE_PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 export type Venue = Tables<'venues'>;
 export type VenueEvent = Tables<'events'>;
 export type VenueOffer = Tables<'offers'>;
+/** The venue, with the caller's role in it (absent means owner: staff is the restricted case). */
+export type PartnerVenue = Venue & { member_role?: MemberRole };
 
 export function venuePhotoUrl(path: string): string {
   return db().storage.from(VENUE_PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
 /** The venue the signed-in partner belongs to, or null (a regular user has none). */
-export async function fetchMyVenue(): Promise<Venue | null> {
+export async function fetchMyVenue(): Promise<PartnerVenue | null> {
   const userId = await requireUserId();
   const { data: membership, error: memberError } = await db()
     .from('venue_members')
-    .select('venue_id')
+    .select('venue_id, role')
     .eq('user_id', userId)
     .limit(1)
     .maybeSingle();
@@ -36,7 +38,7 @@ export async function fetchMyVenue(): Promise<Venue | null> {
     .eq('id', membership.venue_id)
     .maybeSingle();
   if (error) throw error;
-  return data ?? null;
+  return data ? { ...data, member_role: membership.role } : null;
 }
 
 export async function updateVenue(venueId: string, draft: VenueDraft): Promise<Venue> {
@@ -48,6 +50,12 @@ export async function updateVenue(venueId: string, draft: VenueDraft): Promise<V
       address: draft.address.trim(),
       hours: draft.hours.trim(),
       vibe: draft.vibe.trim(),
+      category: draft.category,
+      phone: draft.phone.trim(),
+      website: draft.website.trim(),
+      practical_info: draft.practicalInfo.trim(),
+      latitude: draft.latitude,
+      longitude: draft.longitude,
     })
     .eq('id', venueId)
     .select('*')
@@ -96,6 +104,74 @@ export async function addVenuePhoto(
   return data;
 }
 
+async function uploadVenueImage(
+  venueId: string,
+  prefix: string,
+  input: { uri: string; mimeType?: string | null },
+): Promise<string> {
+  const response = await fetch(input.uri);
+  if (!response.ok) throw new PhotoUploadError('Cette image n’a pas pu être ouverte.');
+  const blob = await response.blob();
+  if (blob.size > MAX_VENUE_PHOTO_BYTES)
+    throw new PhotoUploadError('Choisis une image de moins de 5 Mo.');
+  const contentType = (input.mimeType ?? blob.type ?? 'image/jpeg').toLowerCase();
+  if (!VENUE_PHOTO_TYPES.has(contentType))
+    throw new PhotoUploadError('Formats acceptés : JPG, PNG ou WebP.');
+  const extension =
+    contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${venueId}/${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${extension}`;
+  const { error } = await db()
+    .storage.from(VENUE_PHOTO_BUCKET)
+    .upload(path, blob, { cacheControl: '3600', contentType, upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+/** Replaces the logo. The previous file is removed only once the venue points at the new one. */
+export async function setVenueLogo(
+  venue: Pick<Venue, 'id' | 'logo_path'>,
+  input: { uri: string; mimeType?: string | null },
+): Promise<Venue> {
+  const path = await uploadVenueImage(venue.id, 'logo', input);
+  const { data, error } = await db()
+    .from('venues')
+    .update({ logo_path: path })
+    .eq('id', venue.id)
+    .select('*')
+    .single();
+  if (error) {
+    await db()
+      .storage.from(VENUE_PHOTO_BUCKET)
+      .remove([path])
+      .catch(() => undefined);
+    throw error;
+  }
+  if (venue.logo_path) {
+    await db()
+      .storage.from(VENUE_PHOTO_BUCKET)
+      .remove([venue.logo_path])
+      .catch(() => undefined);
+  }
+  return data;
+}
+
+export async function removeVenueLogo(venue: Pick<Venue, 'id' | 'logo_path'>): Promise<Venue> {
+  const { data, error } = await db()
+    .from('venues')
+    .update({ logo_path: null })
+    .eq('id', venue.id)
+    .select('*')
+    .single();
+  if (error) throw error;
+  if (venue.logo_path) {
+    await db()
+      .storage.from(VENUE_PHOTO_BUCKET)
+      .remove([venue.logo_path])
+      .catch(() => undefined);
+  }
+  return data;
+}
+
 export async function removeVenuePhoto(
   venue: Pick<Venue, 'id' | 'photo_paths'>,
   path: string,
@@ -130,6 +206,7 @@ export type EventInput = {
   id?: string;
   name: string;
   description: string;
+  info: string;
   startsAt: string;
   endsAt: string;
   published: boolean;
@@ -140,6 +217,7 @@ export async function saveVenueEvent(venueId: string, input: EventInput): Promis
   const fields = {
     name: input.name,
     description: input.description,
+    info: input.info,
     starts_at: input.startsAt,
     ends_at: input.endsAt,
     is_published: input.published,
@@ -186,6 +264,8 @@ export type OfferInput = {
   title: string;
   description: string;
   validUntil: string;
+  kind: OfferKind;
+  eventId: string | null;
   published: boolean;
 };
 
@@ -194,6 +274,8 @@ export async function saveVenueOffer(venueId: string, input: OfferInput): Promis
     title: input.title,
     description: input.description,
     valid_until: input.validUntil,
+    kind: input.kind,
+    event_id: input.eventId,
     is_published: input.published,
   };
   if (input.id) {
@@ -219,6 +301,29 @@ export async function saveVenueOffer(venueId: string, input: OfferInput): Promis
 export async function deleteVenueOffer(venueId: string, offerId: string): Promise<void> {
   const { error } = await db().from('offers').delete().eq('id', offerId).eq('venue_id', venueId);
   if (error) throw error;
+}
+
+// --- Interest ---------------------------------------------------------------------------------
+
+/** Totals per event ("Ça m'intéresse" / "J'y vais"). No identity: indications, not attendance. */
+export type EventInterestTotals = {
+  eventId: string;
+  eventName: string;
+  startsAt: string;
+  interested: number;
+  going: number;
+};
+
+export async function fetchEventInterest(venueId: string): Promise<EventInterestTotals[]> {
+  const { data, error } = await db().rpc('get_event_interest_summary', { p_venue: venueId });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    eventId: row.event_id,
+    eventName: row.event_name,
+    startsAt: row.starts_at,
+    interested: Number(row.interested),
+    going: Number(row.going),
+  }));
 }
 
 // --- What users see ---------------------------------------------------------------------------

@@ -71,12 +71,18 @@ describe('partner service', () => {
     await services.saveVenueEvent('v1', {
       name: 'Soirée',
       description: '',
+      info: 'Entrée libre',
       startsAt: '2026-12-12T20:00:00.000Z',
       endsAt: '2026-12-13T01:00:00.000Z',
       published: true,
     });
     const insert = built.events!.calls.find(([name]) => name === 'insert');
-    expect(insert![1][0]).toMatchObject({ venue_id: 'v1', is_published: true, name: 'Soirée' });
+    expect(insert![1][0]).toMatchObject({
+      venue_id: 'v1',
+      is_published: true,
+      name: 'Soirée',
+      info: 'Entrée libre',
+    });
   });
 
   it('scopes an update or a delete to the venue as well as the row', async () => {
@@ -85,6 +91,7 @@ describe('partner service', () => {
       id: 'e1',
       name: 'Soirée',
       description: '',
+      info: '',
       startsAt: 'a',
       endsAt: 'b',
       published: false,
@@ -141,6 +148,125 @@ describe('partner service', () => {
     global.fetch = original;
     expect(upload).toHaveBeenCalledTimes(1);
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the partner’s role with the venue, and the new sheet fields travel on save', async () => {
+    const { services, built } = load({
+      venue_members: { data: { venue_id: 'v1', role: 'staff' }, error: null },
+      venues: { data: { id: 'v1', name: 'Le Chai' }, error: null },
+    });
+    await expect(services.fetchMyVenue()).resolves.toMatchObject({ member_role: 'staff' });
+    await services.updateVenue('v1', {
+      name: ' Le Chai ',
+      description: '',
+      address: '',
+      hours: '',
+      vibe: '',
+      category: 'bar',
+      phone: ' 02 96 00 00 00 ',
+      website: 'https://lechai.fr',
+      practicalInfo: 'Terrasse',
+      latitude: 48.514,
+      longitude: -2.765,
+    });
+    const update = built.venues!.calls.filter(([name]) => name === 'update').at(-1);
+    expect(update![1][0]).toMatchObject({
+      name: 'Le Chai',
+      category: 'bar',
+      phone: '02 96 00 00 00',
+      practical_info: 'Terrasse',
+      latitude: 48.514,
+      longitude: -2.765,
+    });
+    expect(update![1][0]).not.toHaveProperty('plan');
+    expect(update![1][0]).not.toHaveProperty('entitlements');
+  });
+
+  it('sends the offer type and event link, and a logo goes in the venue folder', async () => {
+    const { services, built, upload, remove } = load({
+      offers: { data: { id: 'o1' }, error: null },
+      venues: { data: { id: 'v1', logo_path: 'v1/logo-new.png' }, error: null },
+    });
+    await services.saveVenueOffer('v1', {
+      title: 'Entrée offerte',
+      description: '',
+      validUntil: '2030-12-31T22:00:00.000Z',
+      kind: 'event',
+      eventId: 'e1',
+      published: true,
+    });
+    const insert = built.offers!.calls.find(([name]) => name === 'insert');
+    expect(insert![1][0]).toMatchObject({ venue_id: 'v1', kind: 'event', event_id: 'e1' });
+
+    const original = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      blob: async () => ({ size: 1000, type: 'image/png' }),
+    }) as unknown as typeof fetch;
+    await services.setVenueLogo(
+      { id: 'v1', logo_path: 'v1/logo-old.png' },
+      { uri: 'file:///l.png', mimeType: 'image/png' },
+    );
+    global.fetch = original;
+    expect(upload.mock.calls[0]![0]).toMatch(/^v1\/logo-.*\.png$/);
+    // The old logo is removed only after the venue points at the new one.
+    expect(remove).toHaveBeenCalledWith(['v1/logo-old.png']);
+  });
+
+  it('keeps the old logo and removes the new file when the venue could not be updated', async () => {
+    const { services, upload, remove } = load({
+      venues: { data: null, error: new Error('refused') },
+    });
+    const original = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      blob: async () => ({ size: 1000, type: 'image/png' }),
+    }) as unknown as typeof fetch;
+    await expect(
+      services.setVenueLogo(
+        { id: 'v1', logo_path: 'v1/logo-old.png' },
+        { uri: 'file:///l.png', mimeType: 'image/png' },
+      ),
+    ).rejects.toThrow('refused');
+    global.fetch = original;
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(remove).not.toHaveBeenCalledWith(['v1/logo-old.png']);
+  });
+
+  it('reads interest as totals per event, as numbers, with no person in them', async () => {
+    const { services, rpc } = load(
+      {},
+      {
+        data: [
+          {
+            event_id: 'e1',
+            venue_id: 'v1',
+            event_name: 'Soirée',
+            starts_at: '2030-12-12T20:00:00Z',
+            interested: '5',
+            going: 2,
+          },
+        ],
+        error: null,
+      },
+    );
+    const totals = await services.fetchEventInterest('v1');
+    expect(rpc).toHaveBeenCalledWith('get_event_interest_summary', { p_venue: 'v1' });
+    expect(totals).toEqual([
+      {
+        eventId: 'e1',
+        eventName: 'Soirée',
+        startsAt: '2030-12-12T20:00:00Z',
+        interested: 5,
+        going: 2,
+      },
+    ]);
+  });
+
+  it('lets the error through instead of showing zeros when the counters fail', async () => {
+    const { services } = load({}, { data: null, error: new Error('forbidden') });
+    await expect(services.fetchEventInterest('v1')).rejects.toThrow('forbidden');
   });
 
   it('parses the partner feed and ignores malformed entries', async () => {

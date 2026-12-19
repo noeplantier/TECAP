@@ -1,6 +1,10 @@
 import {
   formatFrenchDate,
   parseClock,
+  directionsUrl,
+  missingSheetParts,
+  nudgePosition,
+  parseCoordinates,
   parseEventDraft,
   parseFrenchDate,
   parseOfferDraft,
@@ -50,6 +54,7 @@ describe('event form', () => {
     date: '12/12/2026',
     start: '21:00',
     end: '02:00',
+    info: '',
     published: true,
   };
 
@@ -76,30 +81,126 @@ describe('event form', () => {
 
 describe('offer form', () => {
   const now = new Date(2026, 11, 3, 10, 0);
+  const base = { description: '', kind: 'other' as const, eventId: null, published: true };
   it('is valid until the end of the chosen day, and not in the past', () => {
-    const ok = parseOfferDraft(
-      { title: 'Cocktail offert', description: '', until: '03/12/2026', published: true },
-      now,
-    );
+    const ok = parseOfferDraft({ ...base, title: 'Cocktail offert', until: '03/12/2026' }, now);
     expect(ok.ok).toBe(true);
     if (ok.ok) expect(new Date(ok.validUntil).getHours()).toBe(23);
     expect(
-      parseOfferDraft(
-        { title: 'Cocktail offert', description: '', until: '02/12/2026', published: true },
-        now,
-      ),
+      parseOfferDraft({ ...base, title: 'Cocktail offert', until: '02/12/2026' }, now),
     ).toEqual({ ok: false, error: 'La date de fin doit être dans le futur.' });
+    expect(parseOfferDraft({ ...base, title: 'ab', until: '03/12/2026' }, now)).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it('needs an event for an event offer, and ignores a stale link for the other kinds', () => {
+    const draft = { ...base, title: 'Entrée offerte', until: '10/12/2026' };
+    expect(parseOfferDraft({ ...draft, kind: 'event' }, now)).toEqual({
+      ok: false,
+      error: 'Choisis l’événement concerné par cette offre.',
+    });
+    expect(parseOfferDraft({ ...draft, kind: 'event', eventId: 'e1' }, now)).toMatchObject({
+      ok: true,
+      eventId: 'e1',
+    });
+    expect(parseOfferDraft({ ...draft, kind: 'happy_hour', eventId: 'e1' }, now)).toMatchObject({
+      ok: true,
+      kind: 'happy_hour',
+      eventId: null,
+    });
+  });
+});
+
+describe('venue position', () => {
+  it('reads coordinates as a map application copies them, and refuses the rest', () => {
+    expect(parseCoordinates('48.5142, -2.7658')).toEqual({ latitude: 48.5142, longitude: -2.7658 });
+    expect(parseCoordinates(' 48.5142 -2.7658 ')).toEqual({
+      latitude: 48.5142,
+      longitude: -2.7658,
+    });
+    expect(parseCoordinates('12 rue du Port')).toBeNull();
+    expect(parseCoordinates('95, 2')).toBeNull();
+    expect(parseCoordinates('48.5, 200')).toBeNull();
+  });
+
+  it('moves a pin by metres', () => {
+    const start = { latitude: 48.5, longitude: -2.7 };
+    const moved = nudgePosition(start, 111.32, 0);
+    expect(moved.latitude).toBeCloseTo(48.501, 5);
+    expect(moved.longitude).toBe(-2.7);
+    expect(nudgePosition(start, 0, 10).longitude).toBeGreaterThan(-2.7);
+  });
+
+  it('links to a map centred on the pin', () => {
+    expect(directionsUrl(48.5, -2.7)).toBe(
+      'https://www.openstreetmap.org/?mlat=48.5&mlon=-2.7#map=18/48.5/-2.7',
+    );
+  });
+});
+
+describe('sheet checklist', () => {
+  it('lists only what is missing, and nothing for a complete sheet', () => {
     expect(
-      parseOfferDraft({ title: 'ab', description: '', until: '03/12/2026', published: true }, now),
-    ).toMatchObject({ ok: false });
+      missingSheetParts({ category: null, latitude: null, logo_path: null, photo_paths: [] }),
+    ).toHaveLength(4);
+    expect(
+      missingSheetParts({
+        category: 'bar',
+        latitude: 48.5,
+        logo_path: 'v/l.png',
+        photo_paths: ['v/a.jpg'],
+      }),
+    ).toEqual([]);
+    expect(
+      missingSheetParts({
+        category: 'bar',
+        latitude: null,
+        logo_path: 'v/l.png',
+        photo_paths: ['v/a.jpg'],
+      }),
+    ).toEqual(['Place ton repère : sans lui, ton lieu n’apparaît pas sur la carte.']);
   });
 });
 
 describe('venue form', () => {
   it('needs a name and respects the length limits', () => {
-    const base = { name: 'Le Chai', description: '', address: '', hours: '', vibe: '' };
+    const base = {
+      name: 'Le Chai',
+      description: '',
+      address: '',
+      hours: '',
+      vibe: '',
+      category: null,
+      phone: '',
+      website: '',
+      practicalInfo: '',
+      latitude: null,
+      longitude: null,
+    };
     expect(validateVenue(base)).toBeNull();
     expect(validateVenue({ ...base, name: 'A' })).toMatch(/au moins 2/);
     expect(validateVenue({ ...base, description: 'x'.repeat(1001) })).toMatch(/1000/);
+  });
+
+  it('accepts only http(s) websites, and a position that is complete', () => {
+    const base = {
+      name: 'Le Chai',
+      description: '',
+      address: '',
+      hours: '',
+      vibe: '',
+      category: 'bar' as const,
+      phone: '',
+      website: '',
+      practicalInfo: '',
+      latitude: null,
+      longitude: null,
+    };
+    expect(validateVenue({ ...base, website: 'https://lechai.fr' })).toBeNull();
+    expect(validateVenue({ ...base, website: 'javascript:alert(1)' })).toMatch(/http/);
+    expect(validateVenue({ ...base, website: 'lechai.fr' })).toMatch(/http/);
+    expect(validateVenue({ ...base, latitude: 48.51, longitude: -2.76 })).toBeNull();
+    expect(validateVenue({ ...base, latitude: 48.51 })).toMatch(/position/);
   });
 });

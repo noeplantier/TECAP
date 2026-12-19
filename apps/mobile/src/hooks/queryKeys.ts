@@ -30,6 +30,11 @@ export const queryKeys = {
   myVenue: ['pro-venue'] as const,
   venueEvents: (venueId: string | undefined) => ['pro-venue-events', venueId] as const,
   venueOffers: (venueId: string | undefined) => ['pro-venue-offers', venueId] as const,
+  eventInterest: (venueId: string | undefined) => ['pro-event-interest', venueId] as const,
+  publishedVenues: (citySlug: string) => ['published-venues', citySlug] as const,
+  agenda: (citySlug: string) => ['agenda', citySlug] as const,
+  venueSheet: (venueId: string | undefined) => ['venue-sheet', venueId] as const,
+  myInterest: ['my-event-interest'] as const,
   partnerFeed: (citySlug: string) => ['partner-feed', citySlug] as const,
   publicDetails: (profileId: string | undefined) => ['public-details', profileId] as const,
   visitedPlaces: ['visited-places'] as const,
@@ -43,4 +48,5 @@ export const queryKeys = {
     ['admin-venue-ranking', from ?? 'all', city ?? 'all'] as const,
   myVenueStats: (from: string | undefined) => ['my-venue-stats', from ?? 'all'] as const,
   adminVenueRecords: ['admin-venue-records'] as const,
+  venueTeam: (venueId: string) => ['admin-venue-team', venueId] as const,
 };

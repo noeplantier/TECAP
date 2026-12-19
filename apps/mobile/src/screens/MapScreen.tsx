@@ -5,10 +5,13 @@ import { NeonIcon } from '../components/NeonIcon';
 import { Pill, PrimaryButton, SecondaryButton } from '../components/ui';
 import { openPoi, PoiModal } from '../components/PoiModal';
 import { type MapMarker, MapCanvas } from '../components/MapCanvas';
+import { venuesInRange, type AgendaEvent } from '../lib/agenda';
 import { type TecapPoi } from '../lib/mapData';
+import { formatEventWhen } from '../lib/pro';
 import {
   useDeletePrivateLocation,
   toCitySlug,
+  useAgenda,
   useMapPois,
   useMapRealtime,
   useSavePrivateLocation,
@@ -20,11 +23,13 @@ import { useAppStore } from '../state/useAppStore';
 import { colors, glow, radius, spacing } from '../theme';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
-type Filter = 'all' | 'tonight' | 'bar' | 'restaurant' | 'concert' | 'club' | 'tecap_event';
+type Filter =
+  'all' | 'tonight' | 'weekend' | 'bar' | 'restaurant' | 'concert' | 'club' | 'tecap_event';
 
 const filters: Array<{ id: Filter; label: string }> = [
   { id: 'all', label: 'Tout' },
   { id: 'tonight', label: 'Ce soir' },
+  { id: 'weekend', label: 'Ce week-end' },
   { id: 'bar', label: 'Bars' },
   { id: 'restaurant', label: 'Restaurants' },
   { id: 'concert', label: 'Concerts' },
@@ -32,9 +37,21 @@ const filters: Array<{ id: Filter; label: string }> = [
   { id: 'tecap_event', label: 'TÉCAP Night' },
 ];
 
-function matchesFilter(poi: TecapPoi, filter: Filter) {
+function matchesFilter(
+  poi: TecapPoi,
+  filter: Filter,
+  tonight: ReadonlyMap<string, AgendaEvent>,
+  weekend: ReadonlyMap<string, AgendaEvent>,
+) {
   if (filter === 'all') return true;
-  if (filter === 'tonight') return poi.category === 'hotspot' || poi.participantCount > 0;
+  // A partner venue counts for a date when it has an event then.
+  if (filter === 'tonight')
+    return (
+      poi.category === 'hotspot' ||
+      poi.participantCount > 0 ||
+      Boolean(poi.venueId && tonight.has(poi.venueId))
+    );
+  if (filter === 'weekend') return Boolean(poi.venueId && weekend.has(poi.venueId));
   return poi.category === filter;
 }
 
@@ -60,10 +77,21 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
     poisQuery,
     hotspotsQuery,
   } = useMapPois(city);
+  const agenda = useAgenda(citySlug);
+  const tonight = useMemo(() => venuesInRange(agenda.data ?? [], 'today'), [agenda.data]);
+  const weekend = useMemo(() => venuesInRange(agenda.data ?? [], 'weekend'), [agenda.data]);
+  const upcoming = useMemo(() => venuesInRange(agenda.data ?? [], 'all'), [agenda.data]);
   const visiblePois = useMemo(
-    () => allPois.filter((poi) => matchesFilter(poi, filter)),
-    [allPois, filter],
+    () => allPois.filter((poi) => matchesFilter(poi, filter, tonight, weekend)),
+    [allPois, filter, tonight, weekend],
   );
+  // The card of a partner venue says what is next there.
+  const shownPoi = useMemo(() => {
+    const next = selectedPoi?.venueId ? upcoming.get(selectedPoi.venueId) : undefined;
+    return selectedPoi && next
+      ? { ...selectedPoi, startsAt: `${formatEventWhen(next.startsAt)} · ${next.name}` }
+      : selectedPoi;
+  }, [selectedPoi, upcoming]);
   const activePeople = useMemo(
     () => visiblePois.reduce((sum, poi) => sum + poi.participantCount, 0),
     [visiblePois],
@@ -271,7 +299,7 @@ export function MapScreen({ navigation }: { navigation: Navigation }) {
           onPress={() => navigation.navigate('OutingsHome')}
         />
       </View>
-      <PoiModal poi={selectedPoi} onClose={() => setSelectedPoi(null)} onAction={openPoiAction} />
+      <PoiModal poi={shownPoi} onClose={() => setSelectedPoi(null)} onAction={openPoiAction} />
       <View style={styles.privacyCard}>
         <View style={styles.privacyCopy}>
           <Text style={styles.privacyTitle}>Visibilité volontaire uniquement</Text>

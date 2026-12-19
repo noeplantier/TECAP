@@ -224,3 +224,66 @@ describe('migration 0021 (QR admin tools)', () => {
     expect(tests).toMatch(/admin_qr_links/);
   });
 });
+
+describe('migration 0022 (PRO v1 catalogue and interest)', () => {
+  const m = sql(files.find((name) => name.startsWith('0022'))!);
+
+  it('is additive: it drops nothing and never opens anything to anonymous callers', () => {
+    expect(m).not.toMatch(/\bdrop (table|column|type|function)\b/i);
+    expect(m).not.toMatch(/to anon/);
+    expect(m).toMatch(
+      /revoke all on function public\.set_event_interest\(uuid, text\) from public, anon/,
+    );
+    expect(m).toMatch(
+      /revoke all on function public\.get_event_interest_summary\(uuid\) from public, anon/,
+    );
+  });
+
+  it('writes interest only through the function, one state per user and event', () => {
+    expect(m).toMatch(/revoke all on public\.event_interest from anon, authenticated/);
+    expect(m).not.toMatch(/grant (insert|update|delete)[^;]*event_interest/i);
+    expect(m).toMatch(/primary key \(user_id, event_id, kind\)/);
+    expect(m).toMatch(/kind <> p_kind/);
+  });
+
+  it('keeps entitlements for TÉCAP and introduces no price or payment', () => {
+    expect(m).toMatch(/new\.entitlements := old\.entitlements/);
+    expect(m).not.toMatch(/\bprice\b|\bamount\b|stripe|subscription|invoice/i);
+  });
+
+  it('is documented and tested', () => {
+    expect(readFileSync(join(SUPABASE_DIR, 'verify.md'), 'utf8')).toMatch(
+      /0022_pro_v1_catalog\.sql/,
+    );
+    const tests = readFileSync(join(SUPABASE_DIR, 'tests', 'local', 'rls.test.sql'), 'utf8');
+    expect(tests).toMatch(/set_event_interest/);
+    expect(tests).toMatch(/get_event_interest_summary/);
+    expect(tests).toMatch(/admin_set_member_role/);
+  });
+});
+
+describe('migration 0023 (PRO v1 hardening)', () => {
+  const m = sql(files.find((name) => name.startsWith('0023'))!);
+
+  it('keeps every new function away from anonymous callers, and team functions admin only', () => {
+    expect(m).not.toMatch(/to anon/);
+    for (const name of ['admin_venue_members', 'admin_add_venue_member_by_email']) {
+      expect(m).toMatch(new RegExp(`revoke all on function public\\.${name}\\(`));
+    }
+    expect(m.match(/is_platform_admin\(\)/g)!.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('limits interest changes in a table nobody reads directly', () => {
+    expect(m).toMatch(/revoke all on public\.interest_throttle from anon, authenticated/);
+    expect(m).toMatch(/PT429/);
+  });
+
+  it('is documented and tested', () => {
+    expect(readFileSync(join(SUPABASE_DIR, 'verify.md'), 'utf8')).toMatch(
+      /0023_pro_v1_hardening\.sql/,
+    );
+    const tests = readFileSync(join(SUPABASE_DIR, 'tests', 'local', 'rls.test.sql'), 'utf8');
+    expect(tests).toMatch(/admin_add_venue_member_by_email/);
+    expect(tests).toMatch(/PT429/);
+  });
+});

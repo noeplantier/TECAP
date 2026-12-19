@@ -5,11 +5,14 @@ import {
   addVenuePhoto,
   deleteVenueEvent,
   deleteVenueOffer,
+  fetchEventInterest,
   fetchMyVenue,
   fetchPartnerFeed,
   fetchVenueEvents,
   fetchVenueOffers,
+  removeVenueLogo,
   removeVenuePhoto,
+  setVenueLogo,
   saveVenueEvent,
   saveVenueOffer,
   updateVenue,
@@ -66,6 +69,30 @@ export function useAddVenuePhoto(venue: Pick<Venue, 'id' | 'photo_paths'>) {
     onSuccess: (updated) => queryClient.setQueryData(queryKeys.myVenue, updated),
   });
 }
+
+export function useSetVenueLogo(venue: Pick<Venue, 'id' | 'logo_path'>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { uri: string; mimeType?: string | null }) => setVenueLogo(venue, input),
+    onSuccess: (updated) => queryClient.setQueryData(queryKeys.myVenue, updated),
+  });
+}
+
+export function useRemoveVenueLogo(venue: Pick<Venue, 'id' | 'logo_path'>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => removeVenueLogo(venue),
+    onSuccess: (updated) => queryClient.setQueryData(queryKeys.myVenue, updated),
+  });
+}
+
+/** Interest totals of the partner's own events. */
+export const useEventInterest = (venueId: string | undefined) =>
+  useQuery({
+    queryKey: queryKeys.eventInterest(venueId),
+    queryFn: () => fetchEventInterest(venueId!),
+    enabled: isBackendEnabled && Boolean(venueId),
+  });
 
 export function useRemoveVenuePhoto(venue: Pick<Venue, 'id' | 'photo_paths'>) {
   const queryClient = useQueryClient();

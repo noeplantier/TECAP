@@ -1228,6 +1228,179 @@ select tests.check('venues: a user cannot create a venue or a partnership record
   and tests.err(format('insert into public.venue_private (venue_id, status) values (%L, ''active'')', (select id from tests_new_venue))) = '42501');
 select tests.logout();
 
+-- TÉCAP PRO v1 (0022): venue sheet, owner or staff, offers, "interested / going".
+--   venue A: partner 50 (owner), venue B: partner 51, venue D (draft): 51, plain users 1 and 2, admin 52
+select tests.login(tests.u(50));
+update public.venues set category = 'bar', latitude = 48.5136, longitude = -2.7603,
+  phone = '02 96 00 00 00', website = 'https://exemple.fr', practical_info = 'Terrasse chauffée'
+where id = tests.id('venue_a');
+select tests.check('v1 sheet: a partner sets category, coordinates, contact and practical info',
+  (select category::text = 'bar' and latitude = 48.5136 and website = 'https://exemple.fr'
+   from public.venues where id = tests.id('venue_a')));
+select tests.check('v1 sheet: a website that is not http(s), a lone latitude and a bad range are refused',
+  tests.err(format('update public.venues set website = %L where id = %L', 'javascript:alert(1)', tests.id('venue_a'))) = '23514'
+  and tests.err(format('update public.venues set latitude = 10, longitude = null where id = %L', tests.id('venue_a'))) = '23514'
+  and tests.err(format('update public.venues set latitude = 95, longitude = 1 where id = %L', tests.id('venue_a'))) = '23514');
+update public.venues set entitlements = '{"gold": true}'::jsonb, plan = 'premium'
+where id = tests.id('venue_a');
+select tests.check('v1 sheet: a partner cannot change entitlements or the plan',
+  (select entitlements = '{}'::jsonb and plan::text = 'launch' from public.venues where id = tests.id('venue_a')));
+select tests.check('v1 sheet: a logo outside the venue folder is refused, inside is accepted',
+  tests.err(format('update public.venues set logo_path = %L where id = %L', tests.id('venue_b')::text || '/logo.png', tests.id('venue_a'))) = '42501'
+  and tests.err(format('update public.venues set logo_path = %L where id = %L', tests.id('venue_a')::text || '/logo.png', tests.id('venue_a'))) is null);
+
+-- Offers: a type, and an event of the same venue only.
+select tests.logout();
+insert into public.events (name, city, venue, starts_at, ends_at, is_published, venue_id)
+values ('V1 Soirée A', 'x', 'x', now() + interval '3 days', now() + interval '4 days', true, tests.id('venue_a')),
+       ('V1 Soirée B', 'x', 'x', now() + interval '3 days', now() + interval '4 days', true, tests.id('venue_b'));
+insert into tests.ctx select 'v1_event_a', id from public.events where name = 'V1 Soirée A';
+insert into tests.ctx select 'v1_event_b', id from public.events where name = 'V1 Soirée B';
+select tests.login(tests.u(50));
+insert into public.offers (venue_id, title, valid_until, kind, event_id)
+values (tests.id('venue_a'), 'Happy hour', now() + interval '5 days', 'happy_hour', null),
+       (tests.id('venue_a'), 'Offre soirée', now() + interval '5 days', 'event', tests.id('v1_event_a'));
+select tests.check('v1 offers: a type is kept, an offer may point to an event of its venue',
+  (select count(*) = 2 and bool_or(kind = 'happy_hour') and bool_or(event_id = tests.id('v1_event_a'))
+   from public.offers where venue_id = tests.id('venue_a') and title in ('Happy hour', 'Offre soirée')));
+select tests.check('v1 offers: an event of another venue is refused',
+  tests.err(format('insert into public.offers (venue_id, title, valid_until, kind, event_id) values (%L, %L, now() + interval ''1 day'', ''event'', %L)',
+    tests.id('venue_a'), 'Offre piratée', tests.id('v1_event_b'))) = '22023');
+
+-- Owner or staff.
+select tests.login(tests.u(51));
+select tests.check('v1 members: a member who is not an admin cannot set roles',
+  tests.err(format('select public.admin_set_member_role(%L, %L, ''staff'')', tests.id('venue_b'), tests.u(51))) = '42501');
+select tests.login(tests.u(52));
+-- A venue keeps an owner (0023), so a second one is added before demoting the first.
+select public.admin_add_venue_member(tests.id('venue_b'), tests.u(3));
+select public.admin_set_member_role(tests.id('venue_b'), tests.u(51), 'staff');
+select tests.check('v1 members: roles are validated and the member must exist',
+  tests.err(format('select public.admin_set_member_role(%L, %L, ''boss'')', tests.id('venue_b'), tests.u(51))) = '22023'
+  and tests.err(format('select public.admin_set_member_role(%L, %L, ''staff'')', tests.id('venue_b'), tests.u(1))) = '22023');
+select tests.login(tests.u(51));
+update public.venues set description = 'modifié par le staff' where id = tests.id('venue_b');
+insert into public.offers (venue_id, title, valid_until) values (tests.id('venue_b'), 'Offre du staff', now() + interval '1 day');
+select tests.check('v1 members: staff cannot edit the venue sheet but still manage offers',
+  (select description = 'b' from public.venues where id = tests.id('venue_b'))
+  and tests.n(format('select 1 from public.offers where venue_id = %L and title = ''Offre du staff''', tests.id('venue_b'))) = 1);
+select tests.login(tests.u(52));
+select public.admin_set_member_role(tests.id('venue_b'), tests.u(51), 'owner');
+select public.admin_remove_venue_member(tests.id('venue_b'), tests.u(3));
+select tests.login(tests.u(51));
+update public.venues set description = 'modifié par le gérant' where id = tests.id('venue_b');
+select tests.check('v1 members: an owner edits the sheet again',
+  (select description = 'modifié par le gérant' from public.venues where id = tests.id('venue_b')));
+
+-- "Ça m'intéresse" / "J'y vais".
+select tests.login(tests.u(1));
+-- (A single SELECT does not run its parts in a guaranteed order, so each step is its own statement.)
+create temp table v1_states (n serial, s text);
+grant all on v1_states to public;
+grant usage on sequence v1_states_n_seq to public;
+insert into v1_states (s) select public.set_event_interest(tests.id('v1_event_b'), 'interested');
+insert into v1_states (s) select public.set_event_interest(tests.id('v1_event_b'), 'going');
+select tests.check('v1 interest: one state per user and event, the last choice replaces the first',
+  (select array_agg(s order by n) = array['interested', 'going'] from v1_states)
+  and tests.n(format('select 1 from public.event_interest where event_id = %L', tests.id('v1_event_b'))) = 1
+  and (select kind = 'going' from public.event_interest where event_id = tests.id('v1_event_b')));
+select tests.login(tests.u(2));
+select public.set_event_interest(tests.id('v1_event_b'), 'interested');
+select tests.check('v1 interest: a user reads only their own state',
+  tests.n('select 1 from public.event_interest') = 1
+  and (select user_id = tests.u(2) from public.event_interest));
+select tests.check('v1 interest: no direct write, bad kinds, drafts and past events are refused',
+  tests.err(format('insert into public.event_interest (user_id, event_id, kind) values (%L, %L, ''going'')', tests.u(2), tests.id('v1_event_b'))) = '42501'
+  and tests.err(format('update public.event_interest set kind = ''going'' where user_id = %L', tests.u(2))) = '42501'
+  and tests.err(format('select public.set_event_interest(%L, ''maybe'')', tests.id('v1_event_b'))) = '22023'
+  and tests.err(format('select public.set_event_interest(%L, ''going'')', (select id from public.events where name = 'Soirée brouillon'))) = '22023'
+  and tests.err(format('select public.set_event_interest(%L, ''going'')', (select id from public.events where name = 'Soirée passée'))) = '22023');
+insert into v1_states (s) select public.set_event_interest((select id from public.events where name = 'Soirée TÉCAP'), 'going');
+select tests.check('v1 interest: an event without venue accepts interest',
+  (select s = 'going' from v1_states order by n desc limit 1)
+  and tests.n(format('select 1 from public.event_interest where event_id = %L', (select id from public.events where name = 'Soirée TÉCAP'))) = 1);
+insert into v1_states (s) select public.set_event_interest((select id from public.events where name = 'Soirée TÉCAP'), null);
+select tests.check('v1 interest: clearing the state removes it',
+  (select s is null from v1_states order by n desc limit 1)
+  and tests.n(format('select 1 from public.event_interest where event_id = %L', (select id from public.events where name = 'Soirée TÉCAP'))) = 0);
+select tests.anon();
+select tests.check('v1 interest: anonymous callers cannot set it or read the totals',
+  tests.err(format('select public.set_event_interest(%L, ''going'')', tests.id('v1_event_b'))) = '42501'
+  and tests.err('select * from public.get_event_interest_summary()') = '42501');
+
+-- Totals for the pro: only their venues, no identity.
+select tests.login(tests.u(51));
+select tests.check('v1 interest: a partner sees totals for their own events',
+  (select interested = 1 and going = 1 from public.get_event_interest_summary(tests.id('venue_b')) where event_name = 'V1 Soirée B'));
+select tests.check('v1 interest: the totals carry no user column and cannot be read for another venue',
+  (select pg_get_function_result('public.get_event_interest_summary(uuid)'::regprocedure) !~* 'user|email')
+  and tests.err(format('select * from public.get_event_interest_summary(%L)', tests.id('venue_a'))) = '42501'
+  and tests.n('select 1 from public.get_event_interest_summary() where venue_id = ' || quote_literal(tests.id('venue_a'))) = 0);
+select tests.login(tests.u(1));
+select tests.check('v1 interest: a plain user cannot read totals',
+  tests.err(format('select * from public.get_event_interest_summary(%L)', tests.id('venue_b'))) = '42501'
+  and tests.n('select 1 from public.get_event_interest_summary()') = 0);
+select tests.login(tests.u(52));
+select tests.check('v1 interest: an admin sees the totals of any venue',
+  (select count(*) >= 1 from public.get_event_interest_summary(tests.id('venue_b'))));
+select tests.logout();
+
+-- ---------------------------------------------------------------------------------------
+-- TÉCAP PRO v1 finishing (0023): owner-only files, interest limit, team management.
+select tests.login(tests.u(52));
+select tests.check('v1 team: the last owner of a venue cannot become staff',
+  tests.err(format('select public.admin_set_member_role(%L, %L, ''staff'')', tests.id('venue_b'), tests.u(51))) = '22023');
+select tests.check('v1 team: an unknown address adds nobody',
+  public.admin_add_venue_member_by_email(tests.id('venue_b'), 'personne@example.test') = 'unknown_account');
+create temp table v1_team (n serial, s text);
+grant all on v1_team to public;
+grant usage on sequence v1_team_n_seq to public;
+insert into v1_team (s) select public.admin_add_venue_member_by_email(tests.id('venue_b'), ' USER3@example.test ');
+insert into v1_team (s) select public.admin_add_venue_member_by_email(tests.id('venue_b'), 'user3@example.test', 'owner');
+select tests.check('v1 team: an account is added by address as staff, once',
+  (select array_agg(s order by n) = array['added', 'already_member'] from v1_team)
+  and (select role = 'staff' from public.admin_venue_members(tests.id('venue_b')) where user_id = tests.u(3)));
+select tests.check('v1 team: the admin sees owners first, with names and addresses',
+  (select count(*) = 2 from public.admin_venue_members(tests.id('venue_b')))
+  and (select role = 'owner' and email = 'user51@example.test'
+       from public.admin_venue_members(tests.id('venue_b')) limit 1));
+select tests.login(tests.u(51));
+select tests.check('v1 team: a partner, even an owner, reads no team list and adds nobody',
+  tests.err(format('select * from public.admin_venue_members(%L)', tests.id('venue_b'))) = '42501'
+  and tests.err(format('select public.admin_add_venue_member_by_email(%L, ''user2@example.test'')', tests.id('venue_b'))) = '42501');
+select tests.check('v1 files: an owner writes in their own venue folder, not in another one',
+  tests.err(format('insert into storage.objects (bucket_id, name) values (''venue-photos'', %L)', tests.id('venue_b')::text || '/owner.png')) is null
+  and tests.err(format('insert into storage.objects (bucket_id, name) values (''venue-photos'', %L)', tests.id('venue_a')::text || '/intrus.png')) = '42501');
+select tests.login(tests.u(3));
+select tests.check('v1 files: staff cannot add a file to the venue folder',
+  tests.err(format('insert into storage.objects (bucket_id, name) values (''venue-photos'', %L)', tests.id('venue_b')::text || '/staff.png')) = '42501');
+select tests.login(tests.u(52));
+select tests.check('v1 team: the only owner cannot be removed while staff remain',
+  tests.err(format('select public.admin_remove_venue_member(%L, %L)', tests.id('venue_b'), tests.u(51))) = '22023');
+select public.admin_remove_venue_member(tests.id('venue_b'), tests.u(3));
+
+-- A user may change their mind often, not endlessly.
+select tests.logout();
+delete from public.interest_throttle;
+select tests.login(tests.u(2));
+do $$
+begin
+  for i in 1..30 loop
+    perform public.set_event_interest(tests.id('v1_event_b'), case when i % 2 = 0 then 'going' else 'interested' end);
+  end loop;
+end $$;
+select tests.check('v1 limit: the 31st change within a minute is refused',
+  tests.err(format('select public.set_event_interest(%L, ''interested'')', tests.id('v1_event_b'))) = 'PT429');
+select tests.check('v1 limit: the last accepted choice stays, and the counter is not readable',
+  (select kind = 'going' from public.event_interest where event_id = tests.id('v1_event_b'))
+  and tests.err('select * from public.interest_throttle') = '42501');
+select tests.logout();
+update public.interest_throttle set window_started = now() - interval '2 minutes';
+select tests.login(tests.u(2));
+select tests.check('v1 limit: a minute later, the user can change again',
+  tests.err(format('select public.set_event_interest(%L, null)', tests.id('v1_event_b'))) is null);
+select tests.logout();
+
 -- ---------------------------------------------------------------------------------------
 -- Result
 -- ---------------------------------------------------------------------------------------

@@ -8,7 +8,8 @@ import { CenteredModal } from './ui/CenteredModal';
 export function poiActionLabel(poi: TecapPoi): string {
   if (poi.action === 'event') return 'Voir l’événement';
   if (poi.action === 'invite') return 'Proposer de se capter';
-  return 'Voir qui sort';
+  // A partner venue has a sheet of its own: say that is where the button goes.
+  return poi.venueId ? 'Voir la fiche' : 'Voir qui sort';
 }
 
 /** Opens what the card's main action points to, from any tab. */
@@ -18,6 +19,7 @@ export function openPoi(navigation: NavigationProp, poi: TecapPoi) {
   else
     goToOutings(navigation, 'VenueDetail', {
       venue: poi.name,
+      venueId: poi.venueId,
       count: poi.participantCount,
       kind: categoryLabels[poi.category],
     });
@@ -47,13 +49,16 @@ export function PoiModal({
     >
       {poi ? (
         <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
-          <View style={styles.photoWrap}>
-            <Image
-              source={{ uri: poi.photoUrl ?? poiPhotoForCategory(poi.category) }}
-              style={styles.photo}
-              resizeMode='cover'
-              accessibilityLabel={`Photo de ${poi.name}`}
-            />
+          <View style={[styles.photoWrap, !poi.photoUrl && poi.venueId ? styles.noPhoto : null]}>
+            {/* A partner venue without a photo stays neutral rather than borrow a stock one. */}
+            {poi.photoUrl || !poi.venueId ? (
+              <Image
+                source={{ uri: poi.photoUrl ?? poiPhotoForCategory(poi.category) }}
+                style={styles.photo}
+                resizeMode='cover'
+                accessibilityLabel={`Photo de ${poi.name}`}
+              />
+            ) : null}
             <View style={styles.photoShade} />
             <View style={styles.photoTop}>
               <Text style={styles.pill}>{categoryLabels[poi.category]}</Text>
@@ -75,7 +80,12 @@ export function PoiModal({
             {poi.subtitle ? <Text style={styles.venue}>{poi.subtitle}</Text> : null}
             <View style={styles.facts}>
               <Fact label='Lieu' value={poi.city} />
-              {poi.startsAt ? <Fact label='Date et heure' value={poi.startsAt} /> : null}
+              {poi.startsAt ? (
+                <Fact
+                  label={poi.venueId ? 'Prochaine soirée' : 'Date et heure'}
+                  value={poi.startsAt}
+                />
+              ) : null}
               {poi.participantCount > 0 ? (
                 <Fact
                   label='Présents'
@@ -114,6 +124,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   photoWrap: { height: 150, backgroundColor: colors.surfaceStrong },
+  noPhoto: { height: 'auto' },
   photo: { ...StyleSheet.absoluteFillObject },
   photoShade: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.scrim },
   photoTop: {

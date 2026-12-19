@@ -261,3 +261,29 @@ describe('migration 0022 (PRO v1 catalogue and interest)', () => {
     expect(tests).toMatch(/admin_set_member_role/);
   });
 });
+
+describe('migration 0023 (PRO v1 hardening)', () => {
+  const m = sql(files.find((name) => name.startsWith('0023'))!);
+
+  it('keeps every new function away from anonymous callers, and team functions admin only', () => {
+    expect(m).not.toMatch(/to anon/);
+    for (const name of ['admin_venue_members', 'admin_add_venue_member_by_email']) {
+      expect(m).toMatch(new RegExp(`revoke all on function public\\.${name}\\(`));
+    }
+    expect(m.match(/is_platform_admin\(\)/g)!.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('limits interest changes in a table nobody reads directly', () => {
+    expect(m).toMatch(/revoke all on public\.interest_throttle from anon, authenticated/);
+    expect(m).toMatch(/PT429/);
+  });
+
+  it('is documented and tested', () => {
+    expect(readFileSync(join(SUPABASE_DIR, 'verify.md'), 'utf8')).toMatch(
+      /0023_pro_v1_hardening\.sql/,
+    );
+    const tests = readFileSync(join(SUPABASE_DIR, 'tests', 'local', 'rls.test.sql'), 'utf8');
+    expect(tests).toMatch(/admin_add_venue_member_by_email/);
+    expect(tests).toMatch(/PT429/);
+  });
+});

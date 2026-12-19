@@ -1272,6 +1272,8 @@ select tests.login(tests.u(51));
 select tests.check('v1 members: a member who is not an admin cannot set roles',
   tests.err(format('select public.admin_set_member_role(%L, %L, ''staff'')', tests.id('venue_b'), tests.u(51))) = '42501');
 select tests.login(tests.u(52));
+-- A venue keeps an owner (0023), so a second one is added before demoting the first.
+select public.admin_add_venue_member(tests.id('venue_b'), tests.u(3));
 select public.admin_set_member_role(tests.id('venue_b'), tests.u(51), 'staff');
 select tests.check('v1 members: roles are validated and the member must exist',
   tests.err(format('select public.admin_set_member_role(%L, %L, ''boss'')', tests.id('venue_b'), tests.u(51))) = '22023'
@@ -1284,6 +1286,7 @@ select tests.check('v1 members: staff cannot edit the venue sheet but still mana
   and tests.n(format('select 1 from public.offers where venue_id = %L and title = ''Offre du staff''', tests.id('venue_b'))) = 1);
 select tests.login(tests.u(52));
 select public.admin_set_member_role(tests.id('venue_b'), tests.u(51), 'owner');
+select public.admin_remove_venue_member(tests.id('venue_b'), tests.u(3));
 select tests.login(tests.u(51));
 update public.venues set description = 'modifié par le gérant' where id = tests.id('venue_b');
 select tests.check('v1 members: an owner edits the sheet again',
@@ -1340,6 +1343,62 @@ select tests.check('v1 interest: a plain user cannot read totals',
 select tests.login(tests.u(52));
 select tests.check('v1 interest: an admin sees the totals of any venue',
   (select count(*) >= 1 from public.get_event_interest_summary(tests.id('venue_b'))));
+select tests.logout();
+
+-- ---------------------------------------------------------------------------------------
+-- TÉCAP PRO v1 finishing (0023): owner-only files, interest limit, team management.
+select tests.login(tests.u(52));
+select tests.check('v1 team: the last owner of a venue cannot become staff',
+  tests.err(format('select public.admin_set_member_role(%L, %L, ''staff'')', tests.id('venue_b'), tests.u(51))) = '22023');
+select tests.check('v1 team: an unknown address adds nobody',
+  public.admin_add_venue_member_by_email(tests.id('venue_b'), 'personne@example.test') = 'unknown_account');
+create temp table v1_team (n serial, s text);
+grant all on v1_team to public;
+grant usage on sequence v1_team_n_seq to public;
+insert into v1_team (s) select public.admin_add_venue_member_by_email(tests.id('venue_b'), ' USER3@example.test ');
+insert into v1_team (s) select public.admin_add_venue_member_by_email(tests.id('venue_b'), 'user3@example.test', 'owner');
+select tests.check('v1 team: an account is added by address as staff, once',
+  (select array_agg(s order by n) = array['added', 'already_member'] from v1_team)
+  and (select role = 'staff' from public.admin_venue_members(tests.id('venue_b')) where user_id = tests.u(3)));
+select tests.check('v1 team: the admin sees owners first, with names and addresses',
+  (select count(*) = 2 from public.admin_venue_members(tests.id('venue_b')))
+  and (select role = 'owner' and email = 'user51@example.test'
+       from public.admin_venue_members(tests.id('venue_b')) limit 1));
+select tests.login(tests.u(51));
+select tests.check('v1 team: a partner, even an owner, reads no team list and adds nobody',
+  tests.err(format('select * from public.admin_venue_members(%L)', tests.id('venue_b'))) = '42501'
+  and tests.err(format('select public.admin_add_venue_member_by_email(%L, ''user2@example.test'')', tests.id('venue_b'))) = '42501');
+select tests.check('v1 files: an owner writes in their own venue folder, not in another one',
+  tests.err(format('insert into storage.objects (bucket_id, name) values (''venue-photos'', %L)', tests.id('venue_b')::text || '/owner.png')) is null
+  and tests.err(format('insert into storage.objects (bucket_id, name) values (''venue-photos'', %L)', tests.id('venue_a')::text || '/intrus.png')) = '42501');
+select tests.login(tests.u(3));
+select tests.check('v1 files: staff cannot add a file to the venue folder',
+  tests.err(format('insert into storage.objects (bucket_id, name) values (''venue-photos'', %L)', tests.id('venue_b')::text || '/staff.png')) = '42501');
+select tests.login(tests.u(52));
+select tests.check('v1 team: the only owner cannot be removed while staff remain',
+  tests.err(format('select public.admin_remove_venue_member(%L, %L)', tests.id('venue_b'), tests.u(51))) = '22023');
+select public.admin_remove_venue_member(tests.id('venue_b'), tests.u(3));
+
+-- A user may change their mind often, not endlessly.
+select tests.logout();
+delete from public.interest_throttle;
+select tests.login(tests.u(2));
+do $$
+begin
+  for i in 1..30 loop
+    perform public.set_event_interest(tests.id('v1_event_b'), case when i % 2 = 0 then 'going' else 'interested' end);
+  end loop;
+end $$;
+select tests.check('v1 limit: the 31st change within a minute is refused',
+  tests.err(format('select public.set_event_interest(%L, ''interested'')', tests.id('v1_event_b'))) = 'PT429');
+select tests.check('v1 limit: the last accepted choice stays, and the counter is not readable',
+  (select kind = 'going' from public.event_interest where event_id = tests.id('v1_event_b'))
+  and tests.err('select * from public.interest_throttle') = '42501');
+select tests.logout();
+update public.interest_throttle set window_started = now() - interval '2 minutes';
+select tests.login(tests.u(2));
+select tests.check('v1 limit: a minute later, the user can change again',
+  tests.err(format('select public.set_event_interest(%L, null)', tests.id('v1_event_b'))) is null);
 select tests.logout();
 
 -- ---------------------------------------------------------------------------------------

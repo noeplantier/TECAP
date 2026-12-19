@@ -2,7 +2,7 @@
 
 > **État au moment de l'écriture** : le projet Supabase `bzijrulrqhnwycgmhcti` est volontairement
 > **en pause**. Aucune migration n'a été appliquée à distance, aucun seed n'a été lancé, aucune
-> fonction edge n'a été déployée. Les migrations `0012` à `0022` sont écrites et testées **localement
+> fonction edge n'a été déployée. Les migrations `0012` à `0023` sont écrites et testées **localement
 > seulement** (base PostgreSQL jetable, voir « Tests locaux »). Ce document liste ce qu'il faut
 > faire, dans l'ordre, le jour où tu réactives le projet.
 
@@ -35,6 +35,7 @@ préférence d'abord sur une branche Supabase ou un projet de test) :
 | 20  | **`0020_partner_qr_preregistration.sql`**        | **nouveau, jamais appliqué** (après 0019, branche `feat/tecap-pro-qr-pwa`) | non                        |
 | 21  | **`0021_qr_admin_tools.sql`**                    | **nouveau, jamais appliqué** (après 0020, branche `feat/tecap-pro-qr-pwa`) | non                        |
 | 22  | **`0022_pro_v1_catalog.sql`**                    | **nouveau, jamais appliqué** (après 0021, branche `feat/tecap-pro-v1`)     | non                        |
+| 23  | **`0023_pro_v1_hardening.sql`**                  | **nouveau, jamais appliqué** (après 0022, branche `feat/tecap-pro-v1`)     | non                        |
 
 Avant de commencer : `select version from supabase_migrations.schema_migrations order by 1;`
 (si les migrations passent par la CLI) pour savoir où en est le projet, puis ne rejouer que ce
@@ -230,11 +231,8 @@ select public.admin_anonymize_preregistration('adresse@exemple.fr');
   `venue_members` suffisent), pas de `venue_photos` (`photo_paths` existe), `preinscriptions`
   tient lieu de `preregistrations`. La lecture des fiches, événements et offres publiés reste
   réservée aux utilisateurs connectés, comme avant.
-- **Limites** : pas de limitation de débit sur `set_event_interest` ; les écritures de photos et
-  de logo dans le bucket public restent permises à tout membre (seul un propriétaire peut les
-  rattacher à la fiche).
 
-**Équipe d'un lieu** (aucun écran : c'est une action TÉCAP, en SQL, rôle service) :
+**Équipe d'un lieu** (écran admin « Lieux partenaires » après 0023, ou SQL avec le rôle service) :
 
 ```sql
 -- un second compte rattaché au lieu, avec des droits réduits (événements et offres seulement)
@@ -249,6 +247,16 @@ fiche, mais pas sur la carte.
 
 **Après application** : `select * from public.get_event_interest_summary();` (rôle service : vide
 tant que personne n'a répondu).
+
+### Ce que fait 0023 (finitions PRO v1)
+
+- **Fichiers du lieu** : seuls un propriétaire (ou TÉCAP) ajoutent, remplacent ou suppriment des
+  fichiers dans le dossier du lieu du bucket public `venue-photos`.
+- **Limite d'intérêt** : au plus 30 changements par minute et par utilisateur (erreur `PT429`,
+  HTTP 429). La table `interest_throttle` n'est lisible par personne.
+- **Équipe** : `admin_venue_members`, `admin_add_venue_member_by_email` (compte existant seulement)
+  et `admin_set_member_role` sont réservées à l'admin ; un lieu qui a une équipe garde toujours un propriétaire (ni rétrogradation ni retrait du
+  dernier).
 
 ## 2. Actions manuelles liées à 0012
 

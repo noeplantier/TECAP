@@ -418,6 +418,14 @@ export type Database = {
         Returns: string;
       };
       admin_add_venue_member: { Args: { p_venue: string; p_user: string }; Returns: undefined };
+      admin_venue_members: {
+        Args: { p_venue: string };
+        Returns: { user_id: string; first_name: string; email: string; role: MemberRole }[];
+      };
+      admin_add_venue_member_by_email: {
+        Args: { p_venue: string; p_email: string; p_role?: MemberRole };
+        Returns: 'added' | 'already_member' | 'unknown_account';
+      };
       admin_set_member_role: {
         Args: { p_venue: string; p_user: string; p_role: MemberRole };
         Returns: undefined;

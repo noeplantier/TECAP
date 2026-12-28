@@ -22,7 +22,7 @@ const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 800 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
-const names = ['DiscoverTab', 'OutingsTab', 'MessagesTab', 'ProfileTab', 'ShopTab'];
+const names = ['HomeTab', 'DiscoverTab', 'OutingsTab', 'MessagesTab', 'ProfileTab', 'ShopTab'];
 const stateFor = (activeIndex: number, nested?: string) => ({
   index: activeIndex,
   routes: names.map((name, i) => ({
@@ -59,11 +59,19 @@ afterEach(() => {
 });
 
 describe('TecapFloatingTabBar', () => {
-  it('shows the five tabs with visible labels', async () => {
+  it('shows the six tabs with visible labels, Home first', async () => {
     mockUnread.mockResolvedValue(0);
     renderBar(stateFor(0));
-    for (const label of ['Découvrir', 'Sorties', 'Messages', 'Profil', 'Boutique'])
+    for (const label of ['Home', 'Découvrir', 'Sorties', 'Messages', 'Profil', 'Boutique'])
       expect(await screen.findByText(label)).toBeTruthy();
+  });
+
+  it('steps aside for a conversation opened from another tab, before its stack has a state', () => {
+    mockUnread.mockResolvedValue(0);
+    const state = stateFor(3);
+    state.routes[3] = { ...state.routes[3]!, params: { screen: 'Conversation' } } as never;
+    renderBar(state);
+    expect(screen.queryByText('Messages')).toBeNull();
   });
 
   it('badges the Messages tab with the number of unread messages, not notifications', async () => {
@@ -89,13 +97,13 @@ describe('TecapFloatingTabBar', () => {
 
   it('gives the whole bottom of the screen to the composer inside a conversation', async () => {
     mockUnread.mockResolvedValue(0);
-    renderBar(stateFor(2, 'Conversation'));
+    renderBar(stateFor(3, 'Conversation'));
     expect(screen.queryByText('Découvrir')).toBeNull();
   });
 
   it('keeps the bar on the conversation list', async () => {
     mockUnread.mockResolvedValue(0);
-    renderBar(stateFor(2, 'MessagesHome'));
+    renderBar(stateFor(3, 'MessagesHome'));
     expect(await screen.findByText('Découvrir')).toBeTruthy();
   });
 });

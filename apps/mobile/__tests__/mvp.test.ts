@@ -12,13 +12,14 @@ describe('TECAP local MVP', () => {
 
   it('exposes exactly the five requested tabs in their required order', () => {
     expect(TECAP_TAB_ORDER).toEqual([
+      { name: 'HomeTab', label: 'Home' },
       { name: 'DiscoverTab', label: 'Découvrir' },
       { name: 'OutingsTab', label: 'Sorties' },
       { name: 'MessagesTab', label: 'Messages' },
       { name: 'ProfileTab', label: 'Profil' },
       { name: 'ShopTab', label: 'Boutique' },
     ]);
-    expect(TECAP_TAB_ORDER).toHaveLength(5);
+    expect(TECAP_TAB_ORDER).toHaveLength(6);
   });
 
   it('uses the exact TÉCAP pink and gold brand colors', () => {

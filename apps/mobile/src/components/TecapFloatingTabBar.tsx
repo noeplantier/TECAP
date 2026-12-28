@@ -8,11 +8,12 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isBackendEnabled } from '../lib/runtime';
 import { useUnreadMessageCount, useUnreadRealtime } from '../hooks';
 import { useAppStore } from '../state/useAppStore';
-import { background, colors, radius } from '../theme';
+import { background, colors, glow, gradients, radius } from '../theme';
 import { NeonIcon, type NeonIconName } from './NeonIcon';
 
 type TabBarState = {
@@ -21,6 +22,7 @@ type TabBarState = {
     key: string;
     name: string;
     state?: { index?: number; routes: Array<{ name: string }> };
+    params?: object;
   }>;
 };
 type TabBarNavigation = { navigate: (name: string, params?: object) => void };
@@ -32,6 +34,7 @@ type TabDefinition = {
 };
 
 const tabItems: Record<string, TabDefinition> = {
+  HomeTab: { label: 'Home', icon: 'home-outline', activeIcon: 'home', accent: 'pink' },
   DiscoverTab: { label: 'Découvrir', icon: 'eye-outline', activeIcon: 'eye', accent: 'pink' },
   OutingsTab: {
     label: 'Sorties',
@@ -54,6 +57,7 @@ const tabItems: Record<string, TabDefinition> = {
   },
 };
 const tabRoots: Record<string, string> = {
+  HomeTab: 'Home',
   DiscoverTab: 'DiscoverHome',
   OutingsTab: 'OutingsHome',
   MessagesTab: 'MessagesHome',
@@ -83,7 +87,10 @@ export function TecapFloatingTabBar({
   // Inside a conversation the composer needs the whole bottom of the screen.
   const focusedRoute = state.routes[state.index];
   const nested = focusedRoute?.state;
-  const nestedName = nested?.routes[nested.index ?? nested.routes.length - 1]?.name;
+  // Until the nested stack has a state of its own, the screen asked for is in the params.
+  const nestedName = nested
+    ? nested.routes[nested.index ?? nested.routes.length - 1]?.name
+    : (focusedRoute?.params as { screen?: string } | undefined)?.screen;
   if (focusedRoute?.name === 'MessagesTab' && nestedName === 'Conversation') return null;
   return (
     <View
@@ -94,6 +101,13 @@ export function TecapFloatingTabBar({
       ]}
     >
       <View style={styles.capsule} accessibilityRole='tablist'>
+        <LinearGradient
+          pointerEvents='none'
+          colors={gradients.hudLine}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.capsuleLine}
+        />
         {state.routes.map((route) => {
           const active = state.routes[state.index]?.name === route.name;
           const item = tabItems[route.name] ?? tabItems.DiscoverTab!;
@@ -199,13 +213,13 @@ function DiscoverEyeIcon({
 }
 
 const styles = StyleSheet.create({
-  dock: { paddingHorizontal: 14, paddingTop: 6, backgroundColor: 'transparent' },
-  dockNarrow: { paddingHorizontal: 4 },
+  dock: { paddingHorizontal: 6, paddingTop: 6, backgroundColor: 'transparent' },
+  dockNarrow: { paddingHorizontal: 2 },
   capsule: {
     minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
     paddingVertical: 4,
     borderRadius: radius.pill,
     backgroundColor: background.glass,
@@ -217,6 +231,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 5 },
     elevation: 8,
   },
+  capsuleLine: { position: 'absolute', top: 0, left: 28, right: 28, height: 1 },
   tab: {
     flex: 1,
     minWidth: 0,
@@ -225,17 +240,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 3,
     borderRadius: radius.pill,
-    paddingHorizontal: 1,
   },
   tabActivePink: {
     backgroundColor: colors.pinkWash,
-    borderColor: colors.pinkSoft,
+    borderColor: colors.pink,
     borderWidth: StyleSheet.hairlineWidth,
+    ...glow.pink,
   },
   tabActiveGold: {
     backgroundColor: colors.goldWash,
-    borderColor: colors.goldSoft,
+    borderColor: colors.gold,
     borderWidth: StyleSheet.hairlineWidth,
+    ...glow.gold,
   },
   pressed: { opacity: 0.72 },
   iconWrap: { minHeight: 22, minWidth: 24, alignItems: 'center', justifyContent: 'center' },
@@ -252,6 +268,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   badgeText: { color: colors.text, fontSize: 11, fontWeight: '800' },
-  label: { fontSize: 11, includeFontPadding: false },
+  label: { fontSize: 11, letterSpacing: -0.3, includeFontPadding: false },
   labelActive: { fontWeight: '700' },
 });

@@ -9,7 +9,7 @@ import {
 import { useConversations } from '../hooks';
 import { demoProfiles } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToDiscover, goToMessages } from '../navigation/routes';
+import { goToDiscover, goToHome, goToMessages } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing, typography } from '../theme';
 
@@ -42,7 +42,7 @@ export function LikesScreen({ navigation }: { navigation: Navigation }) {
         kicker='MES LIKES'
         title='Tes likes réciproques'
         subtitle='Les personnes qui t’ont liké aussi. Avant un match, personne ne voit qui l’a liké.'
-        onBack={() => (navigation.goBack ? navigation.goBack() : goToDiscover(navigation, 'Home'))}
+        onBack={() => (navigation.goBack ? navigation.goBack() : goToHome(navigation))}
       />
       {isBackendEnabled && conversations.isLoading ? (
         <LoadingSkeleton label='Chargement de tes likes réciproques' />

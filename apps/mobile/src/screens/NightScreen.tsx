@@ -13,7 +13,7 @@ import { useEvents } from '../hooks';
 import { demoPhotos } from '../lib/demo';
 import { formatEventWhen } from '../lib/pro';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToDiscover, goToOutings } from '../navigation/routes';
+import { goToHome, goToOutings } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing, typography } from '../theme';
 
@@ -33,7 +33,7 @@ export function NightScreen({ navigation }: { navigation: Navigation }) {
       <ScreenHeader
         kicker={`TÉCAP NIGHT · ${city.toLocaleUpperCase('fr-FR')} · 18+`}
         title='On se capte IRL.'
-        onBack={() => goToDiscover(navigation, 'Home')}
+        onBack={() => goToHome(navigation)}
       />
       <Image source={{ uri: demoPhotos.night }} style={styles.hero} accessible={false} />
 

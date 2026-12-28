@@ -4,6 +4,7 @@ export type NavigationProp = {
 };
 
 export const TAB_ROUTES = {
+  home: 'HomeTab',
   discover: 'DiscoverTab',
   outings: 'OutingsTab',
   messages: 'MessagesTab',
@@ -21,6 +22,11 @@ export function navigateToTab(
     screen: tab,
     ...(screen ? { params: { screen, ...(params ? { params } : {}) } } : {}),
   });
+}
+
+/** The app's front page, with the TÉCAP banner. */
+export function goToHome(navigation: NavigationProp) {
+  navigateToTab(navigation, TAB_ROUTES.home, 'Home');
 }
 
 export function goToDiscover(

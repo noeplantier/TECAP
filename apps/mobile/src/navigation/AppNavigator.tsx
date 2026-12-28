@@ -54,6 +54,7 @@ import { TECAP_TAB_ORDER } from './tabConfig';
 
 const RootStack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+const HomeStack = createNativeStackNavigator();
 const DiscoverStack = createNativeStackNavigator();
 const OutingsStack = createNativeStackNavigator();
 const MessagesStack = createNativeStackNavigator();
@@ -62,7 +63,6 @@ const ShopStack = createNativeStackNavigator();
 
 type DiscoverParamList = {
   DiscoverHome: undefined;
-  Home: undefined;
   Match:
     | {
         matchId?: string;
@@ -115,6 +115,7 @@ type ProfileParamList = {
 };
 type ShopParamList = { ShopHome: undefined };
 type MainTabParamList = {
+  HomeTab: NavigatorScreenParams<{ Home: undefined }>;
   DiscoverTab: NavigatorScreenParams<DiscoverParamList>;
   OutingsTab: NavigatorScreenParams<OutingsParamList>;
   MessagesTab: NavigatorScreenParams<MessagesParamList>;
@@ -158,11 +159,11 @@ const linking: LinkingOptions<RootParamList> = {
       MainTabs: {
         path: '',
         screens: {
+          HomeTab: { path: 'home', screens: { Home: '' } },
           DiscoverTab: {
             path: 'discover',
             screens: {
               DiscoverHome: '',
-              Home: 'home',
               Match: 'match',
               Invitation: 'invitation',
               ProfileDetail: 'profile/:profileId',
@@ -234,11 +235,18 @@ const navigationTheme = {
   },
 };
 
+function HomeStackScreen() {
+  return (
+    <HomeStack.Navigator screenOptions={{ headerShown: false }}>
+      <HomeStack.Screen name='Home' component={HomeScreen} />
+    </HomeStack.Navigator>
+  );
+}
+
 function DiscoverStackScreen() {
   return (
     <DiscoverStack.Navigator screenOptions={{ headerShown: false }}>
       <DiscoverStack.Screen name='DiscoverHome' component={DiscoverScreen} />
-      <DiscoverStack.Screen name='Home' component={HomeScreen} />
       <DiscoverStack.Screen name='Match' component={MatchScreen} />
       <DiscoverStack.Screen name='Invitation' component={InvitationFlowScreen} />
       <DiscoverStack.Screen name='ProfileDetail' component={ProfileDetailScreen} />
@@ -291,6 +299,7 @@ function ShopStackScreen() {
 }
 
 const tabScreens = {
+  HomeTab: HomeStackScreen,
   DiscoverTab: DiscoverStackScreen,
   OutingsTab: OutingsStackScreen,
   MessagesTab: MessagesStackScreen,
@@ -301,7 +310,7 @@ const tabScreens = {
 function MainTabs() {
   return (
     <Tab.Navigator
-      initialRouteName='DiscoverTab'
+      initialRouteName='HomeTab'
       tabBar={(props) => <TecapFloatingTabBar {...props} />}
       screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true }}
     >

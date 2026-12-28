@@ -21,7 +21,7 @@ import {
 } from '../lib/outings';
 import { isBackendEnabled } from '../lib/runtime';
 import { DEFAULT_ZONE } from '../lib/zones';
-import { goToDiscover } from '../navigation/routes';
+import { goToHome } from '../navigation/routes';
 import { describeError } from '../services';
 import { useAppStore } from '../state/useAppStore';
 import { colors, spacing } from '../theme';
@@ -178,9 +178,7 @@ export function EveningStatusScreen({
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps='handled'>
       <View style={styles.header}>
         <Pressable
-          onPress={() =>
-            navigation.goBack ? navigation.goBack() : goToDiscover(navigation, 'Home')
-          }
+          onPress={() => (navigation.goBack ? navigation.goBack() : goToHome(navigation))}
           accessibilityRole='button'
           accessibilityLabel='Retour'
           style={styles.iconButton}

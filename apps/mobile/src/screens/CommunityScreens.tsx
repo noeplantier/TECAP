@@ -1,4 +1,5 @@
 import { PrimaryButton, SecondaryButton } from '../components/ui';
+import { Tappable } from '../components/ui/Tappable';
 import { useMemo, useState } from 'react';
 import {
   Alert,
@@ -36,7 +37,7 @@ import { venuePhotoUrl } from '../services';
 import { describeError, type ZoneWaitlistStatus } from '../services';
 import { DEFAULT_ZONE, pilotZoneNames, PILOT_ZONES, type PilotZone } from '../lib/zones';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToDiscover, goToOutings } from '../navigation/routes';
+import { goToProfile, goToOutings } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, glow, radius, spacing } from '../theme';
 
@@ -221,9 +222,9 @@ export function VenueDetailScreen({
           contentContainerStyle={styles.peopleRow}
         >
           {people.map((person) => (
-            <Pressable
+            <Tappable
               key={person.id}
-              onPress={() => goToDiscover(navigation, 'ProfileDetail', { profileId: person.id })}
+              onPress={() => goToProfile(navigation, person.id)}
               style={styles.personCard}
             >
               <Image source={{ uri: person.photo }} style={styles.personPhoto} />
@@ -233,7 +234,7 @@ export function VenueDetailScreen({
               <Text style={styles.personStatus} numberOfLines={1}>
                 ● {person.status ?? venue}
               </Text>
-            </Pressable>
+            </Tappable>
           ))}
         </ScrollView>
       ) : (
@@ -499,10 +500,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 22,
   },
-  headerEyebrow: { color: colors.gold, fontSize: 11, letterSpacing: 1.1, fontWeight: '900' },
-  section: { color: colors.text, fontSize: 15, fontWeight: '900', marginBottom: 11 },
+  headerEyebrow: { color: colors.gold, fontSize: 11, letterSpacing: 1.1, fontWeight: '700' },
+  section: { color: colors.text, fontSize: 15, fontWeight: '700', marginBottom: 11 },
   grow: { flex: 1 },
-  name: { color: colors.text, fontSize: 12, fontWeight: '900' },
+  name: { color: colors.text, fontSize: 12, fontWeight: '700' },
   copy: { color: colors.mutedStrong, fontSize: 12, lineHeight: 17, marginTop: 4 },
   caption: { color: colors.muted, fontSize: 11, marginTop: 4 },
   venueHero: {
@@ -516,8 +517,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   venueShade: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.scrim },
-  heroEyebrow: { color: colors.gold, fontSize: 12, fontWeight: '900', letterSpacing: 1 },
-  heroTitle: { color: colors.text, fontSize: 28, fontWeight: '900', marginTop: 7 },
+  heroEyebrow: { color: colors.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1 },
+  heroTitle: { color: colors.text, fontSize: 28, fontWeight: '700', marginTop: 7 },
   heroMeta: { color: colors.mutedStrong, fontSize: 12, marginTop: 4 },
   attendanceCard: {
     flexDirection: 'row',
@@ -530,8 +531,8 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 11,
   },
-  attendanceNumber: { color: colors.pinkLight, fontSize: 29, fontWeight: '900' },
-  liveDot: { color: colors.green, fontSize: 11, fontWeight: '900' },
+  attendanceNumber: { color: colors.pinkLight, fontSize: 29, fontWeight: '700' },
+  liveDot: { color: colors.green, fontSize: 11, fontWeight: '700' },
   detailsCard: {
     backgroundColor: colors.surface,
     borderColor: colors.line,
@@ -556,7 +557,7 @@ const styles = StyleSheet.create({
   personName: {
     color: colors.text,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     marginTop: 7,
     marginHorizontal: 8,
   },
@@ -570,7 +571,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 14,
   },
-  primaryButtonText: { color: colors.onAccent, fontSize: 12, fontWeight: '900' },
+  primaryButtonText: { color: colors.onAccent, fontSize: 12, fontWeight: '700' },
   textButton: {
     minHeight: 44,
     justifyContent: 'center',
@@ -618,15 +619,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.magentaDeep,
     opacity: 0.45,
   },
-  waitlistEyebrow: { color: colors.gold, fontSize: 12, fontWeight: '900', letterSpacing: 1.3 },
+  waitlistEyebrow: { color: colors.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1.3 },
   waitlistTitle: {
     color: colors.text,
     fontSize: 37,
     lineHeight: 40,
-    fontWeight: '900',
+    fontWeight: '700',
     marginTop: 11,
   },
-  waitlistSlogan: { color: colors.pinkLight, fontSize: 15, fontWeight: '900', marginTop: 10 },
+  waitlistSlogan: { color: colors.pinkLight, fontSize: 15, fontWeight: '700', marginTop: 10 },
   counterCard: {
     backgroundColor: colors.surface,
     borderColor: colors.goldSoft,
@@ -636,8 +637,8 @@ const styles = StyleSheet.create({
     marginTop: 13,
   },
   counterTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  counterLabel: { color: colors.gold, fontSize: 12, fontWeight: '900', letterSpacing: 0.8 },
-  counterValue: { color: colors.text, fontSize: 25, fontWeight: '900', marginTop: 3 },
+  counterLabel: { color: colors.gold, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 },
+  counterValue: { color: colors.text, fontSize: 25, fontWeight: '700', marginTop: 3 },
   counterUnit: { color: colors.muted, fontSize: 13, fontWeight: '700' },
   counterIcon: { color: colors.gold, fontSize: 26 },
   progressTrack: {
@@ -669,7 +670,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkboxOn: { backgroundColor: colors.pink, borderColor: colors.pink },
-  checkboxText: { color: colors.canvas, fontSize: 12, fontWeight: '900' },
+  checkboxText: { color: colors.canvas, fontSize: 12, fontWeight: '700' },
   consentText: { flex: 1, color: colors.mutedStrong, fontSize: 12, lineHeight: 17 },
   finePrint: {
     color: colors.muted,
@@ -691,7 +692,7 @@ const styles = StyleSheet.create({
   waitlistNumber: {
     color: colors.gold,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 1,
     marginTop: 14,
   },

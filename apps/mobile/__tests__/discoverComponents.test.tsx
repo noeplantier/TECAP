@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { FiltersSheet } from '../src/components/discover/FiltersSheet';
 import { NoMoreProfiles } from '../src/components/discover/NoMoreProfiles';
-import { ProfileCard } from '../src/components/discover/ProfileCard';
 import { formatResetTime, QuotaBanner } from '../src/components/discover/QuotaBanner';
 import { SkeletonCard } from '../src/components/discover/SkeletonCard';
 import { DEFAULT_DISCOVER_FILTERS } from '../src/lib/discoveryFilters';
@@ -24,26 +23,6 @@ const profile = (overrides: Partial<DemoProfile> = {}): DemoProfile =>
     willMatchOnLike: false,
     ...overrides,
   }) as DemoProfile;
-
-describe('ProfileCard', () => {
-  it('shows name, age, city and the evening status when it is shared', () => {
-    render(<ProfileCard profile={profile({ status: 'bar · Le Chai' })} />);
-    expect(screen.getByText('Léa, 27')).toBeTruthy();
-    expect(screen.getByText(/Saint-Brieuc · moins de 5 km/)).toBeTruthy();
-    expect(screen.getByText('bar · Le Chai')).toBeTruthy();
-  });
-
-  it('shows no status chip when none is shared', () => {
-    render(<ProfileCard profile={profile()} />);
-    expect(screen.queryByText(/Le Chai/)).toBeNull();
-  });
-
-  it('falls back to the initial when there is no photo', () => {
-    render(<ProfileCard profile={profile({ photo: '' })} />);
-    expect(screen.getByTestId('profile-card-no-photo')).toBeTruthy();
-    expect(screen.getByText('L')).toBeTruthy();
-  });
-});
 
 describe('NoMoreProfiles', () => {
   const handlers = () => ({

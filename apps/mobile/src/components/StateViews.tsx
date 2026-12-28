@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceStrong,
     ...glow.pink,
   },
-  icon: { color: colors.pinkLight, fontSize: 24, fontWeight: '900' },
+  icon: { color: colors.pinkLight, fontSize: 24, fontWeight: '700' },
   title: { ...typography.cardTitle, color: colors.text, textAlign: 'center' },
   body: { ...typography.body, color: colors.mutedStrong, textAlign: 'center' },
   action: { alignSelf: 'stretch', marginTop: spacing.xs },

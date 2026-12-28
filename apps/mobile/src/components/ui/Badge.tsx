@@ -22,7 +22,7 @@ const styles = StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 0.4,
     paddingHorizontal: 9,
     paddingVertical: 4,

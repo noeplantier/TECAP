@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { AgendaEvent } from '../../lib/agenda';
 import { categoryLabel, formatEventWhen } from '../../lib/pro';
 import { colors, spacing, typography } from '../../theme';
+import { Tappable } from '../ui/Tappable';
 import { Badge, Card } from '../ui';
 import { EventInterestButtons } from './EventInterestButtons';
 
@@ -16,27 +17,18 @@ export function AgendaEventCard({
   onOpenVenue?: (event: AgendaEvent) => void;
 }) {
   const label = categoryLabel(event.category);
-  return (
-    <Card tone='pink' testID={`agenda-event-${event.id}`}>
+  const summary = (
+    <View style={styles.open}>
       <Text style={styles.when}>{formatEventWhen(event.startsAt)}</Text>
       <Text style={styles.name} accessibilityRole='header'>
         {event.name}
       </Text>
       {showVenue ? (
         <View style={styles.venueRow}>
-          {onOpenVenue ? (
-            <Pressable
-              onPress={() => onOpenVenue(event)}
-              accessibilityRole='link'
-              accessibilityLabel={`Voir la fiche de ${event.venueName}`}
-              style={styles.venueLink}
-              testID={`agenda-venue-${event.id}`}
-            >
-              <Text style={styles.venue}>{event.venueName}</Text>
-            </Pressable>
-          ) : (
-            <Text style={styles.venue}>{event.venueName}</Text>
-          )}
+          <Text style={styles.venue}>
+            {event.venueName}
+            {onOpenVenue ? '  ›' : ''}
+          </Text>
           {label ? (
             <View>
               <Badge label={label} tone='gold' />
@@ -46,12 +38,31 @@ export function AgendaEventCard({
       ) : null}
       {event.description ? <Text style={styles.body}>{event.description}</Text> : null}
       {event.info ? <Text style={styles.info}>{event.info}</Text> : null}
+    </View>
+  );
+  return (
+    <Card tone='pink' testID={`agenda-event-${event.id}`}>
+      {onOpenVenue ? (
+        // The whole announcement opens the venue; the interest buttons stay apart from it.
+        <Tappable
+          onPress={() => onOpenVenue(event)}
+          accessibilityRole='link'
+          accessibilityLabel={`Voir la fiche de ${event.venueName}`}
+          style={styles.open}
+          testID={`agenda-venue-${event.id}`}
+        >
+          {summary}
+        </Tappable>
+      ) : (
+        summary
+      )}
       <EventInterestButtons eventId={event.id} />
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  open: { gap: spacing.xs },
   when: { ...typography.eyebrow, color: colors.gold },
   name: { ...typography.title, color: colors.text },
   venueRow: {
@@ -60,7 +71,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  venueLink: { minHeight: 44, justifyContent: 'center', flexShrink: 1 },
   venue: { ...typography.body, color: colors.pinkLight },
   body: { ...typography.body, color: colors.mutedStrong },
   info: { ...typography.bodySmall, color: colors.muted },

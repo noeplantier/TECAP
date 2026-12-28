@@ -41,5 +41,5 @@ const styles = StyleSheet.create({
   eyebrow: { ...typography.eyebrow, color: colors.gold },
   title: { ...typography.title, color: colors.text },
   action: { minHeight: touch.min, justifyContent: 'center', paddingLeft: spacing.sm },
-  actionText: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
+  actionText: { color: colors.pinkLight, fontSize: 14, fontWeight: '600' },
 });

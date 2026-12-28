@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     minHeight: 56,
   },
-  title: { color: colors.text, fontSize: 17, fontWeight: '800', flex: 1 },
+  title: { color: colors.text, fontSize: 17, fontWeight: '600', flex: 1 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   closeText: { color: colors.mutedStrong, fontSize: 28, lineHeight: 30 },
   list: { paddingHorizontal: 12, paddingBottom: 8, gap: 2 },

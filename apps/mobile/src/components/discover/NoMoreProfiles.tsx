@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 24,
     lineHeight: 29,
-    fontWeight: '900',
+    fontWeight: '700',
     textAlign: 'center',
   },
   body: {

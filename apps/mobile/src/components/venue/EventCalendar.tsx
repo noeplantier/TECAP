@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   cellOn: { backgroundColor: colors.pink },
   day: { ...typography.body, color: colors.text },
   dayOut: { color: colors.muted, opacity: 0.5 },
-  dayToday: { color: colors.gold, fontWeight: '800' },
+  dayToday: { color: colors.gold, fontWeight: '600' },
   dayOn: { color: colors.text },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.gold, marginTop: 2 },
 });

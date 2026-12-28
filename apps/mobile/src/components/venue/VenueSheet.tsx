@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.pink,
   },
-  actionText: { ...typography.body, color: colors.text, fontWeight: '800' },
+  actionText: { ...typography.body, color: colors.text, fontWeight: '600' },
   thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   thumb: { width: 72, height: 72, borderRadius: radius.sm },
 });

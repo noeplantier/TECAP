@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     shadowColor: colors.goldHot,
   },
   markerMagenta: { backgroundColor: colors.magentaDeep, borderColor: colors.hotPink },
-  markerIcon: { color: colors.text, fontSize: 17, fontWeight: '900' },
+  markerIcon: { color: colors.text, fontSize: 17, fontWeight: '700' },
   countBadge: {
     position: 'absolute',
     right: -8,
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     borderColor: colors.text,
     borderWidth: 1,
   },
-  countText: { color: colors.text, fontSize: 12, fontWeight: '900' },
+  countText: { color: colors.text, fontSize: 12, fontWeight: '700' },
   privacyBadge: {
     position: 'absolute',
     left: 10,

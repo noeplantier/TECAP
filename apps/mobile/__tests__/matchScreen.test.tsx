@@ -37,16 +37,19 @@ describe('MatchScreen', () => {
     });
   });
 
-  it('goes back to the deck without sending anything', () => {
+  it('goes back to the people without sending anything', () => {
     renderMatch({ matchId: 'match-123', profileName: 'Léa' });
-    fireEvent.press(screen.getByText('Continuer à swiper'));
-    expect(navigation.navigate).toHaveBeenCalledWith('DiscoverHome');
+    fireEvent.press(screen.getByText('Voir d’autres profils'));
+    expect(navigation.navigate).toHaveBeenCalledWith('MainTabs', {
+      screen: 'HomeTab',
+      params: { screen: 'Home' },
+    });
   });
 
   it('keeps the back button reachable for assistive technology', () => {
     renderMatch({ matchId: 'match-123', profileName: 'Léa' });
     fireEvent.press(screen.getByLabelText('Retour'));
-    expect(navigation.navigate).toHaveBeenCalledWith('DiscoverHome');
+    expect(navigation.goBack).toHaveBeenCalled();
   });
 });
 

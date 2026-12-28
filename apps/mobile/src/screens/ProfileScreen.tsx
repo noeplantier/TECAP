@@ -12,7 +12,7 @@ import { PublicPreview } from '../components/profile/PublicPreview';
 import { ProfileSection } from '../components/profile/ProfileSection';
 import { ReminderSettings } from '../components/profile/ReminderSettings';
 import { ErrorState, LoadingState } from '../components/StateViews';
-import { PrimaryButton, SecondaryButton, ToggleRow } from '../components/ui';
+import { PrimaryButton, SecondaryButton, ToggleRow, Tappable } from '../components/ui';
 import {
   useAddGalleryPhoto,
   useDeleteAccount,
@@ -40,7 +40,7 @@ import {
 } from '../lib/profileFields';
 import { isBackendEnabled } from '../lib/runtime';
 import { PILOT_ZONES } from '../lib/zones';
-import { goToOutings } from '../navigation/routes';
+import { goToOutings, goToVenue } from '../navigation/routes';
 import { describeError, MAX_GALLERY_PHOTOS, PhotoUploadError, signOut } from '../services';
 import { useAppStore } from '../state/useAppStore';
 import { useProfileDrafts } from '../state/useProfileDrafts';
@@ -355,7 +355,11 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
       {!loadingProfile && !profileFailed ? (
         <>
           <View style={[styles.card, styles.summary]} testID='profile-summary'>
-            <View style={styles.identity}>
+            <Tappable
+              onPress={() => setPreviewOpen(true)}
+              accessibilityLabel='Aperçu de ma fiche'
+              style={styles.identity}
+            >
               {mainPhoto?.url ? (
                 <Image
                   source={{ uri: mainPhoto.url }}
@@ -383,7 +387,8 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                   </Text>
                 ) : null}
               </View>
-            </View>
+              <Text style={styles.identityChevron}>›</Text>
+            </Tappable>
             {showForm ? (
               <EditProfileForm
                 initial={{
@@ -465,6 +470,7 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
 
           <ProfileSection title='Mon TÉCAP' summary='Lieux, passages et idées pour toi'>
             <MyTecapRecap
+              onOpenPlace={(venue) => goToVenue(navigation, venue)}
               city={values.city}
               favoriteOuting={values.favoriteOuting}
               favoritePlaces={values.favoritePlaces}
@@ -473,14 +479,14 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
 
           <ProfileSection
             title='Visibilité et confidentialité'
-            summary={values.visible ? 'Visible dans Découvrir' : 'Masqué de Découvrir'}
+            summary={values.visible ? 'Visible par les membres' : 'Profil masqué'}
           >
             <ToggleRow
-              label='Apparaître dans Découvrir'
+              label='Apparaître dans les profils'
               hint={
                 values.visible
                   ? 'Ton profil peut être proposé aux personnes compatibles de ta zone.'
-                  : 'Ton profil est masqué de Découvrir. Tes matchs te voient toujours.'
+                  : 'Ton profil est masqué des rencontres. Tes matchs te voient toujours.'
               }
               value={values.visible}
               disabled={updateProfile.isPending}
@@ -527,22 +533,22 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
           <ProfileSection title='Notifications' summary='Rappel du soir, toutes tes notifications'>
             <ReminderSettings />
             <View style={styles.divider} />
-            <Pressable
+            <Tappable
               onPress={() => navigation.navigate('Notifications')}
               accessibilityRole='button'
               style={styles.linkRow}
             >
               <Text style={styles.rowTitle}>Voir toutes les notifications</Text>
               <Text style={styles.chevron}>›</Text>
-            </Pressable>
-            <Pressable
+            </Tappable>
+            <Tappable
               onPress={() => void requestNotifications()}
               accessibilityRole='button'
               style={styles.linkRow}
             >
               <Text style={styles.rowTitle}>Notifications système de cet appareil</Text>
               <Text style={styles.chevron}>›</Text>
-            </Pressable>
+            </Tappable>
             {notificationFeedback ? (
               <Text style={styles.feedback} accessibilityLiveRegion='polite'>
                 {notificationFeedback}
@@ -553,7 +559,7 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
           <InstallCard />
 
           <View style={styles.card}>
-            <Pressable
+            <Tappable
               onPress={() => goToOutings(navigation, 'EveningStatus')}
               accessibilityRole='button'
               style={[styles.linkRow, styles.inset]}
@@ -567,11 +573,11 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                 </Text>
               </View>
               <Text style={styles.chevron}>›</Text>
-            </Pressable>
+            </Tappable>
             {partnerVenue.data ? (
               <>
                 <View style={styles.rule} />
-                <Pressable
+                <Tappable
                   onPress={() => navigation.navigate('ProHome')}
                   accessibilityRole='button'
                   testID='open-pro'
@@ -582,13 +588,13 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                     <Text style={styles.rowHint}>{partnerVenue.data.name} · espace partenaire</Text>
                   </View>
                   <Text style={styles.chevron}>›</Text>
-                </Pressable>
+                </Tappable>
               </>
             ) : null}
             {isAdmin.data === true ? (
               <>
                 <View style={styles.rule} />
-                <Pressable
+                <Tappable
                   onPress={() => navigation.navigate('AdminDashboard')}
                   accessibilityRole='button'
                   testID='open-admin'
@@ -599,11 +605,11 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                     <Text style={styles.rowHint}>Admin · chiffres, lieux, codes QR</Text>
                   </View>
                   <Text style={styles.chevron}>›</Text>
-                </Pressable>
+                </Tappable>
               </>
             ) : null}
             <View style={styles.rule} />
-            <Pressable
+            <Tappable
               onPress={() => navigation.navigate('Safety')}
               accessibilityRole='button'
               style={[styles.linkRow, styles.inset]}
@@ -613,7 +619,7 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
                 <Text style={styles.rowHint}>Conseils, blocage et signalement</Text>
               </View>
               <Text style={styles.chevron}>›</Text>
-            </Pressable>
+            </Tappable>
           </View>
 
           {__DEV__ && (
@@ -703,9 +709,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitial: { color: colors.text, fontSize: 30, fontWeight: '900' },
+  avatarInitial: { color: colors.text, fontSize: 30, fontWeight: '700' },
+  identityChevron: { color: colors.gold, fontSize: 24 },
   identityCopy: { flex: 1, gap: 2 },
-  name: { color: colors.text, fontSize: 22, fontWeight: '900' },
+  name: { color: colors.text, fontSize: 22, fontWeight: '700' },
   location: { color: colors.mutedStrong, fontSize: 14 },
   meta: { color: colors.muted, fontSize: 13 },
   bio: { color: colors.mutedStrong, fontSize: 15, lineHeight: 22 },
@@ -724,7 +731,7 @@ const styles = StyleSheet.create({
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   readOnly: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 },
   rowCopy: { flex: 1 },
-  rowTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  rowTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
   rowHint: { color: colors.mutedStrong, fontSize: 13, lineHeight: 19, marginTop: 3 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line, marginVertical: 10 },
   linkRow: {

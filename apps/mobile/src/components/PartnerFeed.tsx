@@ -1,4 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { Tappable } from './ui/Tappable';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { usePartnerFeed } from '../hooks';
 import { formatEventWhen } from '../lib/pro';
@@ -76,7 +77,8 @@ export function PartnerFeed({
               style={styles.largeCard}
               testID={`partner-${item.kind}-${item.id}`}
             >
-              <View style={styles.largeMedia}>
+              {/* A shortcut for the finger: the button below stays the one announced. */}
+              <Tappable onPress={open} accessible={false} style={styles.largeMedia}>
                 {item.photoUrl ? (
                   <Image
                     source={{ uri: item.photoUrl }}
@@ -104,7 +106,7 @@ export function PartnerFeed({
                     {item.venueName} · {untilText(item)}
                   </Text>
                 </View>
-              </View>
+              </Tappable>
               <Pressable
                 onPress={open}
                 accessibilityRole='button'
@@ -119,7 +121,7 @@ export function PartnerFeed({
             </View>
           );
         return (
-          <Pressable
+          <Tappable
             key={`${item.kind}-${item.id}`}
             onPress={open}
             accessibilityRole='button'
@@ -146,7 +148,7 @@ export function PartnerFeed({
                 {untilText(item)}
               </Text>
             </View>
-          </Pressable>
+          </Tappable>
         );
       })}
     </View>
@@ -155,7 +157,7 @@ export function PartnerFeed({
 
 const styles = StyleSheet.create({
   section: { gap: 10 },
-  sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '900' },
+  sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
   card: {
     flexDirection: 'row',
     gap: 12,
@@ -173,12 +175,12 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     color: colors.mutedStrong,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   labelPromoted: { color: colors.goldLight },
-  title: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  title: { color: colors.text, fontSize: 16, fontWeight: '600' },
   meta: { color: colors.mutedStrong, fontSize: 13 },
   largeCard: {
     borderRadius: radius.lg,
@@ -195,7 +197,7 @@ const styles = StyleSheet.create({
     left: 12,
     color: colors.text,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     backgroundColor: colors.overlay,
@@ -208,7 +210,7 @@ const styles = StyleSheet.create({
   },
   chipPromoted: { color: colors.goldLight, borderColor: colors.goldSoft },
   largeCopy: { padding: 14, gap: 2 },
-  largeTitle: { color: colors.text, fontSize: 20, lineHeight: 25, fontWeight: '900' },
+  largeTitle: { color: colors.text, fontSize: 20, lineHeight: 25, fontWeight: '700' },
   largeMeta: { color: colors.mutedStrong, fontSize: 13 },
   largeCta: {
     minHeight: 52,
@@ -216,7 +218,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.pinkAction,
   },
-  largeCtaText: { color: colors.onAccent, fontSize: 16, fontWeight: '900' },
+  largeCtaText: { color: colors.onAccent, fontSize: 16, fontWeight: '700' },
   pressed: { opacity: 0.85 },
   empty: {
     gap: 6,

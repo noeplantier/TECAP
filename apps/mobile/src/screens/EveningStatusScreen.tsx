@@ -21,7 +21,7 @@ import {
 } from '../lib/outings';
 import { isBackendEnabled } from '../lib/runtime';
 import { DEFAULT_ZONE } from '../lib/zones';
-import { goToHome } from '../navigation/routes';
+import { goToHome, goToOutings } from '../navigation/routes';
 import { describeError } from '../services';
 import { useAppStore } from '../state/useAppStore';
 import { colors, spacing } from '../theme';
@@ -247,6 +247,7 @@ export function EveningStatusScreen({
           citySlug={citySlug}
           selectedVenue={venue}
           onPickVenue={setVenue}
+          onOpenVenue={(name) => goToOutings(navigation, 'VenueDetail', { venue: name })}
           onSuggested={(suggestions) => (
             <PartnerFeed
               citySlug={citySlug}
@@ -327,12 +328,12 @@ const styles = StyleSheet.create({
   back: { color: colors.text, fontSize: 32 },
   brandHeader: { alignItems: 'center', gap: 2 },
   context: { color: colors.pinkLight, fontSize: 12, letterSpacing: 0.8, fontWeight: '700' },
-  heroTitle: { color: colors.text, fontSize: 26, lineHeight: 32, fontWeight: '900', marginTop: 3 },
+  heroTitle: { color: colors.text, fontSize: 26, lineHeight: 32, fontWeight: '700', marginTop: 3 },
   meta: { color: colors.mutedStrong, fontSize: 14, marginTop: 5 },
   current: { marginTop: 14 },
-  currentTitle: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
+  currentTitle: { color: colors.pinkLight, fontSize: 14, fontWeight: '600' },
   currentBody: { color: colors.text, fontSize: 14, marginTop: 4 },
-  question: { color: colors.text, fontSize: 18, fontWeight: '900', marginTop: 20 },
+  question: { color: colors.text, fontSize: 18, fontWeight: '700', marginTop: 20 },
   form: { gap: 14, marginTop: 12 },
   partners: { marginTop: 18 },
   info: { gap: 14, marginTop: 14 },

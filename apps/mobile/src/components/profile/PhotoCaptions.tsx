@@ -102,7 +102,7 @@ function Row({
 
 const styles = StyleSheet.create({
   list: { gap: 12, marginTop: 6 },
-  title: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  title: { color: colors.text, fontSize: 15, fontWeight: '600' },
   row: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   thumb: { width: 64, height: 80, borderRadius: radius.sm },
   noThumb: { backgroundColor: colors.surfaceSoft },
@@ -121,5 +121,5 @@ const styles = StyleSheet.create({
   },
   error: { color: colors.danger, fontSize: 13, lineHeight: 18 },
   save: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  saveText: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
+  saveText: { color: colors.pinkLight, fontSize: 14, fontWeight: '600' },
 });

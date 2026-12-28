@@ -1,12 +1,3 @@
-import { useEffect, useState } from 'react';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,7 +26,6 @@ type TabDefinition = {
 
 const tabItems: Record<string, TabDefinition> = {
   HomeTab: { label: 'Home', icon: 'home-outline', activeIcon: 'home', accent: 'pink' },
-  DiscoverTab: { label: 'Découvrir', icon: 'eye-outline', activeIcon: 'eye', accent: 'pink' },
   OutingsTab: {
     label: 'Sorties',
     icon: 'location-outline',
@@ -58,7 +48,6 @@ const tabItems: Record<string, TabDefinition> = {
 };
 const tabRoots: Record<string, string> = {
   HomeTab: 'Home',
-  DiscoverTab: 'DiscoverHome',
   OutingsTab: 'OutingsHome',
   MessagesTab: 'MessagesHome',
   ProfileTab: 'ProfileHome',
@@ -75,7 +64,6 @@ export function TecapFloatingTabBar({
   const insets = useSafeAreaInsets();
   // On narrow phones the dock hugs the edges so no label is cut.
   const narrow = useWindowDimensions().width < 360;
-  const [discoverBlinkSignal, setDiscoverBlinkSignal] = useState(0);
   const localUnread = useAppStore(
     (appState) =>
       appState.messages.filter((message) => !message.read && message.sender === 'them').length,
@@ -110,7 +98,7 @@ export function TecapFloatingTabBar({
         />
         {state.routes.map((route) => {
           const active = state.routes[state.index]?.name === route.name;
-          const item = tabItems[route.name] ?? tabItems.DiscoverTab!;
+          const item = tabItems[route.name] ?? tabItems.HomeTab!;
           const color = active
             ? item.accent === 'gold'
               ? colors.gold
@@ -120,9 +108,6 @@ export function TecapFloatingTabBar({
             <Pressable
               key={route.key}
               onPress={() => {
-                if (route.name === 'DiscoverTab') {
-                  setDiscoverBlinkSignal((signal) => signal + 1);
-                }
                 navigation.navigate(
                   route.name,
                   active ? { screen: tabRoots[route.name] } : undefined,
@@ -143,20 +128,12 @@ export function TecapFloatingTabBar({
               ]}
             >
               <View style={styles.iconWrap}>
-                {route.name === 'DiscoverTab' ? (
-                  <DiscoverEyeIcon
-                    color={color}
-                    active={active}
-                    blinkSignal={discoverBlinkSignal}
-                  />
-                ) : (
-                  <NeonIcon
-                    name={active ? item.activeIcon : item.icon}
-                    size={20}
-                    color={color}
-                    tone={active ? (item.accent === 'gold' ? 'gold' : 'pink') : 'none'}
-                  />
-                )}
+                <NeonIcon
+                  name={active ? item.activeIcon : item.icon}
+                  size={22}
+                  color={color}
+                  tone={active ? (item.accent === 'gold' ? 'gold' : 'pink') : 'none'}
+                />
                 {route.name === 'MessagesTab' && unreadCount > 0 && (
                   <View style={styles.badge}>
                     <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -174,41 +151,6 @@ export function TecapFloatingTabBar({
         })}
       </View>
     </View>
-  );
-}
-
-function DiscoverEyeIcon({
-  color,
-  active,
-  blinkSignal,
-}: {
-  color: string;
-  active: boolean;
-  blinkSignal: number;
-}) {
-  const reduceMotion = useReducedMotion();
-  const scaleY = useSharedValue(1);
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleY: scaleY.value }],
-  }));
-
-  useEffect(() => {
-    if (blinkSignal === 0 || reduceMotion) return;
-    scaleY.value = withSequence(
-      withTiming(0.06, { duration: 75, easing: Easing.in(Easing.quad) }),
-      withTiming(1, { duration: 125, easing: Easing.out(Easing.quad) }),
-    );
-  }, [blinkSignal, reduceMotion, scaleY]);
-
-  return (
-    <Animated.View style={animatedStyle}>
-      <NeonIcon
-        name={active ? 'eye' : 'eye-outline'}
-        size={20}
-        color={color}
-        tone={active ? 'pink' : 'none'}
-      />
-    </Animated.View>
   );
 }
 
@@ -267,7 +209,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
-  badgeText: { color: colors.text, fontSize: 11, fontWeight: '800' },
-  label: { fontSize: 11, letterSpacing: -0.3, includeFontPadding: false },
+  badgeText: { color: colors.text, fontSize: 11, fontWeight: '600' },
+  label: { fontSize: 11, includeFontPadding: false },
   labelActive: { fontWeight: '700' },
 });

@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.lg,
   },
   content: { padding: spacing.lg, paddingBottom: spacing.xl, gap: 10 },
-  title: { color: colors.text, fontSize: 22, fontWeight: '900' },
+  title: { color: colors.text, fontSize: 22, fontWeight: '700' },
   body: { color: colors.mutedStrong, fontSize: 15, lineHeight: 22 },
   demo: { color: colors.goldLight, fontSize: 13 },
   label: { color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 4 },
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   // Dark text: white on this red would only reach 3.1:1.
-  deleteText: { color: colors.canvas, fontWeight: '900', fontSize: 16 },
+  deleteText: { color: colors.canvas, fontWeight: '700', fontSize: 16 },
   disabled: { opacity: 0.4 },
   cancel: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   cancelText: { color: colors.text, fontWeight: '700', fontSize: 15 },

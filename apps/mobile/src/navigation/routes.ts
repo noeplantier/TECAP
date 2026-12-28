@@ -5,7 +5,6 @@ export type NavigationProp = {
 
 export const TAB_ROUTES = {
   home: 'HomeTab',
-  discover: 'DiscoverTab',
   outings: 'OutingsTab',
   messages: 'MessagesTab',
   profile: 'ProfileTab',
@@ -29,12 +28,17 @@ export function goToHome(navigation: NavigationProp) {
   navigateToTab(navigation, TAB_ROUTES.home, 'Home');
 }
 
-export function goToDiscover(
-  navigation: NavigationProp,
-  screen = 'DiscoverHome',
-  params?: Record<string, unknown>,
-) {
-  navigateToTab(navigation, TAB_ROUTES.discover, screen, params);
+/**
+ * A person's page, opened over whatever screen asked for it, so that back returns there. A match
+ * is given its conversation, to write rather than like again.
+ */
+export function goToProfile(navigation: NavigationProp, profileId: string, matchId?: string) {
+  navigation.navigate('ProfileDetail', { profileId, ...(matchId ? { matchId } : {}) });
+}
+
+/** A venue opened over the current screen (a profile, say), so that back returns to it. */
+export function goToVenue(navigation: NavigationProp, venue: string) {
+  navigation.navigate('Venue', { venue });
 }
 
 export function goToOutings(

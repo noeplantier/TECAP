@@ -28,7 +28,7 @@ export function QuotaBanner({
           {time ? `Un nouveau like sera possible vers ${time}. ` : ''}Tu peux continuer à passer des
           profils, c’est gratuit.
         </Text>
-        <PrimaryButton tone='gold' label='Découvrir Premium' onPress={onOpenShop} />
+        <PrimaryButton tone='gold' label='Voir Premium' onPress={onOpenShop} />
       </Card>
     </View>
   );

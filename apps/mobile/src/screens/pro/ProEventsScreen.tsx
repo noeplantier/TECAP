@@ -55,7 +55,7 @@ export function ProEventsScreen({ navigation }: { navigation: ProNavigation }) {
     <ProGate
       navigation={navigation}
       title='Événements et soirées'
-      subtitle='Publie tes temps forts : ils apparaissent dans Découvrir et dans « T’as quoi de prévu ce soir ? ».'
+      subtitle='Publie tes temps forts : ils apparaissent sur Home et dans « T’as quoi de prévu ce soir ? ».'
     >
       {(venue) => <Events venueId={venue.id} />}
     </ProGate>

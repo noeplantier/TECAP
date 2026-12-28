@@ -1,6 +1,5 @@
 export const TECAP_TAB_ORDER = [
   { name: 'HomeTab', label: 'Home' },
-  { name: 'DiscoverTab', label: 'Découvrir' },
   { name: 'OutingsTab', label: 'Sorties' },
   { name: 'MessagesTab', label: 'Messages' },
   { name: 'ProfileTab', label: 'Profil' },

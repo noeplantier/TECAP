@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingHorizontal: 16 },
   copy: { flex: 1, gap: 2 },
-  title: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  title: { color: colors.text, fontSize: 16, fontWeight: '600' },
   summary: { color: colors.muted, fontSize: 13 },
   chevron: { color: colors.mutedStrong, fontSize: 22, marginTop: -6 },
   chevronOpen: { color: colors.pink, transform: [{ rotate: '180deg' }], marginTop: 6 },

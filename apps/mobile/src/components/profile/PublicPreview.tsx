@@ -12,7 +12,7 @@ export function PublicPreview({
 }: Omit<ProfileStoryProps, 'distance' | 'venue'> & {
   visible: boolean;
   onClose: () => void;
-  /** True when the profile is hidden from Découvrir: nobody sees it right now. */
+  /** True when the profile is hidden from the people lists: nobody sees it right now. */
   hidden: boolean;
 }) {
   const reduceMotion = useReducedMotion();
@@ -37,7 +37,7 @@ export function PublicPreview({
         <ScrollView contentContainerStyle={styles.content} testID='public-preview'>
           {hidden ? (
             <Text style={styles.hidden}>
-              Ton profil est masqué de Découvrir : personne ne le voit pour l’instant, sauf tes
+              Ton profil est masqué des rencontres : personne ne le voit pour l’instant, sauf tes
               matchs.
             </Text>
           ) : null}
@@ -68,9 +68,9 @@ const styles = StyleSheet.create({
     paddingTop: 28,
     paddingBottom: 8,
   },
-  barTitle: { color: colors.text, fontSize: 18, fontWeight: '900' },
+  barTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
   close: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
-  closeText: { color: colors.pinkLight, fontWeight: '800', fontSize: 15 },
+  closeText: { color: colors.pinkLight, fontWeight: '600', fontSize: 15 },
   content: { padding: spacing.lg, paddingBottom: 40 },
   hidden: { color: colors.goldLight, fontSize: 14, lineHeight: 20, marginBottom: 12 },
   noBio: { color: colors.muted, fontSize: 15, marginTop: 14 },

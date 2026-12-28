@@ -8,6 +8,7 @@ import {
   PrimaryButton,
   ScreenHeader,
   SecondaryButton,
+  Tappable,
 } from '../components/ui';
 import { useEvents } from '../hooks';
 import { demoPhotos } from '../lib/demo';
@@ -47,13 +48,24 @@ export function NightScreen({ navigation }: { navigation: Navigation }) {
         />
       ) : nights.length ? (
         nights.map((night) => (
-          <Card key={night.id} tone='gold' testID={`night-${night.id}`}>
-            <Badge label='TÉCAP NIGHT' tone='gold' />
-            <Text style={styles.name}>{night.name}</Text>
-            <Text style={styles.meta}>
-              {formatEventWhen(night.starts_at)} · {night.venue} · {night.city}
-            </Text>
-          </Card>
+          <Tappable
+            key={night.id}
+            onPress={() =>
+              goToOutings(navigation, 'VenueDetail', {
+                venue: night.venue,
+                venueId: night.venue_id ?? undefined,
+              })
+            }
+            accessibilityLabel={`${night.name}, voir ${night.venue}`}
+          >
+            <Card tone='gold' testID={`night-${night.id}`}>
+              <Badge label='TÉCAP NIGHT' tone='gold' />
+              <Text style={styles.name}>{night.name}</Text>
+              <Text style={styles.meta}>
+                {formatEventWhen(night.starts_at)} · {night.venue} · {night.city} ›
+              </Text>
+            </Card>
+          </Tappable>
         ))
       ) : (
         <EmptyState

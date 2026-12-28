@@ -142,9 +142,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   box2On: { backgroundColor: colors.pinkAction, borderColor: colors.pink },
-  tick: { color: colors.text, fontSize: 14, fontWeight: '900' },
+  tick: { color: colors.text, fontSize: 14, fontWeight: '700' },
   optionLabel: { color: colors.mutedStrong, fontSize: 16, flex: 1 },
-  optionLabelOn: { color: colors.text, fontWeight: '800' },
+  optionLabelOn: { color: colors.text, fontWeight: '600' },
   done: {
     minHeight: 50,
     borderRadius: radius.pill,
@@ -152,5 +152,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  doneText: { color: colors.text, fontWeight: '900', fontSize: 16 },
+  doneText: { color: colors.text, fontWeight: '700', fontSize: 16 },
 });

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Tappable } from './ui/Tappable';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useEvents, useMapPois, usePartnerFeed } from '../hooks';
 import { poiPhotoForCategory } from '../lib/mapData';
@@ -19,6 +20,7 @@ export function TonightSuggestions({
   citySlug,
   selectedVenue,
   onPickVenue,
+  onOpenVenue,
   onSuggested,
 }: {
   plan: string;
@@ -26,6 +28,7 @@ export function TonightSuggestions({
   citySlug: string;
   selectedVenue: string;
   onPickVenue: (venueName: string) => void;
+  onOpenVenue?: (venueName: string) => void;
   /** Tells the page which partner items are already shown, so they are not listed twice. */
   onSuggested?: (suggestions: Suggestion[]) => React.ReactNode;
 }) {
@@ -85,7 +88,12 @@ export function TonightSuggestions({
               tone={item.label === 'Sponsorisé' ? 'gold' : 'neutral'}
               testID={`suggestion-${item.key}`}
             >
-              <View style={styles.row}>
+              <Tappable
+                onPress={() => onOpenVenue?.(item.venueName)}
+                disabled={!onOpenVenue}
+                accessibilityLabel={`Voir ${item.venueName}`}
+                style={styles.row}
+              >
                 {photo ? (
                   <Image source={{ uri: photo }} style={styles.photo} resizeMode='cover' />
                 ) : (
@@ -117,7 +125,7 @@ export function TonightSuggestions({
                       : ''}
                   </Text>
                 </View>
-              </View>
+              </Tappable>
               {chosen ? (
                 <SecondaryButton
                   tone='pink'
@@ -145,7 +153,7 @@ export function TonightSuggestions({
 
 const styles = StyleSheet.create({
   section: { gap: 10 },
-  title: { color: colors.text, fontSize: 18, fontWeight: '900' },
+  title: { color: colors.text, fontSize: 18, fontWeight: '700' },
   box: {
     gap: 8,
     padding: 14,
@@ -156,7 +164,7 @@ const styles = StyleSheet.create({
   },
   note: { color: colors.mutedStrong, fontSize: 14, lineHeight: 20 },
   retry: { minHeight: 44, justifyContent: 'center' },
-  retryText: { color: colors.pinkLight, fontSize: 15, fontWeight: '800' },
+  retryText: { color: colors.pinkLight, fontSize: 15, fontWeight: '600' },
   row: { flexDirection: 'row', gap: 12 },
   photo: { width: 84, height: 84, borderRadius: radius.md },
   noPhoto: {
@@ -168,12 +176,12 @@ const styles = StyleSheet.create({
   label: {
     color: colors.mutedStrong,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   sponsored: { color: colors.goldLight },
-  name: { color: colors.text, fontSize: 16, fontWeight: '900' },
+  name: { color: colors.text, fontSize: 16, fontWeight: '700' },
   meta: { color: colors.mutedStrong, fontSize: 13, lineHeight: 18 },
   reason: { color: colors.goldLight, fontSize: 12, lineHeight: 17, fontWeight: '700' },
 });

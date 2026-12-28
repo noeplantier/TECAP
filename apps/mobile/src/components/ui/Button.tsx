@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.5 },
   pressed: { transform: [{ scale: 0.98 }], opacity: 0.88 },
   label: { ...typography.button, flexShrink: 1 },
-  secondaryLabel: { fontSize: 15, fontWeight: '800' },
+  secondaryLabel: { fontSize: 15, fontWeight: '600' },
   onPink: { color: colors.onAccent },
   onGold: { color: colors.onGold },
   offText: { color: colors.mutedStrong },

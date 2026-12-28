@@ -156,7 +156,7 @@ export function ProfileSetupScreen({ onSignOut }: { onSignOut: () => void }) {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.canvas },
   container: { padding: spacing.xl, paddingTop: 64, gap: spacing.sm },
-  title: { color: colors.text, fontSize: 30, fontWeight: '800', marginTop: spacing.lg },
+  title: { color: colors.text, fontSize: 30, fontWeight: '600', marginTop: spacing.lg },
   subtitle: { color: colors.muted, fontSize: 15, lineHeight: 22, marginBottom: spacing.md },
   label: { color: colors.mutedStrong, fontSize: 13, fontWeight: '700', marginTop: spacing.sm },
   input: {
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginTop: 8 },
   checkbox: { width: 24, height: 24, borderRadius: 7, borderWidth: 1, borderColor: colors.muted },
   checkboxOn: { backgroundColor: colors.ivory, borderColor: colors.ivory },
-  check: { color: colors.ivoryText, textAlign: 'center', fontWeight: '900' },
+  check: { color: colors.ivoryText, textAlign: 'center', fontWeight: '700' },
   legal: { color: colors.mutedStrong, flex: 1, fontSize: 14 },
   error: { color: colors.danger, fontSize: 14, lineHeight: 20 },
   button: {
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: spacing.md,
   },
-  buttonText: { color: colors.ivoryText, fontWeight: '800', fontSize: 16 },
+  buttonText: { color: colors.ivoryText, fontWeight: '600', fontSize: 16 },
   textButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   textButtonLabel: { color: colors.pinkLight, fontWeight: '700' },
 });

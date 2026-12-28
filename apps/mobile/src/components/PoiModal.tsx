@@ -1,6 +1,6 @@
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { categoryLabels, poiPhotoForCategory, type TecapPoi } from '../lib/mapData';
-import { goToDiscover, goToOutings, type NavigationProp } from '../navigation/routes';
+import { goToOutings, type NavigationProp } from '../navigation/routes';
 import { colors, radius } from '../theme';
 import { PrimaryButton } from './ui/Button';
 import { CenteredModal } from './ui/CenteredModal';
@@ -15,7 +15,7 @@ export function poiActionLabel(poi: TecapPoi): string {
 /** Opens what the card's main action points to, from any tab. */
 export function openPoi(navigation: NavigationProp, poi: TecapPoi) {
   if (poi.action === 'event') goToOutings(navigation, 'Night');
-  else if (poi.action === 'invite') goToDiscover(navigation, 'Invitation');
+  else if (poi.action === 'invite') navigation.navigate('Invitation');
   else
     goToOutings(navigation, 'VenueDetail', {
       venue: poi.name,
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   pill: {
     color: colors.text,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     backgroundColor: colors.scrimStrong,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   },
   closeText: { color: colors.text, fontSize: 26, lineHeight: 28 },
   body: { padding: 20, gap: 4 },
-  title: { color: colors.text, fontSize: 22, lineHeight: 27, fontWeight: '900' },
+  title: { color: colors.text, fontSize: 22, lineHeight: 27, fontWeight: '700' },
   venue: { color: colors.mutedStrong, fontSize: 14, lineHeight: 20 },
   facts: {
     marginTop: 14,

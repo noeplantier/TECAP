@@ -16,7 +16,7 @@ import { Composer } from '../components/chat/Composer';
 import { InvitationCard, type InvitationAnswer } from '../components/chat/InvitationCard';
 import { MessageBubble } from '../components/chat/MessageBubble';
 import { SafetyMenu } from '../components/SafetyMenu';
-import { EmptyState } from '../components/ui';
+import { EmptyState, Tappable } from '../components/ui';
 import { ErrorState, LoadingState } from '../components/StateViews';
 import {
   useAppActive,
@@ -33,7 +33,7 @@ import { flattenMessages } from '../lib/chatCache';
 import { buildTimeline, type TimelineItem } from '../lib/chatTimeline';
 import { demoProfiles } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToDiscover } from '../navigation/routes';
+import { goToHome, goToProfile } from '../navigation/routes';
 import { describeError, type CatchRequest } from '../services';
 import { useSession } from '../state/SessionProvider';
 import { useAppStore } from '../state/useAppStore';
@@ -156,6 +156,7 @@ function BackendChat({ navigation, matchId }: { navigation: Navigation; matchId?
         city: partner.city,
       }}
       subtitle={partner.venue ? `Plan partagé · ${partner.venue}` : partner.city}
+      onOpenProfile={() => goToProfile(navigation, partner.id, matchId)}
       suggestions={icebreakers(partner)}
       timeline={timeline}
       userId={userId}
@@ -253,7 +254,7 @@ function DemoChat({ navigation, matchId }: { navigation: Navigation; matchId?: s
           icon='♡'
           title='Tes matchs apparaîtront ici'
           body='Like un profil qui sort ce soir et démarre une conversation quand le like est réciproque.'
-          action={{ label: 'Découvrir des profils', onPress: () => goToDiscover(navigation) }}
+          action={{ label: 'Voir les profils', onPress: () => goToHome(navigation) }}
         />
       </Shell>
     );
@@ -279,6 +280,7 @@ function DemoChat({ navigation, matchId }: { navigation: Navigation; matchId?: s
         city: profile.city,
       }}
       subtitle={writing ? 'Mode démo · écrit…' : 'Mode démo · conversation simulée'}
+      onOpenProfile={() => goToProfile(navigation, profile.id, selected.id)}
       suggestions={icebreakers(profile)}
       timeline={timeline}
       userId='demo-me'
@@ -343,6 +345,7 @@ type ChatViewProps = {
   timeline: TimelineItem[];
   userId: string | undefined;
   onBack: () => void;
+  onOpenProfile: () => void;
   onSend: (text: string) => string | null;
   onRetry: (clientMessageId: string) => void;
   onDiscard: (clientMessageId: string) => void;
@@ -392,21 +395,27 @@ function ChatView(props: ChatViewProps) {
       <View style={styles.container}>
         <View style={styles.header}>
           <BackButton onPress={props.onBack} />
-          {profile.photo ? (
-            <Image source={{ uri: profile.photo }} style={styles.avatar} />
-          ) : (
-            <View style={[styles.avatar, styles.avatarFallback]}>
-              <Text style={styles.avatarInitial}>{profile.name.slice(0, 1).toUpperCase()}</Text>
+          <Tappable
+            onPress={props.onOpenProfile}
+            accessibilityLabel={`Voir le profil de ${profile.name}`}
+            style={styles.person}
+          >
+            {profile.photo ? (
+              <Image source={{ uri: profile.photo }} style={styles.avatar} />
+            ) : (
+              <View style={[styles.avatar, styles.avatarFallback]}>
+                <Text style={styles.avatarInitial}>{profile.name.slice(0, 1).toUpperCase()}</Text>
+              </View>
+            )}
+            <View style={styles.headerCopy}>
+              <Text style={styles.title} numberOfLines={1}>
+                {profile.name}, {profile.age}
+              </Text>
+              <Text style={styles.subtitle} numberOfLines={1}>
+                {props.subtitle}
+              </Text>
             </View>
-          )}
-          <View style={styles.headerCopy}>
-            <Text style={styles.title} numberOfLines={1}>
-              {profile.name}, {profile.age}
-            </Text>
-            <Text style={styles.subtitle} numberOfLines={1}>
-              {props.subtitle}
-            </Text>
-          </View>
+          </Tappable>
           <Pressable
             onPress={() => setMenuOpen(true)}
             accessibilityRole='button'
@@ -417,7 +426,7 @@ function ChatView(props: ChatViewProps) {
           </Pressable>
         </View>
         {props.onCatchCta ? (
-          <Pressable
+          <Tappable
             onPress={props.onCatchCta}
             disabled={pendingInvitation}
             style={[styles.catchCard, pendingInvitation && styles.catchCardDisabled]}
@@ -434,7 +443,7 @@ function ChatView(props: ChatViewProps) {
               </Text>
             </View>
             <Text style={styles.catchArrow}>›</Text>
-          </Pressable>
+          </Tappable>
         ) : null}
         {props.refreshError ? (
           <Pressable
@@ -531,9 +540,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitial: { color: colors.text, fontSize: 18, fontWeight: '900' },
+  avatarInitial: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  person: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerCopy: { flex: 1 },
-  title: { color: colors.text, fontSize: 17, fontWeight: '900' },
+  title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   subtitle: { color: colors.mutedStrong, fontSize: 12, marginTop: 2 },
   catchCard: {
     flexDirection: 'row',
@@ -550,7 +560,7 @@ const styles = StyleSheet.create({
   catchCardDisabled: { opacity: 0.6 },
   catchIcon: { color: colors.gold, fontSize: 22, marginRight: 10 },
   catchCopy: { flex: 1 },
-  catchTitle: { color: colors.text, fontSize: 14, fontWeight: '900' },
+  catchTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
   catchBody: { color: colors.mutedStrong, fontSize: 12, marginTop: 3 },
   catchArrow: { color: colors.gold, fontSize: 24 },
   banner: {

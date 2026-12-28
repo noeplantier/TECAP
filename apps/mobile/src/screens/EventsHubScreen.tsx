@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Tappable } from '../components/ui/Tappable';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { demoPhotos, demoProfiles, demoVenues } from '../lib/demo';
@@ -27,7 +28,7 @@ import {
 } from '../components/ui';
 import { describeError } from '../services';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToDiscover, navigateToTab, TAB_ROUTES } from '../navigation/routes';
+import { goToProfile, navigateToTab, TAB_ROUTES } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing, typography } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
@@ -300,11 +301,11 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
         />
       ) : peopleOutTonight.length ? (
         peopleOutTonight.slice(0, 6).map((person) => (
-          <Pressable
+          <Tappable
             key={person.id}
             style={styles.personRow}
             accessibilityRole='button'
-            onPress={() => goToDiscover(navigation, 'ProfileDetail', { profileId: person.id })}
+            onPress={() => goToProfile(navigation, person.id)}
           >
             {person.photo ? (
               <Image source={{ uri: person.photo }} style={styles.personPhoto} />
@@ -326,7 +327,7 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
               </Text>
             </View>
             <Text style={styles.chevron}>›</Text>
-          </Pressable>
+          </Tappable>
         ))
       ) : (
         <Text style={styles.peopleEmpty}>
@@ -398,7 +399,7 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
             </Text>
           </View>
           <View style={styles.eventCta}>
-            <Text style={styles.eventCtaText}>Découvrir</Text>
+            <Text style={styles.eventCtaText}>Voir</Text>
           </View>
         </Pressable>
       ) : null}
@@ -444,7 +445,7 @@ const styles = StyleSheet.create({
   myStatusTitle: { ...typography.cardTitle, color: colors.pinkLight },
   myStatusBody: { ...typography.body, color: colors.text },
   personPhotoFallback: { alignItems: 'center', justifyContent: 'center' },
-  personInitial: { color: colors.mutedStrong, fontSize: 22, fontWeight: '900' },
+  personInitial: { color: colors.mutedStrong, fontSize: 22, fontWeight: '700' },
   personRow: {
     minHeight: 76,
     flexDirection: 'row',
@@ -462,7 +463,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceStrong,
   },
   personCopy: { flex: 1, marginLeft: spacing.sm, gap: 3 },
-  personName: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  personName: { color: colors.text, fontSize: 15, fontWeight: '600' },
   personPlan: { color: colors.pinkLight, fontSize: 13 },
   personCity: { color: colors.mutedStrong, fontSize: 12 },
   peopleEmpty: {
@@ -510,7 +511,7 @@ const styles = StyleSheet.create({
   },
   venueIconText: { color: colors.pink, fontSize: 20 },
   venueCopy: { flex: 1, marginLeft: spacing.sm },
-  venueName: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  venueName: { color: colors.text, fontSize: 15, fontWeight: '600' },
   venueMeta: { color: colors.mutedStrong, fontSize: 12, marginTop: 4 },
   chevron: { color: colors.mutedStrong, fontSize: 22 },
   event: {
@@ -536,6 +537,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  eventCtaText: { color: colors.onGold, fontSize: 13, fontWeight: '900' },
+  eventCtaText: { color: colors.onGold, fontSize: 13, fontWeight: '700' },
   note: { ...typography.caption, color: colors.mutedStrong, textAlign: 'center' },
 });

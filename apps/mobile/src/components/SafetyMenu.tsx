@@ -118,7 +118,7 @@ export function SafetyMenu({
               <>
                 <Text style={styles.title}>Bloquer {profileName} ?</Text>
                 <Text style={styles.body}>
-                  Cette personne disparaît de Découvrir, de tes messages, de tes statuts et de tes
+                  Cette personne disparaît des rencontres, de tes messages, de tes statuts et de tes
                   photos, et toi des siens. Elle n’est pas prévenue. Tu peux aussi la signaler.
                 </Text>
                 {!isBackendEnabled ? (
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.lg,
   },
   content: { padding: spacing.lg, paddingBottom: spacing.xl, gap: 4 },
-  title: { color: colors.text, fontSize: 20, fontWeight: '900', marginBottom: 6 },
+  title: { color: colors.text, fontSize: 20, fontWeight: '700', marginBottom: 6 },
   body: { color: colors.mutedStrong, fontSize: 15, lineHeight: 22, marginBottom: 8 },
   demo: { color: colors.goldLight, fontSize: 13, marginBottom: 6 },
   option: {

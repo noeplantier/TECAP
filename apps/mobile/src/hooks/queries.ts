@@ -47,7 +47,7 @@ export const useOwnProfile = () => useBackendQuery(queryKeys.ownProfile, fetchOw
 export const useSelfSummary = () =>
   useBackendQuery(queryKeys.selfSummary, fetchSelfSummary, { staleTime: 5 * 60_000 });
 
-/** Without filters this is the plain list (Home, Sorties); Découvrir passes the person's filters. */
+/** Without filters this is the plain list (Sorties); Home passes the person's filters. */
 export function useDiscoverProfiles(filters?: DiscoverFilters) {
   const server = filters ? toServerFilters(filters) : {};
   return useBackendQuery(queryKeys.discoverList(server), () => fetchDiscoverProfiles(server));

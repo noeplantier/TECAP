@@ -89,7 +89,7 @@ export function BlockedPeople() {
 
 const styles = StyleSheet.create({
   box: { gap: 6 },
-  title: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  title: { color: colors.text, fontSize: 16, fontWeight: '600' },
   empty: { color: colors.mutedStrong, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 },
   copy: { flex: 1 },

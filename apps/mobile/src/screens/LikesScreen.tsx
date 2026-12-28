@@ -1,4 +1,5 @@
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Tappable } from '../components/ui/Tappable';
 import {
   EmptyState,
   ErrorState,
@@ -9,7 +10,7 @@ import {
 import { useConversations } from '../hooks';
 import { demoProfiles } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToDiscover, goToHome, goToMessages } from '../navigation/routes';
+import { goToHome, goToMessages } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing, typography } from '../theme';
 
@@ -55,7 +56,7 @@ export function LikesScreen({ navigation }: { navigation: Navigation }) {
       ) : people.length ? (
         <View style={styles.grid}>
           {people.map((person) => (
-            <Pressable
+            <Tappable
               key={person.matchId}
               onPress={() => goToMessages(navigation, 'Conversation', { matchId: person.matchId })}
               accessibilityRole='button'
@@ -71,15 +72,15 @@ export function LikesScreen({ navigation }: { navigation: Navigation }) {
               <Text style={styles.name} numberOfLines={1}>
                 {person.name}
               </Text>
-            </Pressable>
+            </Tappable>
           ))}
         </View>
       ) : (
         <EmptyState
           icon='♡'
           title='Pas encore de like réciproque'
-          body='Like des profils dans Découvrir : dès que c’est réciproque, la personne apparaît ici.'
-          action={{ label: 'Découvrir des profils', onPress: () => goToDiscover(navigation) }}
+          body='Like des profils depuis Home : dès que c’est réciproque, la personne apparaît ici.'
+          action={{ label: 'Voir les profils', onPress: () => goToHome(navigation) }}
         />
       )}
       {people.length ? (

@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   text: { color: colors.mutedStrong, fontSize: 13, fontWeight: '600' },
-  textOn: { color: colors.text, fontWeight: '900' },
+  textOn: { color: colors.text, fontWeight: '700' },
   gold: { color: colors.gold },
   off: { opacity: 0.4 },
 });

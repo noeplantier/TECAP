@@ -7,6 +7,7 @@ import {
   LoadingSkeleton,
   ScreenHeader,
   SecondaryButton,
+  Tappable,
 } from '../components/ui';
 import { useMyPasses } from '../hooks';
 import { formatEventWhen } from '../lib/pro';
@@ -39,21 +40,22 @@ export function PassScreen({ navigation }: { navigation: Navigation }) {
         />
       ) : passes.data?.length ? (
         passes.data.map((pass) => (
-          <Card
+          <Tappable
             key={pass.id}
-            tone='gold'
-            highlighted={pass.state === 'generated'}
-            testID={`pass-${pass.id}`}
+            onPress={() => goToOutings(navigation, 'VenueDetail', { venue: pass.venue })}
+            accessibilityLabel={`${pass.eventName}, voir ${pass.venue}`}
           >
-            <Badge
-              label={STATE_LABELS[pass.state]}
-              tone={pass.state === 'generated' ? 'gold' : 'neutral'}
-            />
-            <Text style={styles.name}>{pass.eventName}</Text>
-            <Text style={styles.meta}>
-              {formatEventWhen(pass.startsAt)} · {pass.venue} · {pass.city}
-            </Text>
-          </Card>
+            <Card tone='gold' highlighted={pass.state === 'generated'} testID={`pass-${pass.id}`}>
+              <Badge
+                label={STATE_LABELS[pass.state]}
+                tone={pass.state === 'generated' ? 'gold' : 'neutral'}
+              />
+              <Text style={styles.name}>{pass.eventName}</Text>
+              <Text style={styles.meta}>
+                {formatEventWhen(pass.startsAt)} · {pass.venue} · {pass.city} ›
+              </Text>
+            </Card>
+          </Tappable>
         ))
       ) : (
         <EmptyState

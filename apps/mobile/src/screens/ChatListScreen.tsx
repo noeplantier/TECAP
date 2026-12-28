@@ -13,7 +13,7 @@ import {
   unreadTotal,
   type ConversationRow,
 } from '../lib/conversationRows';
-import { goToDiscover } from '../navigation/routes';
+import { goToHome } from '../navigation/routes';
 import { isBackendEnabled } from '../lib/runtime';
 import { describeError } from '../services';
 import { useSession } from '../state/SessionProvider';
@@ -134,7 +134,7 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
           icon='⌁'
           title='Pas encore de conversation'
           body='Les conversations apparaissent après un like réciproque. La soirée commence par une rencontre.'
-          action={{ label: 'Découvrir des profils', onPress: () => goToDiscover(navigation) }}
+          action={{ label: 'Voir les profils', onPress: () => goToHome(navigation) }}
         />
       ) : (
         <>
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   },
   header: { gap: 4, marginBottom: 14 },
   count: { color: colors.mutedStrong, fontSize: 13, fontWeight: '600' },
-  title: { color: colors.text, fontSize: 30, fontWeight: '900' },
+  title: { color: colors.text, fontSize: 30, fontWeight: '700' },
   tabs: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
   tabHint: { color: colors.muted, fontSize: 12, lineHeight: 17, paddingVertical: 8 },
   row: {
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: 4 },
   nameRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   name: { color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
-  nameUnread: { fontWeight: '900' },
+  nameUnread: { fontWeight: '700' },
   time: { color: colors.muted, fontSize: 12, marginLeft: 8 },
   timeUnread: { color: colors.pinkLight, fontWeight: '700' },
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -286,15 +286,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  unreadText: { color: colors.text, fontSize: 12, fontWeight: '900' },
+  unreadText: { color: colors.text, fontSize: 12, fontWeight: '700' },
   more: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  moreText: { color: colors.pinkLight, fontSize: 15, fontWeight: '800' },
+  moreText: { color: colors.pinkLight, fontSize: 15, fontWeight: '600' },
   avatarFallback: {
     backgroundColor: colors.surfaceStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitial: { color: colors.text, fontSize: 22, fontWeight: '900' },
+  avatarInitial: { color: colors.text, fontSize: 22, fontWeight: '700' },
   staleBanner: { minHeight: 44, justifyContent: 'center', marginBottom: 6 },
   staleText: { color: colors.goldLight, fontSize: 13 },
 });

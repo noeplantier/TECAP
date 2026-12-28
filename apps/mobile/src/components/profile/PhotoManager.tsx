@@ -5,7 +5,7 @@ import { colors, radius, spacing } from '../../theme';
 export type ManagedPhoto = { path: string; url?: string; isMain: boolean; caption?: string };
 
 /**
- * The photo gallery: the main photo (shown first in Découvrir and in chats) and up to six photos
+ * The photo gallery: the main photo (shown first on the people tiles and in chats) and up to six photos
  * in all. Each change is confirmed by the server before it shows as done; a failure is reported
  * on the spot and the previous state stays.
  */
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  mainBadgeText: { color: colors.text, fontSize: 12, fontWeight: '800' },
+  mainBadgeText: { color: colors.text, fontSize: 12, fontWeight: '600' },
   addFrame: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -166,9 +166,9 @@ const styles = StyleSheet.create({
   plus: { color: colors.pinkLight, fontSize: 30, fontWeight: '300' },
   addText: { color: colors.mutedStrong, fontSize: 13, fontWeight: '700' },
   cellButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  link: { color: colors.pinkLight, fontSize: 13, fontWeight: '800' },
+  link: { color: colors.pinkLight, fontSize: 13, fontWeight: '600' },
   muted: { color: colors.mutedStrong, fontSize: 13, fontWeight: '700' },
-  danger: { color: colors.danger, fontSize: 13, fontWeight: '800' },
+  danger: { color: colors.danger, fontSize: 13, fontWeight: '600' },
   hint: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   feedback: { color: colors.green, fontSize: 14, lineHeight: 20 },
   feedbackError: { color: colors.danger },

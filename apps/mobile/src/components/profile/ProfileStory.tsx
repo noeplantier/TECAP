@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import type { StoryPhoto } from '../../lib/profileStory';
 import { colors, radius } from '../../theme';
+import { Tappable } from '../ui/Tappable';
+import { PhotoViewer } from './PhotoViewer';
 
 export type ProfileStoryProps = {
   name: string;
@@ -15,6 +18,8 @@ export type ProfileStoryProps = {
   interests: string[];
   favoritePlaces?: string[];
   photos: StoryPhoto[];
+  /** Makes each favourite place a way to its page. */
+  onOpenPlace?: (place: string) => void;
 };
 
 /**
@@ -34,8 +39,10 @@ export function ProfileStory({
   interests,
   favoritePlaces = [],
   photos,
+  onOpenPlace,
 }: ProfileStoryProps) {
   const [first, ...rest] = photos;
+  const [viewing, setViewing] = useState<number | null>(null);
   const blocks: React.ReactNode[] = [];
 
   if (bio || occupation || favoriteOuting)
@@ -64,18 +71,35 @@ export function ProfileStory({
     blocks.push(
       <View key='places' style={styles.card} testID='story-places'>
         <Text style={styles.heading}>Lieux préférés</Text>
-        {favoritePlaces.map((place) => (
-          <Text key={place} style={styles.place}>
-            ⌖ {place}
-          </Text>
-        ))}
+        {favoritePlaces.map((place) =>
+          onOpenPlace ? (
+            <Tappable
+              key={place}
+              onPress={() => onOpenPlace(place)}
+              accessibilityLabel={`Voir le lieu ${place}`}
+              style={styles.placeLink}
+            >
+              <Text style={styles.place}>⌖ {place} ›</Text>
+            </Tappable>
+          ) : (
+            <Text key={place} style={styles.place}>
+              ⌖ {place}
+            </Text>
+          ),
+        )}
       </View>,
     );
 
   // Alternate: information, then a photo, so neither stacks up in a long run.
   const story: React.ReactNode[] = [];
   const others = rest.map((photo, index) => (
-    <PhotoCard key={photo.url} photo={photo} name={name} index={index + 1} />
+    <PhotoCard
+      key={photo.url}
+      photo={photo}
+      name={name}
+      index={index + 1}
+      onOpen={() => setViewing(index + 1)}
+    />
   ));
   for (let i = 0; i < Math.max(blocks.length, others.length); i += 1) {
     if (blocks[i]) story.push(blocks[i]);
@@ -95,26 +119,58 @@ export function ProfileStory({
         </Text>
       </View>
       {first ? (
-        <PhotoCard photo={first} name={name} index={0} />
+        <PhotoCard photo={first} name={name} index={0} onOpen={() => setViewing(0)} />
       ) : (
         <View style={[styles.photo, styles.noPhoto]}>
           <Text style={styles.initial}>{(name || '?').slice(0, 1).toLocaleUpperCase('fr-FR')}</Text>
         </View>
       )}
       {status ? (
-        <View style={styles.status}>
+        <Tappable
+          onPress={() => venue && onOpenPlace?.(venue)}
+          disabled={!venue || !onOpenPlace}
+          accessibilityLabel={venue ? `Voir le lieu ${venue}` : `Ce soir : ${status}`}
+          style={styles.status}
+        >
           <Text style={styles.statusText}>● Ce soir · {status}</Text>
-          {venue ? <Text style={styles.statusMeta}>{venue}</Text> : null}
-        </View>
+          {venue ? (
+            <Text style={styles.statusMeta}>
+              {venue}
+              {onOpenPlace ? '  ›' : ''}
+            </Text>
+          ) : null}
+        </Tappable>
       ) : null}
       {story}
+      <PhotoViewer
+        photos={photos}
+        index={viewing}
+        name={name}
+        onChange={setViewing}
+        onClose={() => setViewing(null)}
+      />
     </View>
   );
 }
 
-function PhotoCard({ photo, name, index }: { photo: StoryPhoto; name: string; index: number }) {
+function PhotoCard({
+  photo,
+  name,
+  index,
+  onOpen,
+}: {
+  photo: StoryPhoto;
+  name: string;
+  index: number;
+  onOpen: () => void;
+}) {
   return (
-    <View style={styles.photoCard} testID={`story-photo-${index}`}>
+    <Tappable
+      onPress={onOpen}
+      accessibilityLabel={`Agrandir la photo ${index + 1} de ${name}`}
+      style={styles.photoCard}
+      testID={`story-photo-${index}`}
+    >
       <Image
         source={{ uri: photo.url }}
         style={styles.photo}
@@ -122,7 +178,7 @@ function PhotoCard({ photo, name, index }: { photo: StoryPhoto; name: string; in
         accessibilityLabel={photo.caption || `Photo ${index + 1} de ${name}`}
       />
       {photo.caption ? <Text style={styles.caption}>{photo.caption}</Text> : null}
-    </View>
+    </Tappable>
   );
 }
 
@@ -137,7 +193,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   story: { gap: 12 },
-  name: { color: colors.text, fontSize: 30, fontWeight: '900' },
+  name: { color: colors.text, fontSize: 30, fontWeight: '700' },
   meta: { color: colors.mutedStrong, fontSize: 14, marginTop: 4 },
   photoCard: {
     borderRadius: radius.lg,
@@ -153,7 +209,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceStrong,
     borderRadius: radius.lg,
   },
-  initial: { color: colors.mutedStrong, fontSize: 96, fontWeight: '900' },
+  initial: { color: colors.mutedStrong, fontSize: 96, fontWeight: '700' },
   caption: { color: colors.text, fontSize: 16, lineHeight: 22, padding: 14 },
   status: {
     backgroundColor: colors.pinkWash,
@@ -162,7 +218,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: 13,
   },
-  statusText: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
+  statusText: { color: colors.pinkLight, fontSize: 14, fontWeight: '600' },
   statusMeta: { color: colors.mutedStrong, fontSize: 13, marginTop: 4 },
   card: {
     gap: 10,
@@ -172,7 +228,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.surface,
   },
-  heading: { color: colors.muted, fontSize: 13, fontWeight: '800' },
+  heading: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   bio: { color: colors.text, fontSize: 17, lineHeight: 24 },
   fact: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   factLabel: { color: colors.muted, fontSize: 14 },
@@ -188,4 +244,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   place: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  placeLink: { minHeight: 44, justifyContent: 'center' },
 });

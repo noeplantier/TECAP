@@ -1,5 +1,5 @@
 import { demoProfiles } from '../src/lib/demo';
-import { goToDiscover } from '../src/navigation/routes';
+import { goToHome, goToProfile } from '../src/navigation/routes';
 import { FREE_LIKE_LIMIT, useAppStore } from '../src/state/useAppStore';
 import { simulatedSaintBrieucLocation } from '../src/lib/geolocation';
 import { demoPortraitsByGender } from '../src/lib/seedProfiles';
@@ -13,13 +13,12 @@ describe('TECAP local MVP', () => {
   it('exposes exactly the five requested tabs in their required order', () => {
     expect(TECAP_TAB_ORDER).toEqual([
       { name: 'HomeTab', label: 'Home' },
-      { name: 'DiscoverTab', label: 'Découvrir' },
       { name: 'OutingsTab', label: 'Sorties' },
       { name: 'MessagesTab', label: 'Messages' },
       { name: 'ProfileTab', label: 'Profil' },
       { name: 'ShopTab', label: 'Boutique' },
     ]);
-    expect(TECAP_TAB_ORDER).toHaveLength(6);
+    expect(TECAP_TAB_ORDER).toHaveLength(5);
   });
 
   it('uses the exact TÉCAP pink and gold brand colors', () => {
@@ -74,11 +73,16 @@ describe('TECAP local MVP', () => {
     expect(useAppStore.getState().likeProfile('profile-26', false).allowed).toBe(false);
   });
 
-  it('builds an explicit nested route to the Discover tab', () => {
+  it('opens a person’s page over the current screen, and Home as a tab', () => {
     const calls: Array<[string, unknown]> = [];
-    goToDiscover({ navigate: (name, params) => calls.push([name, params]) });
+    const navigation = { navigate: (name: string, params?: unknown) => calls.push([name, params]) };
+    goToProfile(navigation, 'lea');
+    goToProfile(navigation, 'lea', 'match-lea');
+    goToHome(navigation);
     expect(calls).toEqual([
-      ['MainTabs', { screen: 'DiscoverTab', params: { screen: 'DiscoverHome' } }],
+      ['ProfileDetail', { profileId: 'lea' }],
+      ['ProfileDetail', { profileId: 'lea', matchId: 'match-lea' }],
+      ['MainTabs', { screen: 'HomeTab', params: { screen: 'Home' } }],
     ]);
   });
 

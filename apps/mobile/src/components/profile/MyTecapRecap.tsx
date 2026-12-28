@@ -3,6 +3,7 @@ import { useMapPois, useVisitedPlaces } from '../../hooks';
 import { isBackendEnabled } from '../../lib/runtime';
 import { suggestForTonight } from '../../lib/suggestions';
 import { colors } from '../../theme';
+import { Tappable } from '../ui/Tappable';
 
 /**
  * The person's private TÉCAP summary. Only real data: visits come from scanned passes, ideas from
@@ -12,10 +13,12 @@ export function MyTecapRecap({
   city,
   favoriteOuting,
   favoritePlaces,
+  onOpenPlace,
 }: {
   city: string;
   favoriteOuting: string;
   favoritePlaces: string[];
+  onOpenPlace?: (place: string) => void;
 }) {
   const visits = useVisitedPlaces();
   const { pois } = useMapPois(city);
@@ -34,7 +37,13 @@ export function MyTecapRecap({
     <View style={styles.box} testID='my-tecap'>
       <Block title='Lieux préférés'>
         {favoritePlaces.length ? (
-          favoritePlaces.map((place) => <Line key={place} text={`⌖ ${place}`} />)
+          favoritePlaces.map((place) => (
+            <Line
+              key={place}
+              text={`⌖ ${place}`}
+              onPress={onOpenPlace && (() => onOpenPlace(place))}
+            />
+          ))
         ) : (
           <Empty text='Ajoute tes lieux préférés en modifiant ton profil.' />
         )}
@@ -50,6 +59,7 @@ export function MyTecapRecap({
             <Line
               key={`${visit.eventName}-${visit.visitedAt}`}
               text={`${visit.venue} · ${visit.eventName} · ${new Date(visit.visitedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}
+              onPress={onOpenPlace && (() => onOpenPlace(visit.venue))}
             />
           ))
         ) : (
@@ -61,7 +71,13 @@ export function MyTecapRecap({
         {!favoriteOuting ? (
           <Empty text='Choisis ta sortie préférée pour obtenir des idées.' />
         ) : ideas.length ? (
-          ideas.map((idea) => <Line key={idea.key} text={`${idea.title} · ${idea.reason}`} />)
+          ideas.map((idea) => (
+            <Line
+              key={idea.key}
+              text={`${idea.title} · ${idea.reason}`}
+              onPress={onOpenPlace && (() => onOpenPlace(idea.venueName))}
+            />
+          ))
         ) : (
           <Empty text={`Aucun lieu « ${favoriteOuting} » à ${city} pour l’instant.`} />
         )}
@@ -86,13 +102,29 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
     </View>
   );
 }
-const Line = ({ text }: { text: string }) => <Text style={styles.line}>{text}</Text>;
+const Line = ({ text, onPress }: { text: string; onPress?: () => void }) =>
+  onPress ? (
+    <Tappable onPress={onPress} accessibilityLabel={`Voir ${text}`} style={styles.lineLink}>
+      <Text style={styles.line}>{text}</Text>
+      <Text style={styles.chevron}>›</Text>
+    </Tappable>
+  ) : (
+    <Text style={styles.line}>{text}</Text>
+  );
 const Empty = ({ text }: { text: string }) => <Text style={styles.empty}>{text}</Text>;
 
 const styles = StyleSheet.create({
   box: { gap: 14 },
   block: { gap: 4 },
-  title: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  title: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  lineLink: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  chevron: { color: colors.gold, fontSize: 18 },
   line: { color: colors.mutedStrong, fontSize: 14, lineHeight: 20 },
   empty: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   note: { color: colors.muted, fontSize: 12, lineHeight: 17 },

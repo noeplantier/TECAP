@@ -110,7 +110,7 @@ export function ReminderSettings() {
 
 const styles = StyleSheet.create({
   box: { gap: 10 },
-  title: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  title: { color: colors.text, fontSize: 16, fontWeight: '600' },
   hint: { color: colors.mutedStrong, fontSize: 13, lineHeight: 19, marginTop: 3 },
   feedback: { color: colors.mutedStrong, fontSize: 13, lineHeight: 19 },
   error: { color: colors.danger },

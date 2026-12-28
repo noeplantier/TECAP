@@ -28,7 +28,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.md,
   },
-  title: { color: colors.text, fontSize: 26, fontWeight: '800', marginTop: spacing.lg },
+  title: { color: colors.text, fontSize: 26, fontWeight: '600', marginTop: spacing.lg },
   body: { color: colors.mutedStrong, fontSize: 15, lineHeight: 22 },
   hint: { color: colors.muted, fontSize: 13, lineHeight: 19 },
 });

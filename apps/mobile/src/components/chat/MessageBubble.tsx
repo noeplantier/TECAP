@@ -87,6 +87,6 @@ const styles = StyleSheet.create({
   metaFailed: { color: colors.danger },
   actions: { flexDirection: 'row', gap: 4 },
   action: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 10 },
-  actionText: { color: colors.pinkLight, fontWeight: '800', fontSize: 14 },
+  actionText: { color: colors.pinkLight, fontWeight: '600', fontSize: 14 },
   actionTextMuted: { color: colors.mutedStrong, fontWeight: '700', fontSize: 14 },
 });

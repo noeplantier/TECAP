@@ -223,9 +223,9 @@ const styles = StyleSheet.create({
   optionPressed: { backgroundColor: colors.surfaceStrong },
   optionCopy: { flex: 1, gap: 2 },
   optionLabel: { color: colors.mutedStrong, fontSize: 16 },
-  optionLabelOn: { color: colors.text, fontWeight: '800' },
+  optionLabelOn: { color: colors.text, fontWeight: '600' },
   optionDescription: { color: colors.muted, fontSize: 12, lineHeight: 16 },
-  check: { color: colors.pink, fontSize: 18, fontWeight: '900', marginLeft: 10 },
+  check: { color: colors.pink, fontSize: 18, fontWeight: '700', marginLeft: 10 },
   customRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   customInput: {
     flex: 1,
@@ -247,5 +247,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   customButtonOff: { opacity: 0.4 },
-  customButtonText: { color: colors.text, fontWeight: '900', fontSize: 15 },
+  customButtonText: { color: colors.text, fontWeight: '700', fontSize: 15 },
 });

@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     borderColor: colors.gold,
     backgroundColor: colors.goldWash,
   },
-  suggestionText: { color: colors.gold, fontSize: 13, fontWeight: '800' },
+  suggestionText: { color: colors.gold, fontSize: 13, fontWeight: '600' },
   bar: {
     flexDirection: 'row',
     alignItems: 'flex-end',

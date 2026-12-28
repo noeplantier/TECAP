@@ -97,15 +97,15 @@ export const touch = { min: 44, button: 52 } as const;
 export const motion = { quick: 160, base: 220 } as const;
 /** One type scale, taken from the shop. Nothing in the app goes under 11 px. */
 export const typography = {
-  display: { fontSize: 29, lineHeight: 33, fontWeight: '900' as const },
-  screenTitle: { fontSize: 27, lineHeight: 32, fontWeight: '900' as const },
-  title: { fontSize: 20, lineHeight: 25, fontWeight: '900' as const },
-  cardTitle: { fontSize: 16, lineHeight: 21, fontWeight: '900' as const },
-  button: { fontSize: 16, lineHeight: 21, fontWeight: '900' as const },
+  display: { fontSize: 29, lineHeight: 33, fontWeight: '700' as const },
+  screenTitle: { fontSize: 27, lineHeight: 32, fontWeight: '700' as const },
+  title: { fontSize: 20, lineHeight: 25, fontWeight: '700' as const },
+  cardTitle: { fontSize: 16, lineHeight: 21, fontWeight: '700' as const },
+  button: { fontSize: 16, lineHeight: 21, fontWeight: '700' as const },
   body: { fontSize: 14, lineHeight: 20 },
   bodySmall: { fontSize: 13, lineHeight: 18 },
   caption: { fontSize: 12, lineHeight: 16 },
-  eyebrow: { fontSize: 12, lineHeight: 16, letterSpacing: 1.1, fontWeight: '900' as const },
+  eyebrow: { fontSize: 12, lineHeight: 16, letterSpacing: 1.1, fontWeight: '700' as const },
 };
 
 export const glow = {

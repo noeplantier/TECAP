@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  tileErrorTitle: { color: colors.text, fontSize: 14, fontWeight: '900', textAlign: 'center' },
+  tileErrorTitle: { color: colors.text, fontSize: 14, fontWeight: '700', textAlign: 'center' },
   tileErrorText: {
     color: colors.mutedStrong,
     fontSize: 12,
@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     ...glow.gold,
   },
-  recenterText: { color: colors.goldLight, fontSize: 23, fontWeight: '900' },
+  recenterText: { color: colors.goldLight, fontSize: 23, fontWeight: '700' },
   // Sits above the OpenStreetMap attribution (bottom right of the map) so it never hides it.
   privacyBadge: {
     position: 'absolute',

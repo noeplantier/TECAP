@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
     color: colors.hotPink,
     fontSize: 12,
     letterSpacing: 1.6,
-    fontWeight: '800',
+    fontWeight: '600',
     marginTop: 8,
     marginBottom: 12,
   },
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 36,
     lineHeight: 40,
-    fontWeight: '800',
+    fontWeight: '600',
     marginTop: 34,
   },
   subtitle: { color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 14, marginBottom: 30 },
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   },
   checkbox: { width: 22, height: 22, borderRadius: 7, borderWidth: 1, borderColor: colors.muted },
   checkboxOn: { backgroundColor: colors.gold, borderColor: colors.gold },
-  check: { color: colors.onGold, textAlign: 'center', fontWeight: '900' },
+  check: { color: colors.onGold, textAlign: 'center', fontWeight: '700' },
   legal: { color: colors.mutedStrong, flex: 1, fontSize: 13 },
   note: { color: colors.muted, textAlign: 'center', fontSize: 12, lineHeight: 17, marginTop: 22 },
   waitlistLink: {
@@ -201,5 +201,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 14,
   },
-  waitlistText: { color: colors.goldLight, fontSize: 12, fontWeight: '800' },
+  waitlistText: { color: colors.goldLight, fontSize: 12, fontWeight: '600' },
 });

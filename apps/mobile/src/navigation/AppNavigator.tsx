@@ -12,7 +12,6 @@ import { useEffect } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { AuthScreen } from '../screens/AuthScreen';
 import { HomeScreen } from '../screens/HomeScreen';
-import { DiscoverScreen } from '../screens/DiscoverScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { MatchScreen } from '../screens/MatchScreen';
 import { ChatScreen } from '../screens/ChatScreen';
@@ -55,34 +54,18 @@ import { TECAP_TAB_ORDER } from './tabConfig';
 const RootStack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 const HomeStack = createNativeStackNavigator();
-const DiscoverStack = createNativeStackNavigator();
 const OutingsStack = createNativeStackNavigator();
 const MessagesStack = createNativeStackNavigator();
 const ProfileStack = createNativeStackNavigator();
 const ShopStack = createNativeStackNavigator();
 
-type DiscoverParamList = {
-  DiscoverHome: undefined;
-  Match:
-    | {
-        matchId?: string;
-        profileId?: string;
-        profileName?: string;
-        profilePhoto?: string;
-        venue?: string;
-        status?: string;
-      }
-    | undefined;
-  Invitation:
-    | {
-        matchId?: string;
-        profileId?: string;
-        profileName?: string;
-        profilePhoto?: string;
-        venue?: string;
-      }
-    | undefined;
-  ProfileDetail: { profileId?: string } | undefined;
+type PersonParams = {
+  matchId?: string;
+  profileId?: string;
+  profileName?: string;
+  profilePhoto?: string;
+  venue?: string;
+  status?: string;
 };
 type OutingsParamList = {
   OutingsHome: undefined;
@@ -116,7 +99,6 @@ type ProfileParamList = {
 type ShopParamList = { ShopHome: undefined };
 type MainTabParamList = {
   HomeTab: NavigatorScreenParams<{ Home: undefined }>;
-  DiscoverTab: NavigatorScreenParams<DiscoverParamList>;
   OutingsTab: NavigatorScreenParams<OutingsParamList>;
   MessagesTab: NavigatorScreenParams<MessagesParamList>;
   ProfileTab: NavigatorScreenParams<ProfileParamList>;
@@ -124,6 +106,10 @@ type MainTabParamList = {
 };
 type RootParamList = {
   Auth: undefined;
+  ProfileDetail: { profileId?: string; matchId?: string } | undefined;
+  Match: PersonParams | undefined;
+  Invitation: PersonParams | undefined;
+  Venue: { venue: string };
   ZoneWaitlist: undefined;
   JoinScan: { code: string };
   Preregister: undefined;
@@ -144,6 +130,10 @@ const linking: LinkingOptions<RootParamList> = {
   config: {
     screens: {
       Auth: 'auth',
+      ProfileDetail: 'membre/:profileId',
+      Match: 'match',
+      Invitation: 'invitation',
+      Venue: 'lieu',
       ZoneWaitlist: 'waitlist',
       JoinScan: 'j/:code',
       Preregister: 'preinscription',
@@ -160,15 +150,6 @@ const linking: LinkingOptions<RootParamList> = {
         path: '',
         screens: {
           HomeTab: { path: 'home', screens: { Home: '' } },
-          DiscoverTab: {
-            path: 'discover',
-            screens: {
-              DiscoverHome: '',
-              Match: 'match',
-              Invitation: 'invitation',
-              ProfileDetail: 'profile/:profileId',
-            },
-          },
           OutingsTab: {
             path: 'outings',
             screens: {
@@ -243,17 +224,6 @@ function HomeStackScreen() {
   );
 }
 
-function DiscoverStackScreen() {
-  return (
-    <DiscoverStack.Navigator screenOptions={{ headerShown: false }}>
-      <DiscoverStack.Screen name='DiscoverHome' component={DiscoverScreen} />
-      <DiscoverStack.Screen name='Match' component={MatchScreen} />
-      <DiscoverStack.Screen name='Invitation' component={InvitationFlowScreen} />
-      <DiscoverStack.Screen name='ProfileDetail' component={ProfileDetailScreen} />
-    </DiscoverStack.Navigator>
-  );
-}
-
 function OutingsStackScreen() {
   return (
     <OutingsStack.Navigator screenOptions={{ headerShown: false }}>
@@ -300,7 +270,6 @@ function ShopStackScreen() {
 
 const tabScreens = {
   HomeTab: HomeStackScreen,
-  DiscoverTab: DiscoverStackScreen,
   OutingsTab: OutingsStackScreen,
   MessagesTab: MessagesStackScreen,
   ProfileTab: ProfileStackScreen,
@@ -386,6 +355,15 @@ export function AppNavigator() {
         ) : (
           <RootStack.Screen name='MainTabs' component={isBackendEnabled ? ProfileGate : MainTabs} />
         )}
+        {isSignedIn ? (
+          <>
+            {/* Over the tabs: back returns to the screen the person was opened from. */}
+            <RootStack.Screen name='ProfileDetail' component={ProfileDetailScreen} />
+            <RootStack.Screen name='Venue' component={VenueDetailScreen} />
+            <RootStack.Screen name='Match' component={MatchScreen} />
+            <RootStack.Screen name='Invitation' component={InvitationFlowScreen} />
+          </>
+        ) : null}
         <RootStack.Screen name='ZoneWaitlist' component={ZoneWaitlistScreen} />
         <RootStack.Screen name='JoinScan' component={PreregisterScreen} />
         <RootStack.Screen name='Preregister' component={PreregisterScreen} />
@@ -414,5 +392,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.canvas,
   },
-  wordmark: { color: colors.gold, fontSize: 24, fontWeight: '900', letterSpacing: 3 },
+  wordmark: { color: colors.gold, fontSize: 24, fontWeight: '700', letterSpacing: 3 },
 });

@@ -11,12 +11,12 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { Card, PrimaryButton, SecondaryButton } from '../components/ui';
+import { Card, PrimaryButton, SecondaryButton, Tappable } from '../components/ui';
 import { demoPhotos, demoProfiles } from '../lib/demo';
 import { tapFeedback } from '../lib/haptics';
 import { isBackendEnabled } from '../lib/runtime';
 import { usePhotoUrl, useSelfSummary } from '../hooks';
-import { goToMessages } from '../navigation/routes';
+import { goToHome, goToMessages, goToProfile, goToVenue } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, glow, gradients, spacing, typography } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
@@ -60,12 +60,11 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
     .toUpperCase();
   const matchedInitial = matchedName.slice(0, 1).toUpperCase();
   // Only what was really shared: no plan is ever assumed for either of them.
-  const sharedPlan = [
-    route?.params?.status ?? demoMatched?.status,
-    route?.params?.venue ?? demoMatched?.venue,
-  ]
+  const planVenue = route?.params?.venue ?? demoMatched?.venue;
+  const sharedPlan = [route?.params?.status ?? demoMatched?.status, planVenue]
     .filter(Boolean)
     .join(' · ');
+  const matchedId = route?.params?.profileId ?? demoMatched?.id;
   const matchId = route?.params?.matchId ?? (demoMatched ? `match-${demoMatched.id}` : undefined);
 
   const pulse = useSharedValue(0.86);
@@ -102,7 +101,7 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
       <LinearGradient pointerEvents='none' colors={gradients.violetAccent} style={styles.halo} />
       <View style={styles.header}>
         <Pressable
-          onPress={() => navigation.navigate('DiscoverHome')}
+          onPress={() => (navigation.goBack ? navigation.goBack() : goToHome(navigation))}
           accessibilityRole='button'
           accessibilityLabel='Retour'
           style={styles.back}
@@ -126,13 +125,18 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
               <Text style={styles.faceInitial}>{selfInitial}</Text>
             </View>
           )}
-          {matchedPhoto ? (
-            <Image source={{ uri: matchedPhoto }} style={[styles.faceImage, styles.faceTwo]} />
-          ) : (
-            <View style={[styles.faceImage, styles.faceTwo, styles.faceFallback]}>
+          <Tappable
+            onPress={() => matchedId && goToProfile(navigation, matchedId, matchId)}
+            disabled={!matchedId}
+            accessibilityLabel={`Voir le profil de ${matchedName}`}
+            style={[styles.faceImage, styles.faceTwo, styles.faceFallback]}
+          >
+            {matchedPhoto ? (
+              <Image source={{ uri: matchedPhoto }} style={styles.faceFill} />
+            ) : (
               <Text style={styles.faceInitial}>{matchedInitial}</Text>
-            </View>
-          )}
+            )}
+          </Tappable>
           <Animated.View style={[styles.heartBadge, glow.pinkActive, pulseStyle]}>
             <NeonIcon name='heart' size={24} tone='none' color={colors.onAccent} />
           </Animated.View>
@@ -142,10 +146,20 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
         </Text>
         <Text style={styles.subtitle}>{matchedName} t’a aussi liké·e. À toi d’écrire.</Text>
         {sharedPlan ? (
-          <Card tone='gold' style={styles.planCard} testID='match-plan'>
-            <Text style={styles.planKicker}>CE SOIR, {matchedName.toLocaleUpperCase('fr-FR')}</Text>
-            <Text style={styles.plan}>{sharedPlan}</Text>
-          </Card>
+          <Tappable
+            onPress={() => planVenue && goToVenue(navigation, planVenue)}
+            disabled={!planVenue}
+            accessibilityLabel={planVenue ? `Voir le lieu ${planVenue}` : sharedPlan}
+            style={styles.planLink}
+          >
+            <Card tone='gold' style={styles.planCard} testID='match-plan'>
+              <Text style={styles.planKicker}>
+                CE SOIR, {matchedName.toLocaleUpperCase('fr-FR')}
+              </Text>
+              <Text style={styles.plan}>{sharedPlan}</Text>
+              {planVenue ? <Text style={styles.planHint}>Voir le lieu ›</Text> : null}
+            </Card>
+          </Tappable>
         ) : null}
         <View style={styles.actions}>
           <PrimaryButton
@@ -155,10 +169,7 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
               <NeonIcon name='chatbubble-ellipses' size={19} tone='none' color={colors.onAccent} />
             }
           />
-          <SecondaryButton
-            label='Continuer à swiper'
-            onPress={() => navigation.navigate('DiscoverHome')}
-          />
+          <SecondaryButton label='Voir d’autres profils' onPress={() => goToHome(navigation)} />
         </View>
       </View>
     </View>
@@ -217,7 +228,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  faceInitial: { color: colors.text, fontSize: 36, fontWeight: '900' },
+  faceInitial: { color: colors.text, fontSize: 36, fontWeight: '700' },
+  faceFill: { width: '100%', height: '100%', borderRadius: 58 },
   faceOne: { borderColor: colors.pink, left: '18%' },
   faceTwo: { borderColor: colors.gold, right: '18%' },
   heartBadge: {
@@ -234,7 +246,9 @@ const styles = StyleSheet.create({
   spark: { position: 'absolute', zIndex: 3 },
   title: { ...typography.display, color: colors.text, textAlign: 'center' },
   subtitle: { ...typography.body, color: colors.mutedStrong, textAlign: 'center' },
+  planLink: { alignSelf: 'stretch' },
   planCard: { alignSelf: 'stretch', alignItems: 'center', gap: spacing.xs },
+  planHint: { ...typography.caption, color: colors.gold },
   planKicker: { ...typography.eyebrow, color: colors.gold },
   plan: { color: colors.text, fontSize: 15, fontWeight: '700', textAlign: 'center' },
   actions: { alignSelf: 'stretch', gap: spacing.sm, marginTop: spacing.md },

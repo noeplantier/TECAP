@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Tappable } from '../components/ui/Tappable';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../components/BrandLogo';
 import { ErrorState, LoadingState } from '../components/StateViews';
@@ -223,7 +224,7 @@ export function NotificationsScreen({ navigation }: { navigation: Navigation }) 
                 style={[styles.card, !item.read && styles.cardUnread]}
                 testID={`notification-${item.id}`}
               >
-                <Pressable
+                <Tappable
                   onPress={() => openNotification(item)}
                   accessibilityRole='button'
                   accessibilityLabel={`${item.read ? '' : 'Non lue. '}${item.title}. ${item.body}`}
@@ -245,7 +246,7 @@ export function NotificationsScreen({ navigation }: { navigation: Navigation }) 
                     <Text style={styles.cardBody}>{item.body}</Text>
                     <Text style={styles.time}>{notificationTime(item.createdAt)}</Text>
                   </View>
-                </Pressable>
+                </Tappable>
                 <Pressable
                   onPress={() => void remove(item.id)}
                   disabled={pendingId !== null}
@@ -290,10 +291,10 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   back: { color: colors.text, fontSize: 32 },
-  title: { color: colors.text, fontSize: 27, fontWeight: '900', marginTop: 16 },
+  title: { color: colors.text, fontSize: 27, fontWeight: '700', marginTop: 16 },
   subtitle: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 6 },
   deleteAll: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center' },
-  deleteAllText: { color: colors.pinkLight, fontSize: 14, fontWeight: '800' },
+  deleteAllText: { color: colors.pinkLight, fontSize: 14, fontWeight: '600' },
   confirm: {
     gap: 10,
     marginTop: 12,
@@ -316,11 +317,11 @@ const styles = StyleSheet.create({
   },
   outlineText: { color: colors.text, fontSize: 15, fontWeight: '700' },
   danger: { borderColor: colors.danger },
-  dangerText: { color: colors.danger, fontSize: 15, fontWeight: '800' },
+  dangerText: { color: colors.danger, fontSize: 15, fontWeight: '600' },
   off: { opacity: 0.55 },
   error: { color: colors.danger, fontSize: 14, lineHeight: 20, marginTop: 10 },
   group: { marginTop: 12, gap: 9 },
-  groupTitle: { color: colors.mutedStrong, fontSize: 13, fontWeight: '800' },
+  groupTitle: { color: colors.mutedStrong, fontSize: 13, fontWeight: '600' },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -343,19 +344,19 @@ const styles = StyleSheet.create({
   },
   dotText: { color: colors.pink, fontSize: 22 },
   copy: { flex: 1 },
-  cardTitle: { color: colors.text, fontSize: 15, fontWeight: '900' },
+  cardTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
   cardBody: { color: colors.mutedStrong, fontSize: 13, lineHeight: 19, marginTop: 3 },
   time: { color: colors.muted, fontSize: 12, marginTop: 4 },
   delete: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   deleteText: { color: colors.mutedStrong, fontSize: 22 },
   more: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  moreText: { color: colors.pinkLight, fontSize: 15, fontWeight: '800' },
+  moreText: { color: colors.pinkLight, fontSize: 15, fontWeight: '600' },
   empty: { alignItems: 'center', paddingTop: 100, paddingHorizontal: 18 },
   emptyIcon: { color: colors.gold, fontSize: 54 },
   emptyTitle: {
     color: colors.text,
     fontSize: 19,
-    fontWeight: '900',
+    fontWeight: '700',
     textAlign: 'center',
     marginTop: 15,
   },

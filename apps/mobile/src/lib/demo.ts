@@ -81,7 +81,7 @@ export const boostFeatures = [
   {
     icon: '♧',
     title: 'Apparition multi-espaces',
-    body: 'Découvrir, Qui sort ce soir ? et les établissements.',
+    body: 'Les rencontres, la carte du soir et les établissements.',
   },
   {
     icon: '◎',

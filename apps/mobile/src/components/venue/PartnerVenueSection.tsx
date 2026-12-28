@@ -32,7 +32,12 @@ export function PartnerVenueSection({ sheet }: { sheet: VenueSheetContent }) {
   const eventNames = new Map(sheet.events.map((event) => [event.id, event.name]));
   return (
     <View style={styles.wrap} testID='partner-venue-section'>
-      <VenueSheet venue={sheetDataFor(sheet.venue)} showCover={false} showName={false} />
+      {/* The golden card above already says the category and the ambiance. */}
+      <VenueSheet
+        venue={{ ...sheetDataFor(sheet.venue), categoryLabel: null, vibe: '' }}
+        showCover={false}
+        showName={false}
+      />
       <Text style={styles.section} accessibilityRole='header'>
         Prochains événements
       </Text>

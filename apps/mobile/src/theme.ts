@@ -80,6 +80,13 @@ export const colors = {
   /** Dark glass for floating surfaces; opaque enough to read when blur is unsupported. */
   glass: background.glass,
   violetWash: 'rgba(91,58,120,0.28)',
+  /** Highlights and edges of the metallic gold used on holographic cards. */
+  goldShine: '#FFF3D0',
+  goldEdge: '#C79A4B',
+  /** Dark, warm ink the gold sits on. */
+  holoInk: '#0C0905',
+  /** The thin light on top of a filled control. */
+  gleam: 'rgba(255,255,255,0.34)',
 } as const;
 
 export const spacing = { xs: 6, sm: 10, md: 14, lg: 20, xl: 28, xxl: 36 };
@@ -124,6 +131,14 @@ export const glow = {
     shadowOffset: { width: 0, height: 0 },
     elevation: 9,
   },
+  /** The wide gold halo of a partner's holographic card. */
+  goldHalo: {
+    shadowColor: brand.gold,
+    shadowOpacity: 0.42,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
+  },
   goldActive: {
     shadowColor: brand.gold,
     shadowOpacity: 0.55,
@@ -147,4 +162,19 @@ export const gradients = {
   photoFade: ['rgba(5,5,5,0)', 'rgba(5,5,5,0.55)', 'rgba(5,5,5,0.94)'],
   /** Restrained violet accent behind a header or a celebration. */
   violetAccent: ['rgba(91,58,120,0.42)', 'rgba(91,58,120,0)'],
+  /** Polished gold, left to right. Dark words read on every stop. */
+  goldFoil: ['#C79A4B', brand.gold, '#FFF3D0', brand.gold, '#C79A4B'],
+  /** Neon pink for filled buttons. White words read on every stop. */
+  pinkNeon: ['#B80F6E', brand.pinkDeep, '#C4107A'],
+  /** The futuristic underline of headings and floating bars. */
+  hudLine: [brand.pink, brand.gold, 'rgba(254,209,118,0)'],
+  /** The iridescent band that moves across a holographic card. */
+  holoSheen: [
+    'rgba(255,255,255,0)',
+    'rgba(248,23,149,0.20)',
+    'rgba(255,243,208,0.40)',
+    'rgba(126,214,255,0.16)',
+    'rgba(255,255,255,0)',
+  ],
+  holoBase: ['#2C1F09', '#0C0905', '#210B18'],
 } as const;

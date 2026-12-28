@@ -43,7 +43,7 @@ import { rankDiscoveryProfiles } from '../lib/discoveryRanking';
 import { activeFilterCount, applyDemoFilters } from '../lib/discoveryFilters';
 import { tapFeedback } from '../lib/haptics';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToDiscover, goToOutings, goToShop } from '../navigation/routes';
+import { goToHome, goToOutings, goToShop } from '../navigation/routes';
 import { describeError, type SwipeDirection } from '../services';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing, typography } from '../theme';
@@ -270,7 +270,7 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
       >
         <View style={styles.header}>
           <Pressable
-            onPress={() => navigation.navigate('Home')}
+            onPress={() => goToHome(navigation)}
             accessibilityRole='button'
             accessibilityLabel='Fermer'
             style={styles.iconButton}
@@ -387,7 +387,7 @@ export function DiscoverScreen({ navigation }: { navigation: Navigation }) {
             onRefresh={() => void remote.refetch()}
             onEditFilters={() => setFiltersOpen(true)}
             onOpenOutings={() => goToOutings(navigation)}
-            onOpenHome={() => goToDiscover(navigation, 'Home')}
+            onOpenHome={() => goToHome(navigation)}
           />
         )}
 

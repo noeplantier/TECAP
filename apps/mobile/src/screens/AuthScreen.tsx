@@ -5,6 +5,7 @@ import { describeError, requestEmailCode, verifyEmailCode } from '../services';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
+import { HudLine, PrimaryButton } from '../components/ui';
 
 function isValidEmail(value: string) {
   const trimmed = value.trim();
@@ -75,6 +76,7 @@ export function AuthScreen({
     <View style={styles.container}>
       <BrandLogo size='large' showTagline />
       <Text style={styles.kicker}>RENCONTRES · SORTIES · IRL</Text>
+      <HudLine wide />
       <Text style={styles.title}>Ton soir ?{`\n`}On se capte.</Text>
       <Text style={styles.subtitle}>Ta ville, tes envies, les bonnes personnes au bon moment.</Text>
       <TextInput
@@ -124,15 +126,11 @@ export function AuthScreen({
         </View>
         <Text style={styles.legal}>J’ai 18 ans ou plus et j’accepte les CGU.</Text>
       </Pressable>
-      <Pressable
-        disabled={loading}
+      <PrimaryButton
+        label={otpSent ? 'Vérifier le code' : 'Entrer dans TÉCAP'}
+        busy={loading}
         onPress={() => void (otpSent ? verifyCode() : continueWithEmail())}
-        style={styles.button}
-      >
-        <Text style={styles.buttonText}>
-          {loading ? 'Un instant…' : otpSent ? 'Vérifier le code' : 'Entrer dans TÉCAP'}
-        </Text>
-      </Pressable>
+      />
       <Text style={styles.note}>
         Tu choisis toujours ce que tu partages. Aucun GPS automatique.
       </Text>
@@ -158,14 +156,20 @@ const styles = StyleSheet.create({
     letterSpacing: 1.6,
     fontWeight: '800',
     marginTop: 8,
-    marginBottom: 58,
+    marginBottom: 12,
   },
-  title: { color: colors.text, fontSize: 36, lineHeight: 40, fontWeight: '800' },
+  title: {
+    color: colors.text,
+    fontSize: 36,
+    lineHeight: 40,
+    fontWeight: '800',
+    marginTop: 34,
+  },
   subtitle: { color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 14, marginBottom: 30 },
   input: {
     backgroundColor: colors.surface,
     color: colors.text,
-    borderColor: colors.line,
+    borderColor: colors.goldEdge,
     borderWidth: 1,
     borderRadius: radius.md,
     padding: 16,
@@ -187,18 +191,9 @@ const styles = StyleSheet.create({
     marginVertical: 20,
   },
   checkbox: { width: 22, height: 22, borderRadius: 7, borderWidth: 1, borderColor: colors.muted },
-  checkboxOn: { backgroundColor: colors.ivory, borderColor: colors.ivory },
-  check: { color: colors.ivoryText, textAlign: 'center', fontWeight: '900' },
+  checkboxOn: { backgroundColor: colors.gold, borderColor: colors.gold },
+  check: { color: colors.onGold, textAlign: 'center', fontWeight: '900' },
   legal: { color: colors.mutedStrong, flex: 1, fontSize: 13 },
-  button: {
-    minHeight: 44,
-    justifyContent: 'center',
-    backgroundColor: colors.ivory,
-    borderRadius: radius.pill,
-    padding: 16,
-    alignItems: 'center',
-  },
-  buttonText: { color: colors.ivoryText, fontWeight: '800' },
   note: { color: colors.muted, textAlign: 'center', fontSize: 12, lineHeight: 17, marginTop: 22 },
   waitlistLink: {
     minHeight: 44,

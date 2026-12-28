@@ -13,7 +13,7 @@ import {
   SectionTitle,
 } from '../src/components/ui';
 import { contrastRatio } from '../src/lib/contrast';
-import { colors, glow, touch, typography } from '../src/theme';
+import { colors, glow, gradients, touch, typography } from '../src/theme';
 
 const flat = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
 
@@ -224,5 +224,14 @@ describe('messages and profile surfaces', () => {
 
   it('read the delete confirmation on its red button', () => {
     expect(contrastRatio(colors.canvas, colors.danger)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('metallic and neon fills', () => {
+  it('keep their words readable on every stop', () => {
+    for (const stop of gradients.goldFoil)
+      expect(contrastRatio(colors.onGold, stop)).toBeGreaterThanOrEqual(4.5);
+    for (const stop of gradients.pinkNeon)
+      expect(contrastRatio(colors.onAccent, stop)).toBeGreaterThanOrEqual(4.5);
   });
 });

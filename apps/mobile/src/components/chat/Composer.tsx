@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MAX_MESSAGE_LENGTH } from '../../services/chat';
 import { colors } from '../../theme';
 
@@ -11,10 +11,13 @@ export function Composer({
   onSend,
   disabled = false,
   placeholder = 'Écris un message…',
+  suggestions,
 }: {
   onSend: (text: string) => void;
   disabled?: boolean;
   placeholder?: string;
+  /** Opening lines to pick from: picking one fills the field, sending stays a choice. */
+  suggestions?: string[];
 }) {
   const [text, setText] = useState('');
   const trimmed = text.trim();
@@ -25,41 +28,76 @@ export function Composer({
     setText('');
   };
   return (
-    <View style={styles.bar}>
-      <View style={styles.inputWrap}>
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          editable={!disabled}
-          placeholder={placeholder}
-          placeholderTextColor={colors.muted}
-          multiline
-          maxLength={MAX_MESSAGE_LENGTH}
-          style={styles.input}
-          accessibilityLabel='Message'
-          testID='composer-input'
-        />
-        {text.length >= MAX_MESSAGE_LENGTH - 200 ? (
-          <Text style={styles.counter}>
-            {text.length}/{MAX_MESSAGE_LENGTH}
-          </Text>
-        ) : null}
+    <View>
+      {suggestions?.length && !text ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps='handled'
+          contentContainerStyle={styles.suggestions}
+          accessibilityLabel='Idées pour commencer'
+        >
+          {suggestions.map((line, index) => (
+            <Pressable
+              key={line}
+              onPress={() => setText(line)}
+              accessibilityRole='button'
+              accessibilityHint='Remplit le message, sans l’envoyer'
+              style={styles.suggestion}
+              testID={`icebreaker-${index}`}
+            >
+              <Text style={styles.suggestionText}>✦ {line}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
+      <View style={styles.bar}>
+        <View style={styles.inputWrap}>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            editable={!disabled}
+            placeholder={placeholder}
+            placeholderTextColor={colors.muted}
+            multiline
+            maxLength={MAX_MESSAGE_LENGTH}
+            style={styles.input}
+            accessibilityLabel='Message'
+            testID='composer-input'
+          />
+          {text.length >= MAX_MESSAGE_LENGTH - 200 ? (
+            <Text style={styles.counter}>
+              {text.length}/{MAX_MESSAGE_LENGTH}
+            </Text>
+          ) : null}
+        </View>
+        <Pressable
+          onPress={submit}
+          disabled={!canSend}
+          accessibilityRole='button'
+          accessibilityLabel='Envoyer'
+          accessibilityState={{ disabled: !canSend }}
+          style={[styles.send, !canSend && styles.sendDisabled]}
+        >
+          <Text style={styles.sendText}>➤</Text>
+        </Pressable>
       </View>
-      <Pressable
-        onPress={submit}
-        disabled={!canSend}
-        accessibilityRole='button'
-        accessibilityLabel='Envoyer'
-        accessibilityState={{ disabled: !canSend }}
-        style={[styles.send, !canSend && styles.sendDisabled]}
-      >
-        <Text style={styles.sendText}>➤</Text>
-      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  suggestions: { gap: 8, paddingHorizontal: 12, paddingTop: 8 },
+  suggestion: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    backgroundColor: colors.goldWash,
+  },
+  suggestionText: { color: colors.gold, fontSize: 13, fontWeight: '800' },
   bar: {
     flexDirection: 'row',
     alignItems: 'flex-end',

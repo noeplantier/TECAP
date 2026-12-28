@@ -38,6 +38,7 @@ import { describeError, type CatchRequest } from '../services';
 import { useSession } from '../state/SessionProvider';
 import { useAppStore } from '../state/useAppStore';
 import { useOutbox, type OutboxItem } from '../state/useOutbox';
+import { demoReply, icebreakers } from '../lib/dialogue';
 import { colors, radius, spacing } from '../theme';
 
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
@@ -155,6 +156,7 @@ function BackendChat({ navigation, matchId }: { navigation: Navigation; matchId?
         city: partner.city,
       }}
       subtitle={partner.venue ? `Plan partagé · ${partner.venue}` : partner.city}
+      suggestions={icebreakers(partner)}
       timeline={timeline}
       userId={userId}
       onBack={goBack}
@@ -197,6 +199,9 @@ function DemoChat({ navigation, matchId }: { navigation: Navigation; matchId?: s
   const requests = useAppStore((state) => state.catchRequests);
   const addMessage = useAppStore((state) => state.addMessage);
   const markMatchRead = useAppStore((state) => state.markMatchRead);
+  const [writing, setWriting] = useState(false);
+  const replyTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(replyTimer.current), []);
   const selected = matches.find((match) => match.id === matchId) ?? matches[0];
   const profile = demoProfiles.find((item) => item.id === selected?.profileId);
 
@@ -255,15 +260,13 @@ function DemoChat({ navigation, matchId }: { navigation: Navigation; matchId?: s
 
   const sendDemo = (text: string) => {
     addMessage(selected.id, 'me', text);
-    setTimeout(() => {
-      addMessage(
-        selected.id,
-        'them',
-        text.toLowerCase().includes('bar')
-          ? 'Carrément, ton plan me tente bien ✨'
-          : 'Oui, avec plaisir ! On se capte ce soir ?',
-      );
-    }, 650);
+    const turn = messages.filter((m) => m.matchId === selected.id && m.sender === 'me').length;
+    setWriting(true);
+    clearTimeout(replyTimer.current);
+    replyTimer.current = setTimeout(() => {
+      addMessage(selected.id, 'them', demoReply(profile, text, turn));
+      setWriting(false);
+    }, 900);
   };
 
   return (
@@ -275,7 +278,8 @@ function DemoChat({ navigation, matchId }: { navigation: Navigation; matchId?: s
         photo: profile.photo,
         city: profile.city,
       }}
-      subtitle='Mode démo · conversation simulée'
+      subtitle={writing ? 'Mode démo · écrit…' : 'Mode démo · conversation simulée'}
+      suggestions={icebreakers(profile)}
       timeline={timeline}
       userId='demo-me'
       onBack={goBack}
@@ -351,6 +355,8 @@ type ChatViewProps = {
   refreshError: string | null;
   onRefresh: () => void;
   onCatchCta?: () => void;
+  /** Opening lines, shown until the person has written something. */
+  suggestions?: string[];
 };
 
 function ChatView(props: ChatViewProps) {
@@ -476,7 +482,14 @@ function ChatView(props: ChatViewProps) {
           }
         />
         <View style={{ paddingBottom: insets.bottom }}>
-          <Composer onSend={(text) => props.onSend(text)} />
+          <Composer
+            onSend={(text) => props.onSend(text)}
+            suggestions={
+              props.hasOlder || props.timeline.some((item) => item.kind === 'message' && item.mine)
+                ? undefined
+                : props.suggestions
+            }
+          />
         </View>
       </View>
       <SafetyMenu

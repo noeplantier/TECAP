@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, glow, radius, spacing, touch, typography } from '../../theme';
+import { colors, glow, gradients, radius, spacing, touch, typography } from '../../theme';
 
 type ButtonProps = {
   label: string;
@@ -46,6 +47,16 @@ export function PrimaryButton({
         style,
       ]}
     >
+      {/* Metallic fill over the flat colour; a disabled button stays flat. */}
+      {!off ? (
+        <LinearGradient
+          pointerEvents='none'
+          colors={tone === 'gold' ? gradients.goldFoil : gradients.pinkNeon}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.fill}
+        />
+      ) : null}
       {icon}
       <Text
         style={[
@@ -117,6 +128,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   primary: { minHeight: touch.button },
+  fill: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: radius.pill,
+    borderTopWidth: 1,
+    borderTopColor: colors.gleam,
+  },
   pink: { backgroundColor: colors.pinkAction, ...glow.pink },
   gold: { backgroundColor: colors.gold, ...glow.gold },
   off: { backgroundColor: colors.surfaceSoft, shadowOpacity: 0, elevation: 0 },

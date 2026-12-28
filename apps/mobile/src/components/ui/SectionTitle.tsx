@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, spacing, touch, typography } from '../../theme';
+import { HudLine } from './HudLine';
 
 /** Section heading: optional gold eyebrow, title, and at most one action on the right. */
 export function SectionTitle({
@@ -18,6 +19,7 @@ export function SectionTitle({
         <Text style={styles.title} accessibilityRole='header'>
           {title}
         </Text>
+        <HudLine />
       </View>
       {action ? (
         <Pressable

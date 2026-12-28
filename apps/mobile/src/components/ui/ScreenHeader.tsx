@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, spacing, touch, typography } from '../../theme';
 import { BrandLogo } from '../BrandLogo';
+import { HudLine } from './HudLine';
 
 /** Top of a secondary screen: back, brand with its gold kicker, then the title. */
 export function ScreenHeader({
@@ -31,6 +32,7 @@ export function ScreenHeader({
         </View>
         <View style={styles.side} />
       </View>
+      <HudLine wide />
       {title ? (
         <Text style={styles.title} accessibilityRole='header'>
           {title}

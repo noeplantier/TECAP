@@ -3,7 +3,10 @@ import { MyFigures } from '../../components/pro/MyFigures';
 import { proStyles } from '../../components/pro/ProParts';
 import { useEventInterest, useVenueEvents, useVenueOffers } from '../../hooks';
 import { missingSheetParts, PLAN_INFO } from '../../lib/pro';
+import type { PartnerVenue } from '../../services';
 import { colors } from '../../theme';
+import { HoloCard } from '../../components/venue/HoloCard';
+import { holoVenue } from '../../components/venue/holoData';
 import { ProGate, type ProNavigation } from './ProGate';
 
 /** Dashboard of a partner: the venue, its plan as a label, and the three things they manage. */
@@ -20,15 +23,7 @@ function Dashboard({
   venueId,
   navigation,
 }: {
-  venue: {
-    name: string;
-    plan: keyof typeof PLAN_INFO | null;
-    is_published: boolean;
-    category?: string | null;
-    latitude?: number | null;
-    logo_path?: string | null;
-    photo_paths?: string[];
-  };
+  venue: PartnerVenue;
   venueId: string;
   navigation: ProNavigation;
 }) {
@@ -62,6 +57,8 @@ function Dashboard({
   ];
   return (
     <>
+      {/* The card members see: the venue's own, in gold. */}
+      <HoloCard venue={holoVenue(venue)} eyebrow='TA CARTE TÉCAP' testID='pro-holo' />
       <View style={proStyles.card}>
         <Text style={proStyles.cardTitle}>{venue.name}</Text>
         <Text style={[proStyles.tag, !venue.is_published && proStyles.tagOff]}>

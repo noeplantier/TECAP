@@ -30,6 +30,8 @@ import { goToDiscover, goToOutings, navigateToTab, TAB_ROUTES } from '../navigat
 import { pilotZoneNames } from '../lib/zones';
 import { colors, gradients, glow, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
+import { HudLine } from '../components/ui';
+import { PartnerShowcase } from '../components/venue/PartnerShowcase';
 import { MapCanvas, type MapMarker } from '../components/MapCanvas';
 import { openPoi, PoiModal } from '../components/PoiModal';
 import type { TecapPoi } from '../lib/mapData';
@@ -41,7 +43,6 @@ type NightlifeFilter = 'all' | 'bar' | 'concert' | 'club' | 'event';
 type FeatureTileModel = {
   title: string;
   icon: NeonIconName;
-  image?: string;
   onPress: () => void;
   gold?: boolean;
   texture?: 'map';
@@ -186,13 +187,11 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
     {
       title: 'Rencontre',
       icon: 'heart-outline',
-      image: demoPhotos.lea,
       onPress: () => goToDiscover(navigation),
     },
     {
       title: 'Sortie',
       icon: 'sparkles-outline',
-      image: demoPhotos.night,
       onPress: () => goToOutings(navigation),
     },
     {
@@ -204,13 +203,11 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
     {
       title: 'Statut',
       icon: 'moon-outline',
-      image: demoPhotos.manon,
       onPress: () => goToOutings(navigation, 'EveningStatus'),
     },
     {
       title: 'Sécurité',
       icon: 'shield-checkmark-outline',
-      image: demoPhotos.friends,
       onPress: () => navigateToTab(navigation, TAB_ROUTES.profile, 'Safety'),
     },
     {
@@ -297,6 +294,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
             </LinearGradient>
             <View style={styles.sloganUnderline} />
           </View>
+          <HudLine wide />
           <Text style={styles.tagline}>La rencontre commence quand la soirée commence.</Text>
         </View>
       </View>
@@ -341,6 +339,8 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
         </View>
       </Pressable>
       {reminderFeedback && <Text style={styles.reminderFeedback}>{reminderFeedback}</Text>}
+
+      <PartnerShowcase navigation={navigation} />
 
       <View style={styles.mapCard} testID='home-map'>
         <View style={styles.mapHead}>
@@ -457,7 +457,14 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
           </View>
         ) : featuredProfile ? (
           <>
-            <Pressable style={styles.featureCard} onPress={() => goToDiscover(navigation)}>
+            <Pressable
+              style={styles.featureCard}
+              onPress={() =>
+                goToDiscover(navigation, 'ProfileDetail', { profileId: featuredProfile.id })
+              }
+              accessibilityRole='button'
+              accessibilityLabel={`Voir le profil de ${featuredProfile.name}`}
+            >
               <Image source={{ uri: featuredProfile.photo }} style={styles.featureImage} />
               <LinearGradient
                 pointerEvents='none'
@@ -485,7 +492,9 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
               <Pressable
                 key={profile.id}
                 style={styles.rowCard}
-                onPress={() => goToDiscover(navigation)}
+                onPress={() => goToDiscover(navigation, 'ProfileDetail', { profileId: profile.id })}
+                accessibilityRole='button'
+                accessibilityLabel={`Voir le profil de ${profile.name}`}
               >
                 <Image source={{ uri: profile.photo }} style={styles.smallAvatar} />
                 <View style={styles.rowCopy}>
@@ -504,7 +513,11 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
         ) : (
           <View style={styles.emptyState}>
             <NeonIcon name='moon-outline' size={23} tone='pink' />
-            <Text style={styles.emptyTitle}>Pas encore de plan dans cette catégorie.</Text>
+            <Text style={styles.emptyTitle}>
+              {selectedFilter === 'all'
+                ? 'Pas encore de plan partagé ce soir.'
+                : 'Pas encore de plan dans cette catégorie.'}
+            </Text>
             <Text style={styles.emptyBody}>
               Publie ton statut; les sorties partagées apparaîtront ici.
             </Text>
@@ -534,7 +547,6 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
 function FeatureTile({
   title,
   icon,
-  image,
   onPress,
   gold = false,
   texture,
@@ -548,15 +560,19 @@ function FeatureTile({
       accessibilityLabel={title}
     >
       <View pointerEvents='none' style={styles.tileBackdrop}>
-        {image && <Image source={{ uri: image }} style={styles.tileImage} resizeMode='cover' />}
-        {texture === 'map' && <MapTileTexture />}
-        {!gold && (
-          <LinearGradient
-            colors={gradients.tileShade}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={StyleSheet.absoluteFillObject}
-          />
+        {texture === 'map' ? (
+          <MapTileTexture />
+        ) : (
+          <>
+            {/* Light instead of stock photos: a tile is a door, not a picture of someone. */}
+            <LinearGradient
+              colors={gradients.holoBase}
+              start={{ x: gold ? 0 : 1, y: 0 }}
+              end={{ x: gold ? 1 : 0, y: 1 }}
+              style={StyleSheet.absoluteFillObject}
+            />
+            <View style={[styles.tileRing, gold && styles.tileRingGold]} />
+          </>
         )}
       </View>
       <View style={styles.tileContent}>
@@ -810,7 +826,17 @@ const styles = StyleSheet.create({
     ...glow.gold,
   },
   tileBackdrop: { ...StyleSheet.absoluteFillObject },
-  tileImage: { ...StyleSheet.absoluteFillObject, opacity: 0.84 },
+  tileRing: {
+    position: 'absolute',
+    width: 96,
+    height: 96,
+    top: -38,
+    right: -30,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.pinkSoft,
+  },
+  tileRingGold: { borderColor: colors.goldSoft },
   tileContent: {
     flex: 1,
     justifyContent: 'space-between',

@@ -24,7 +24,13 @@ import {
 } from '../hooks';
 import { ErrorState } from '../components/StateViews';
 import { ScreenHeader } from '../components/ui';
+import { HoloCard } from '../components/venue/HoloCard';
+import { holoVenue } from '../components/venue/holoData';
 import { PartnerVenueSection } from '../components/venue/PartnerVenueSection';
+import { nextNightLabel } from '../components/venue/PartnerShowcase';
+import { venuesInRange } from '../lib/agenda';
+import { distanceKm, distanceLabel } from '../lib/distance';
+import { useNearby } from '../state/useNearby';
 import { categoryLabel } from '../lib/pro';
 import { venuePhotoUrl } from '../services';
 import { describeError, type ZoneWaitlistStatus } from '../services';
@@ -116,6 +122,16 @@ export function VenueDetailScreen({
       poiMedia?.image_url ??
       undefined)
     : demoPhotos.night;
+  const position = useNearby((state) => state.position);
+  const partnerDistance =
+    position && sheet && sheet.venue.latitude !== null && sheet.venue.longitude !== null
+      ? distanceLabel(
+          distanceKm(position, {
+            latitude: Number(sheet.venue.latitude),
+            longitude: Number(sheet.venue.longitude),
+          }),
+        )
+      : undefined;
   const count = route?.params?.count ?? matchingPoi?.participant_count ?? people.length;
   const type =
     categoryLabel(sheet?.venue.category) ??
@@ -127,11 +143,23 @@ export function VenueDetailScreen({
     <ScrollView contentContainerStyle={styles.page}>
       <ScreenHeader
         kicker={isBackendEnabled ? 'FICHE LIEU' : 'FICHE LIEU · DÉMO'}
-        title={sheet ? sheet.venue.name : ''}
+        title=''
         onBack={() => (navigation.goBack ? navigation.goBack() : goToOutings(navigation))}
       />
-      {/* A partner without a photo gets no empty frame: the header already says where we are. */}
-      {!sheet || heroPhoto ? (
+      {/* A partner gets its golden card; any other place keeps the plain banner. */}
+      {sheet ? (
+        <HoloCard
+          venue={holoVenue(sheet.venue)}
+          offers={sheet.offers.length}
+          highlight={
+            sheet.events[0]
+              ? nextNightLabel(sheet.events[0], venuesInRange(sheet.events, 'today').size > 0)
+              : undefined
+          }
+          distance={partnerDistance}
+          testID='venue-holo'
+        />
+      ) : (
         <View style={styles.venueHero}>
           {heroPhoto ? (
             <Image
@@ -147,7 +175,7 @@ export function VenueDetailScreen({
           <Text style={styles.heroTitle}>{venue}</Text>
           <Text style={styles.heroMeta}>⌖ {city}</Text>
         </View>
-      ) : null}
+      )}
       {/* A partner page is about the venue: "0 person there" is left out. */}
       {!sheet || count > 0 ? (
         <View style={styles.attendanceCard}>

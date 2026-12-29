@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TecapFloatingTabBar } from '../src/components/TecapFloatingTabBar';
@@ -7,6 +7,9 @@ import { useAppStore } from '../src/state/useAppStore';
 import { gradients } from '../src/theme';
 
 const mockUnread = jest.fn();
+const mockTap = jest.fn();
+
+jest.mock('../src/lib/haptics', () => ({ tapFeedback: (...a: unknown[]) => mockTap(...a) }));
 
 jest.mock('../src/lib/runtime', () => ({
   isBackendEnabled: true,
@@ -110,6 +113,15 @@ describe('TecapFloatingTabBar', () => {
     const line = StyleSheet.flatten((await screen.findByTestId('tab-bar-line')).props.style);
     expect(line).toEqual({ alignSelf: 'stretch', height: 2 });
     for (const color of gradients.barLine) expect(color).toMatch(/^#[0-9A-F]{6}$/i);
+  });
+
+  it('gives a light tap in the hand when the tab changes, and only then', async () => {
+    mockUnread.mockResolvedValue(0);
+    renderBar(stateFor(0));
+    fireEvent.press(await screen.findByLabelText('Home'));
+    expect(mockTap).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByLabelText('Sorties'));
+    expect(mockTap).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the bar on the conversation list', async () => {

@@ -8,7 +8,8 @@ import type { LinkingOptions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import * as Notifications from 'expo-notifications';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { UpdateNotice } from '../components/pwa/PwaPrompts';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { AuthScreen } from '../screens/AuthScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -298,6 +299,16 @@ function Splash() {
   );
 }
 
+/** The tab bar carries the update notice; a screen without it carries its own, underneath. */
+function WithUpdateNotice({ children }: { children: ReactNode }) {
+  return (
+    <View style={styles.fill}>
+      <View style={styles.fill}>{children}</View>
+      <UpdateNotice atScreenEdge />
+    </View>
+  );
+}
+
 /** Backend mode only: a signed-in account must have a profile before it reaches the tabs. */
 function ProfileGate() {
   const profile = useOwnProfile();
@@ -315,7 +326,12 @@ function ProfileGate() {
         />
       </View>
     );
-  if (!profile.data) return <ProfileSetupScreen onSignOut={leave} />;
+  if (!profile.data)
+    return (
+      <WithUpdateNotice>
+        <ProfileSetupScreen onSignOut={leave} />
+      </WithUpdateNotice>
+    );
   return <MainTabs />;
 }
 
@@ -349,7 +365,12 @@ export function AppNavigator() {
       linking={Platform.OS === 'web' ? linking : undefined}
       theme={navigationTheme}
     >
-      <RootStack.Navigator screenOptions={{ headerShown: false }}>
+      <RootStack.Navigator
+        screenOptions={{ headerShown: false }}
+        screenLayout={({ route, children }) =>
+          route.name === 'MainTabs' ? children : <WithUpdateNotice>{children}</WithUpdateNotice>
+        }
+      >
         {!isSignedIn ? (
           <RootStack.Screen name='Auth' component={AuthScreen} />
         ) : (
@@ -386,6 +407,7 @@ export function AppNavigator() {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   center: {
     flex: 1,
     alignItems: 'center',

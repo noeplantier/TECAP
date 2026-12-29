@@ -1,6 +1,5 @@
 import { useCallback, useMemo } from 'react';
 import { demoProfiles, type DemoProfile } from '../lib/demo';
-import { applyDemoFilters } from '../lib/discoveryFilters';
 import { rankDiscoveryProfiles } from '../lib/discoveryRanking';
 import { tapFeedback } from '../lib/haptics';
 import { isBackendEnabled } from '../lib/runtime';
@@ -10,29 +9,28 @@ import { useDiscoverProfiles } from './queries';
 import { useSwipe } from './swipe';
 
 /**
- * The people to meet, best first: the server's list (or the demo's), without those already
- * liked, passed or blocked.
+ * The people who can be met, best first: the server's list (or the demo's), without those already
+ * liked, passed or blocked. A profile page moves through it.
  */
 export function usePeople() {
-  const filters = useAppStore((state) => state.discoverFilters);
   const liked = useAppStore((state) => state.likedProfileIds);
   const passed = useAppStore((state) => state.passedProfileIds);
   const blocked = useAppStore((state) => state.blockedProfileIds);
   const city = useAppStore((state) => state.city);
   const activityType = useAppStore((state) => state.outingStatus?.activityType);
-  const remote = useDiscoverProfiles(filters);
+  const remote = useDiscoverProfiles();
 
   const people = useMemo(() => {
-    const source = isBackendEnabled ? (remote.data ?? []) : applyDemoFilters(demoProfiles, filters);
+    const source = isBackendEnabled ? (remote.data ?? []) : demoProfiles;
     // The server already leaves out what was liked or passed.
     const excluded = new Set(isBackendEnabled ? blocked : [...liked, ...passed, ...blocked]);
     return rankDiscoveryProfiles(
       source.filter((profile) => !excluded.has(profile.id)),
       { city, activityType },
     );
-  }, [activityType, blocked, city, filters, liked, passed, remote.data]);
+  }, [activityType, blocked, city, liked, passed, remote.data]);
 
-  return { people, filters, remote };
+  return { people };
 }
 
 export type Choice =

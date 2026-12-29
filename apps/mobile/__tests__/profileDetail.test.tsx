@@ -39,7 +39,7 @@ function renderDetail(cached: boolean, profileId = 'real-1') {
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
   clients.push(client);
-  if (cached) client.setQueryData(queryKeys.discoverList({}), [card]);
+  if (cached) client.setQueryData(queryKeys.discover, [card]);
   return render(
     <QueryClientProvider client={client}>
       <ProfileDetailScreen navigation={navigation} route={{ params: { profileId } }} />

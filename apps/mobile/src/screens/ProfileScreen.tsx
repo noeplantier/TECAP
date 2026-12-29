@@ -486,7 +486,7 @@ export function ProfileScreen({ navigation }: { navigation: Navigation }) {
               hint={
                 values.visible
                   ? 'Ton profil peut être proposé aux personnes compatibles de ta zone.'
-                  : 'Ton profil est masqué des rencontres. Tes matchs te voient toujours.'
+                  : 'Ton profil est masqué des sorties. Tes matchs te voient toujours.'
               }
               value={values.visible}
               disabled={updateProfile.isPending}

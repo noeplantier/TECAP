@@ -33,14 +33,12 @@ function setup(deck = [card('a'), card('b'), card('c')]) {
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
   clients.push(client);
-  client.setQueryData(queryKeys.discoverList({}), deck);
-  client.setQueryData(queryKeys.discoverList({ minAge: 25 }), deck);
+  client.setQueryData(queryKeys.discover, deck);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const { result } = renderHook(() => useSwipe(), { wrapper });
-  const ids = (filters: object = {}) =>
-    (client.getQueryData<DemoProfile[]>(queryKeys.discoverList(filters)) ?? []).map((p) => p.id);
+  const ids = () => (client.getQueryData<DemoProfile[]>(queryKeys.discover) ?? []).map((p) => p.id);
   return { client, result, ids };
 }
 beforeEach(() => mockRecordSwipe.mockReset());
@@ -49,7 +47,7 @@ afterEach(() => {
 });
 
 describe('useSwipe', () => {
-  it('removes the card at once, in every filtered deck, and keeps it removed once recorded', async () => {
+  it('removes the card at once and keeps it removed once recorded', async () => {
     let finish: (value: unknown) => void = () => undefined;
     mockRecordSwipe.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const { result, ids } = setup();
@@ -58,7 +56,6 @@ describe('useSwipe', () => {
       outcome = result.current.swipe(card('a'), 'like');
     });
     expect(ids()).toEqual(['b', 'c']);
-    expect(ids({ minAge: 25 })).toEqual(['b', 'c']);
     expect(result.current.pendingIds).toEqual(['a']);
     await act(async () => {
       finish({ allowed: true, matched: false, reason: 'recorded' });
@@ -139,7 +136,7 @@ describe('useSwipe', () => {
     });
   });
 
-  it('lets a dislike through without touching the like quota rules', async () => {
+  it('refreshes no list for a dislike', async () => {
     mockRecordSwipe.mockResolvedValue({ allowed: true, matched: false, reason: 'recorded' });
     const { result, client } = setup();
     const spy = jest.spyOn(client, 'invalidateQueries');
@@ -147,6 +144,6 @@ describe('useSwipe', () => {
       await result.current.swipe(card('a'), 'pass');
     });
     expect(mockRecordSwipe).toHaveBeenCalledWith('a', 'pass');
-    expect(spy).not.toHaveBeenCalledWith({ queryKey: queryKeys.likeQuota });
+    expect(spy).not.toHaveBeenCalled();
   });
 });

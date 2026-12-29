@@ -166,8 +166,10 @@ export const gradients = {
   goldFoil: ['#C79A4B', brand.gold, '#FFF3D0', brand.gold, '#C79A4B'],
   /** Neon pink for filled buttons. White words read on every stop. */
   pinkNeon: ['#B80F6E', brand.pinkDeep, '#C4107A'],
-  /** The futuristic underline of headings and floating bars. */
+  /** The futuristic underline of headings; it fades out to the right. */
   hudLine: [brand.pink, brand.gold, 'rgba(254,209,118,0)'],
+  /** The top line of the tab bar: solid from one edge to the other. */
+  barLine: [brand.pink, brand.gold],
   /** The iridescent band that moves across a holographic card. */
   holoSheen: [
     'rgba(255,255,255,0)',

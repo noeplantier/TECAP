@@ -1,5 +1,4 @@
 import { useInfiniteQuery, useQuery, type QueryKey } from '@tanstack/react-query';
-import { toServerFilters, type DiscoverFilters } from '../lib/discoveryFilters';
 import { isBackendEnabled } from '../lib/runtime';
 import {
   fetchDiscoverProfiles,
@@ -11,7 +10,6 @@ import {
   fetchMyPasses,
   fetchMyVisitedPlaces,
   fetchPublicProfileDetails,
-  fetchLikeQuota,
   fetchHotspots,
   fetchLaunchAreas,
   fetchConversationSummaries,
@@ -47,14 +45,8 @@ export const useOwnProfile = () => useBackendQuery(queryKeys.ownProfile, fetchOw
 export const useSelfSummary = () =>
   useBackendQuery(queryKeys.selfSummary, fetchSelfSummary, { staleTime: 5 * 60_000 });
 
-/** Without filters this is the plain list (Sorties); Home passes the person's filters. */
-export function useDiscoverProfiles(filters?: DiscoverFilters) {
-  const server = filters ? toServerFilters(filters) : {};
-  return useBackendQuery(queryKeys.discoverList(server), () => fetchDiscoverProfiles(server));
-}
-
-export const useLikeQuota = () =>
-  useBackendQuery(queryKeys.likeQuota, fetchLikeQuota, { staleTime: 15_000 });
+export const useDiscoverProfiles = () =>
+  useBackendQuery(queryKeys.discover, () => fetchDiscoverProfiles());
 
 /** The conversation list: last message, unread count, newest activity first. */
 export const useConversations = () =>

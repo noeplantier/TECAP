@@ -6,10 +6,7 @@ export const queryKeys = {
   profileGallery: (profileId: string | undefined) => ['profile-gallery', profileId] as const,
   blockedProfiles: ['blocked-profiles'] as const,
   photoUrl: (path: string | null | undefined) => ['photo-url', path] as const,
-  /** Prefix of every discovery list, whatever its filters (used for invalidation). */
   discover: ['discover-profiles'] as const,
-  discoverList: (filters: object) => ['discover-profiles', filters] as const,
-  likeQuota: ['like-quota'] as const,
   /** Conversation list (summaries with last message and unread count). */
   matches: ['backend-matches'] as const,
   /** Paginated messages of one conversation. */

@@ -8,7 +8,6 @@ export * from './invitations';
 export * from './appState';
 export * from './realtime';
 export * from './photos';
-export * from './prefetch';
 export * from './useMapPois';
 export * from './partner';
 export * from './preregistration';

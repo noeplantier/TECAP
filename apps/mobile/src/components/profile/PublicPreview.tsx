@@ -37,7 +37,7 @@ export function PublicPreview({
         <ScrollView contentContainerStyle={styles.content} testID='public-preview'>
           {hidden ? (
             <Text style={styles.hidden}>
-              Ton profil est masqué des rencontres : personne ne le voit pour l’instant, sauf tes
+              Ton profil est masqué des sorties : personne ne le voit pour l’instant, sauf tes
               matchs.
             </Text>
           ) : null}

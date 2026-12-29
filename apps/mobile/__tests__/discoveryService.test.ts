@@ -47,16 +47,13 @@ const candidate = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('discovery service', () => {
-  it('passes only the filters it was given and shows the coarse distance band', async () => {
+  it('asks for the plain list and shows the coarse distance band', async () => {
     const { services, rpc } = load();
     rpc.mockResolvedValue({ data: [candidate()], error: null });
-    const [profile] = await services.fetchDiscoverProfiles({ minAge: 25, maxDistanceKm: 10 });
+    const [profile] = await services.fetchDiscoverProfiles();
     expect(rpc).toHaveBeenCalledWith('get_discover_candidates', {
       p_city_slug: undefined,
       p_limit: 20,
-      p_min_age: 25,
-      p_max_age: undefined,
-      p_max_distance_km: 10,
     });
     expect(profile!.distance).toBe('moins de 5 km');
     expect(profile!.photo).toBe('');
@@ -75,29 +72,6 @@ describe('discovery service', () => {
     const { services, rpc } = load();
     rpc.mockResolvedValue({ data: null, error: new TypeError('Network request failed') });
     await expect(services.fetchDiscoverProfiles()).rejects.toBeInstanceOf(TypeError);
-  });
-
-  it('reads the like quota from the server', async () => {
-    const { services, rpc } = load();
-    rpc.mockResolvedValue({
-      data: { premium: false, limit: 25, used: 25, remaining: 0, resetsAt: '2026-11-30T09:00:00Z' },
-      error: null,
-    });
-    await expect(services.fetchLikeQuota()).resolves.toEqual({
-      premium: false,
-      limit: 25,
-      used: 25,
-      remaining: 0,
-      resetsAt: '2026-11-30T09:00:00Z',
-    });
-    rpc.mockResolvedValue({
-      data: { premium: true, limit: null, used: 40, remaining: null, resetsAt: null },
-      error: null,
-    });
-    await expect(services.fetchLikeQuota()).resolves.toMatchObject({
-      premium: true,
-      remaining: null,
-    });
   });
 
   it('stores a shared position with an expiry, 24 hours by default', async () => {

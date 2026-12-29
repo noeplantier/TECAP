@@ -16,7 +16,7 @@ import { demoPhotos, demoProfiles } from '../lib/demo';
 import { tapFeedback } from '../lib/haptics';
 import { isBackendEnabled } from '../lib/runtime';
 import { usePhotoUrl, useSelfSummary } from '../hooks';
-import { goToHome, goToMessages, goToProfile, goToVenue } from '../navigation/routes';
+import { goToHome, goToMessages, goToOutings, goToProfile, goToVenue } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, glow, gradients, spacing, typography } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
@@ -169,7 +169,7 @@ export function MatchScreen({ navigation, route }: { navigation: Navigation; rou
               <NeonIcon name='chatbubble-ellipses' size={19} tone='none' color={colors.onAccent} />
             }
           />
-          <SecondaryButton label='Voir d’autres profils' onPress={() => goToHome(navigation)} />
+          <SecondaryButton label='Voir d’autres profils' onPress={() => goToOutings(navigation)} />
         </View>
       </View>
     </View>

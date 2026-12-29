@@ -1,10 +1,10 @@
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isBackendEnabled } from '../lib/runtime';
 import { useUnreadMessageCount, useUnreadRealtime } from '../hooks';
 import { useAppStore } from '../state/useAppStore';
-import { background, colors, glow, gradients, radius } from '../theme';
+import { background, colors, gradients, radius } from '../theme';
 import { NeonIcon, type NeonIconName } from './NeonIcon';
 
 type TabBarState = {
@@ -62,8 +62,6 @@ export function TecapFloatingTabBar({
   navigation: TabBarNavigation;
 }) {
   const insets = useSafeAreaInsets();
-  // On narrow phones the dock hugs the edges so no label is cut.
-  const narrow = useWindowDimensions().width < 360;
   const localUnread = useAppStore(
     (appState) =>
       appState.messages.filter((message) => !message.read && message.sender === 'them').length,
@@ -81,29 +79,22 @@ export function TecapFloatingTabBar({
     : (focusedRoute?.params as { screen?: string } | undefined)?.screen;
   if (focusedRoute?.name === 'MessagesTab' && nestedName === 'Conversation') return null;
   return (
-    <View
-      style={[
-        styles.dock,
-        narrow && styles.dockNarrow,
-        { paddingBottom: Math.max(insets.bottom, 8) },
-      ]}
-    >
-      <View style={styles.capsule} accessibilityRole='tablist'>
-        <LinearGradient
-          pointerEvents='none'
-          colors={gradients.hudLine}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.capsuleLine}
-        />
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      {/* Edge to edge and solid at both ends: the line never breaks or fades out. */}
+      <LinearGradient
+        pointerEvents='none'
+        colors={gradients.barLine}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.line}
+        testID='tab-bar-line'
+      />
+      <View style={styles.tabs} accessibilityRole='tablist'>
         {state.routes.map((route) => {
           const active = state.routes[state.index]?.name === route.name;
           const item = tabItems[route.name] ?? tabItems.HomeTab!;
-          const color = active
-            ? item.accent === 'gold'
-              ? colors.gold
-              : colors.pink
-            : colors.mutedStrong;
+          const gold = item.accent === 'gold';
+          const color = active ? (gold ? colors.gold : colors.pink) : colors.mutedStrong;
           return (
             <Pressable
               key={route.key}
@@ -120,19 +111,19 @@ export function TecapFloatingTabBar({
                   ? `${item.label}, ${unreadCount} message${unreadCount > 1 ? 's' : ''} non lu${unreadCount > 1 ? 's' : ''}`
                   : item.label
               }
-              hitSlop={4}
-              style={({ pressed }) => [
-                styles.tab,
-                active && (item.accent === 'gold' ? styles.tabActiveGold : styles.tabActivePink),
-                pressed && styles.pressed,
-              ]}
+              style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
             >
-              <View style={styles.iconWrap}>
+              <View
+                style={[
+                  styles.indicator,
+                  active && (gold ? styles.indicatorGold : styles.indicatorPink),
+                ]}
+              >
                 <NeonIcon
                   name={active ? item.activeIcon : item.icon}
                   size={22}
                   color={color}
-                  tone={active ? (item.accent === 'gold' ? 'gold' : 'pink') : 'none'}
+                  tone={active ? (gold ? 'gold' : 'pink') : 'none'}
                 />
                 {route.name === 'MessagesTab' && unreadCount > 0 && (
                   <View style={styles.badge}>
@@ -143,6 +134,7 @@ export function TecapFloatingTabBar({
               <Text
                 style={[styles.label, { color }, active && styles.labelActive]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
               >
                 {item.label}
               </Text>
@@ -155,61 +147,42 @@ export function TecapFloatingTabBar({
 }
 
 const styles = StyleSheet.create({
-  dock: { paddingHorizontal: 6, paddingTop: 6, backgroundColor: 'transparent' },
-  dockNarrow: { paddingHorizontal: 2 },
-  capsule: {
-    minHeight: 60,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 2,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    backgroundColor: background.glass,
-    borderColor: colors.lineBright,
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: background.base,
-    shadowOpacity: 0.28,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 8,
-  },
-  capsuleLine: { position: 'absolute', top: 0, left: 28, right: 28, height: 1 },
+  bar: { backgroundColor: background.elevated },
+  line: { alignSelf: 'stretch', height: 2 },
+  tabs: { flexDirection: 'row', paddingHorizontal: 4, paddingTop: 6 },
   tab: {
     flex: 1,
     minWidth: 0,
-    minHeight: 50,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    borderRadius: radius.pill,
-  },
-  tabActivePink: {
-    backgroundColor: colors.pinkWash,
-    borderColor: colors.pink,
-    borderWidth: StyleSheet.hairlineWidth,
-    ...glow.pink,
-  },
-  tabActiveGold: {
-    backgroundColor: colors.goldWash,
-    borderColor: colors.gold,
-    borderWidth: StyleSheet.hairlineWidth,
-    ...glow.gold,
   },
   pressed: { opacity: 0.72 },
-  iconWrap: { minHeight: 22, minWidth: 24, alignItems: 'center', justifyContent: 'center' },
+  indicator: {
+    width: 52,
+    height: 30,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  indicatorPink: { backgroundColor: colors.pinkSoft },
+  indicatorGold: { backgroundColor: colors.goldSoft },
   badge: {
     position: 'absolute',
-    top: -4,
-    right: -9,
+    top: -3,
+    right: 4,
     minWidth: 18,
     height: 18,
     borderRadius: 9,
+    borderWidth: 2,
+    borderColor: background.elevated,
     backgroundColor: colors.pinkAction,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 3,
+    paddingHorizontal: 2,
   },
-  badgeText: { color: colors.text, fontSize: 11, fontWeight: '600' },
-  label: { fontSize: 11, includeFontPadding: false },
+  badgeText: { color: colors.text, fontSize: 11, lineHeight: 14, fontWeight: '700' },
+  label: { fontSize: 11, lineHeight: 14, includeFontPadding: false },
   labelActive: { fontWeight: '700' },
 });

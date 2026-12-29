@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TecapFloatingTabBar } from '../src/components/TecapFloatingTabBar';
 import { useAppStore } from '../src/state/useAppStore';
+import { gradients } from '../src/theme';
 
 const mockUnread = jest.fn();
 
@@ -100,6 +102,14 @@ describe('TecapFloatingTabBar', () => {
     mockUnread.mockResolvedValue(0);
     renderBar(stateFor(2, 'Conversation'));
     expect(screen.queryByText('Sorties')).toBeNull();
+  });
+
+  it('tops the bar with one line, edge to edge and solid at both ends', async () => {
+    mockUnread.mockResolvedValue(0);
+    renderBar(stateFor(0));
+    const line = StyleSheet.flatten((await screen.findByTestId('tab-bar-line')).props.style);
+    expect(line).toEqual({ alignSelf: 'stretch', height: 2 });
+    for (const color of gradients.barLine) expect(color).toMatch(/^#[0-9A-F]{6}$/i);
   });
 
   it('keeps the bar on the conversation list', async () => {

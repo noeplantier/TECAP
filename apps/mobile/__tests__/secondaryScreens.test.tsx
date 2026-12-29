@@ -47,6 +47,11 @@ describe('returned likes', () => {
     renderWith(<LikesScreen navigation={navigation} />);
     expect(screen.getByText('Pas encore de like réciproque')).toBeTruthy();
     expect(screen.queryByText(/Premium/)).toBeNull();
+    fireEvent.press(screen.getByText('Voir qui sort ce soir'));
+    expect(navigation.navigate).toHaveBeenCalledWith('MainTabs', {
+      screen: 'OutingsTab',
+      params: { screen: 'OutingsHome' },
+    });
   });
 
   it('lists the people matched with and opens that conversation', () => {

@@ -41,8 +41,8 @@ describe('MatchScreen', () => {
     renderMatch({ matchId: 'match-123', profileName: 'Léa' });
     fireEvent.press(screen.getByText('Voir d’autres profils'));
     expect(navigation.navigate).toHaveBeenCalledWith('MainTabs', {
-      screen: 'HomeTab',
-      params: { screen: 'Home' },
+      screen: 'OutingsTab',
+      params: { screen: 'OutingsHome' },
     });
   });
 

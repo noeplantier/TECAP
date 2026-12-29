@@ -194,10 +194,10 @@ describe('ChatListScreen (backend)', () => {
     mockFetchSummaries.mockResolvedValue([]);
     renderList();
     expect(await screen.findByText('Pas encore de conversation')).toBeTruthy();
-    fireEvent.press(screen.getByText('Voir les profils'));
+    fireEvent.press(screen.getByText('Voir qui sort ce soir'));
     expect(navigation.navigate).toHaveBeenCalledWith('MainTabs', {
-      screen: 'HomeTab',
-      params: { screen: 'Home' },
+      screen: 'OutingsTab',
+      params: { screen: 'OutingsHome' },
     });
   });
 

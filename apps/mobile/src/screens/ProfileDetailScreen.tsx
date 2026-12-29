@@ -74,7 +74,7 @@ export function ProfileDetailScreen({
             <EmptyState
               icon='!'
               title='Profil indisponible'
-              body='Ce profil n’est plus dans ta liste. Retourne à l’accueil pour en voir d’autres.'
+              body='Ce profil n’est plus dans ta liste. Reviens en arrière pour en voir d’autres.'
               action={{ label: 'Retour', onPress: goBack }}
             />
           </>

@@ -10,7 +10,7 @@ import {
 import { useConversations } from '../hooks';
 import { demoProfiles } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToHome, goToMessages } from '../navigation/routes';
+import { goToHome, goToMessages, goToOutings } from '../navigation/routes';
 import { useAppStore } from '../state/useAppStore';
 import { colors, radius, spacing, typography } from '../theme';
 
@@ -79,8 +79,8 @@ export function LikesScreen({ navigation }: { navigation: Navigation }) {
         <EmptyState
           icon='♡'
           title='Pas encore de like réciproque'
-          body='Like des profils depuis Home : dès que c’est réciproque, la personne apparaît ici.'
-          action={{ label: 'Voir les profils', onPress: () => goToHome(navigation) }}
+          body='Like des profils depuis Sorties : dès que c’est réciproque, la personne apparaît ici.'
+          action={{ label: 'Voir qui sort ce soir', onPress: () => goToOutings(navigation) }}
         />
       )}
       {people.length ? (

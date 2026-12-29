@@ -1,11 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import {
-  DEFAULT_DISCOVER_FILTERS,
-  normalizeFilters,
-  type DiscoverFilters,
-} from '../lib/discoveryFilters';
 import { isBackendEnabled } from '../lib/runtime';
 
 export type SubscriptionTier = 'free' | 'premium';
@@ -142,11 +137,8 @@ type AppState = {
   locationConsent: LocationConsent;
   mapVisible: boolean;
   approximateLocation?: ApproximateLocation;
-  discoverFilters: DiscoverFilters;
   reminderHour: number;
   setReminderHour: (hour: number) => void;
-  setDiscoverFilters: (filters: DiscoverFilters) => void;
-  resetDiscoverFilters: () => void;
   setCity: (city: string) => void;
   updateDemoProfile: (
     profile: Partial<
@@ -180,7 +172,6 @@ type AppState = {
   blockProfile: (profileId: string) => void;
   unblockProfile: (profileId: string) => void;
   isBlocked: (profileId: string) => boolean;
-  likesRemaining: () => number;
   addMessage: (matchId: string, sender: LocalMessage['sender'], text: string) => void;
   markMatchRead: (matchId: string) => void;
   sendCatchRequest: (input: Omit<CatchRequest, 'id' | 'status' | 'createdAt'>) => void;
@@ -230,7 +221,6 @@ const initialState = {
   locationConsent: 'unknown' as LocationConsent,
   mapVisible: false,
   approximateLocation: undefined as ApproximateLocation | undefined,
-  discoverFilters: DEFAULT_DISCOVER_FILTERS,
   reminderHour: 18,
 };
 
@@ -240,8 +230,6 @@ export const useAppStore = create<AppState>()(
       ...initialState,
       setCity: (city) => set({ city }),
       setReminderHour: (reminderHour) => set({ reminderHour }),
-      setDiscoverFilters: (filters) => set({ discoverFilters: normalizeFilters(filters) }),
-      resetDiscoverFilters: () => set({ discoverFilters: DEFAULT_DISCOVER_FILTERS }),
       updateDemoProfile: (profile) => set(profile),
       setAuthenticated: (isAuthenticated) => set({ isAuthenticated }),
       setAccepted18Plus: (hasAccepted18Plus) => set({ hasAccepted18Plus }),
@@ -305,11 +293,6 @@ export const useAppStore = create<AppState>()(
           blockedProfileIds: state.blockedProfileIds.filter((id) => id !== profileId),
         })),
       isBlocked: (profileId) => get().blockedProfileIds.includes(profileId),
-      likesRemaining: () => {
-        const state = get();
-        if (state.subscription === 'premium') return Infinity;
-        return Math.max(0, FREE_LIKE_LIMIT - activeTimestamps(state.likeTimestamps).length);
-      },
       addMessage: (matchId, sender, text) =>
         set((state) => ({
           messages: [

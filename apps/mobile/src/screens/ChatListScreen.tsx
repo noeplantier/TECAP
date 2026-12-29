@@ -13,7 +13,7 @@ import {
   unreadTotal,
   type ConversationRow,
 } from '../lib/conversationRows';
-import { goToHome } from '../navigation/routes';
+import { goToOutings } from '../navigation/routes';
 import { isBackendEnabled } from '../lib/runtime';
 import { describeError } from '../services';
 import { useSession } from '../state/SessionProvider';
@@ -134,7 +134,7 @@ export function ChatListScreen({ navigation }: { navigation: Navigation }) {
           icon='⌁'
           title='Pas encore de conversation'
           body='Les conversations apparaissent après un like réciproque. La soirée commence par une rencontre.'
-          action={{ label: 'Voir les profils', onPress: () => goToHome(navigation) }}
+          action={{ label: 'Voir qui sort ce soir', onPress: () => goToOutings(navigation) }}
         />
       ) : (
         <>

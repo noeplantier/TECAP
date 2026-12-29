@@ -32,7 +32,6 @@ import { colors, gradients, glow, radius, spacing } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
 import { HudLine, Tappable } from '../components/ui';
 import { PartnerFeed } from '../components/PartnerFeed';
-import { PeopleSection } from '../components/people/PeopleSection';
 import { PartnerShowcase } from '../components/venue/PartnerShowcase';
 import { MapCanvas, type MapMarker } from '../components/MapCanvas';
 import { openPoi, PoiModal } from '../components/PoiModal';
@@ -277,8 +276,6 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
           <Text style={styles.plus}>＋</Text>
         </Animated.View>
       </Tappable>
-
-      <PeopleSection navigation={navigation} />
 
       <PartnerShowcase navigation={navigation} />
       <PartnerFeed

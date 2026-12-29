@@ -33,7 +33,7 @@ import { flattenMessages } from '../lib/chatCache';
 import { buildTimeline, type TimelineItem } from '../lib/chatTimeline';
 import { demoProfiles } from '../lib/demo';
 import { isBackendEnabled } from '../lib/runtime';
-import { goToHome, goToProfile } from '../navigation/routes';
+import { goToOutings, goToProfile } from '../navigation/routes';
 import { describeError, type CatchRequest } from '../services';
 import { useSession } from '../state/SessionProvider';
 import { useAppStore } from '../state/useAppStore';
@@ -254,7 +254,7 @@ function DemoChat({ navigation, matchId }: { navigation: Navigation; matchId?: s
           icon='♡'
           title='Tes matchs apparaîtront ici'
           body='Like un profil qui sort ce soir et démarre une conversation quand le like est réciproque.'
-          action={{ label: 'Voir les profils', onPress: () => goToHome(navigation) }}
+          action={{ label: 'Voir qui sort ce soir', onPress: () => goToOutings(navigation) }}
         />
       </Shell>
     );

@@ -37,6 +37,9 @@ import { NeonIcon } from '../components/NeonIcon';
 type Navigation = { navigate: (screen: string, params?: unknown) => void; goBack?: () => void };
 type VenueItem = { name: string; count: number; type: string; emoji: string };
 
+/** How many people the outings list shows before it is opened in full. */
+const FIRST_SHOWN = 6;
+
 function toCitySlug(name: string) {
   return (
     name
@@ -56,6 +59,8 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
   const removeRemote = useRemoveStatus();
   const [removing, setRemoving] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [showEveryone, setShowEveryone] = useState(false);
+  const blocked = useAppStore((state) => state.blockedProfileIds);
   const remoteStatus = useOwnStatus();
   const remoteProfiles = useDiscoverProfiles();
   const remoteEvents = useEvents();
@@ -109,7 +114,7 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
     }
   };
   const peopleOutTonight = (isBackendEnabled ? (remoteProfiles.data ?? []) : demoProfiles).filter(
-    (profile) => Boolean(profile.status),
+    (profile) => Boolean(profile.status) && !blocked.includes(profile.id),
   );
   const venueCounts = peopleOutTonight.reduce<Map<string, number>>((counts, profile) => {
     if (profile.venue) counts.set(profile.venue, (counts.get(profile.venue) ?? 0) + 1);
@@ -300,7 +305,7 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
           onRetry={() => void remoteProfiles.refetch()}
         />
       ) : peopleOutTonight.length ? (
-        peopleOutTonight.slice(0, 6).map((person) => (
+        (showEveryone ? peopleOutTonight : peopleOutTonight.slice(0, FIRST_SHOWN)).map((person) => (
           <Tappable
             key={person.id}
             style={styles.personRow}
@@ -334,6 +339,16 @@ export function EventsHubScreen({ navigation }: { navigation: Navigation }) {
           Les plans partagés apparaîtront ici. Ta position reste privée.
         </Text>
       )}
+      {peopleOutTonight.length > FIRST_SHOWN ? (
+        <SecondaryButton
+          tone='pink'
+          label={
+            showEveryone ? 'Réduire la liste' : `Voir tout le monde (${peopleOutTonight.length})`
+          }
+          onPress={() => setShowEveryone((open) => !open)}
+          testID='toggle-everyone'
+        />
+      ) : null}
       <SecondaryButton
         tone='gold'
         label='♛ Tes likes réciproques'

@@ -1,11 +1,13 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { tapFeedback } from '../lib/haptics';
 import { isBackendEnabled } from '../lib/runtime';
 import { useUnreadMessageCount, useUnreadRealtime } from '../hooks';
 import { useAppStore } from '../state/useAppStore';
 import { background, colors, gradients, radius } from '../theme';
 import { NeonIcon, type NeonIconName } from './NeonIcon';
+import { UpdateNotice } from './pwa/PwaPrompts';
 
 type TabBarState = {
   index: number;
@@ -79,70 +81,74 @@ export function TecapFloatingTabBar({
     : (focusedRoute?.params as { screen?: string } | undefined)?.screen;
   if (focusedRoute?.name === 'MessagesTab' && nestedName === 'Conversation') return null;
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      {/* Edge to edge and solid at both ends: the line never breaks or fades out. */}
-      <LinearGradient
-        pointerEvents='none'
-        colors={gradients.barLine}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.line}
-        testID='tab-bar-line'
-      />
-      <View style={styles.tabs} accessibilityRole='tablist'>
-        {state.routes.map((route) => {
-          const active = state.routes[state.index]?.name === route.name;
-          const item = tabItems[route.name] ?? tabItems.HomeTab!;
-          const gold = item.accent === 'gold';
-          const color = active ? (gold ? colors.gold : colors.pink) : colors.mutedStrong;
-          return (
-            <Pressable
-              key={route.key}
-              onPress={() => {
-                navigation.navigate(
-                  route.name,
-                  active ? { screen: tabRoots[route.name] } : undefined,
-                );
-              }}
-              accessibilityRole='tab'
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={
-                route.name === 'MessagesTab' && unreadCount > 0
-                  ? `${item.label}, ${unreadCount} message${unreadCount > 1 ? 's' : ''} non lu${unreadCount > 1 ? 's' : ''}`
-                  : item.label
-              }
-              style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
-            >
-              <View
-                style={[
-                  styles.indicator,
-                  active && (gold ? styles.indicatorGold : styles.indicatorPink),
-                ]}
+    <>
+      <UpdateNotice />
+      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+        {/* Edge to edge and solid at both ends: the line never breaks or fades out. */}
+        <LinearGradient
+          pointerEvents='none'
+          colors={gradients.barLine}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.line}
+          testID='tab-bar-line'
+        />
+        <View style={styles.tabs} accessibilityRole='tablist'>
+          {state.routes.map((route) => {
+            const active = state.routes[state.index]?.name === route.name;
+            const item = tabItems[route.name] ?? tabItems.HomeTab!;
+            const gold = item.accent === 'gold';
+            const color = active ? (gold ? colors.gold : colors.pink) : colors.mutedStrong;
+            return (
+              <Pressable
+                key={route.key}
+                onPress={() => {
+                  if (!active) tapFeedback();
+                  navigation.navigate(
+                    route.name,
+                    active ? { screen: tabRoots[route.name] } : undefined,
+                  );
+                }}
+                accessibilityRole='tab'
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={
+                  route.name === 'MessagesTab' && unreadCount > 0
+                    ? `${item.label}, ${unreadCount} message${unreadCount > 1 ? 's' : ''} non lu${unreadCount > 1 ? 's' : ''}`
+                    : item.label
+                }
+                style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
               >
-                <NeonIcon
-                  name={active ? item.activeIcon : item.icon}
-                  size={22}
-                  color={color}
-                  tone={active ? (gold ? 'gold' : 'pink') : 'none'}
-                />
-                {route.name === 'MessagesTab' && unreadCount > 0 && (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
-                  </View>
-                )}
-              </View>
-              <Text
-                style={[styles.label, { color }, active && styles.labelActive]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.3}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+                <View
+                  style={[
+                    styles.indicator,
+                    active && (gold ? styles.indicatorGold : styles.indicatorPink),
+                  ]}
+                >
+                  <NeonIcon
+                    name={active ? item.activeIcon : item.icon}
+                    size={22}
+                    color={color}
+                    tone={active ? (gold ? 'gold' : 'pink') : 'none'}
+                  />
+                  {route.name === 'MessagesTab' && unreadCount > 0 && (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+                    </View>
+                  )}
+                </View>
+                <Text
+                  style={[styles.label, { color }, active && styles.labelActive]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                >
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
-    </View>
+    </>
   );
 }
 

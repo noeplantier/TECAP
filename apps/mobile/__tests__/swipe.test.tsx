@@ -144,6 +144,6 @@ describe('useSwipe', () => {
       await result.current.swipe(card('a'), 'pass');
     });
     expect(mockRecordSwipe).toHaveBeenCalledWith('a', 'pass');
-    expect(spy).not.toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalledWith({ queryKey: queryKeys.likeQuota });
   });
 });

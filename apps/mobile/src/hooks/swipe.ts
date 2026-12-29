@@ -48,10 +48,13 @@ export function useSwipe() {
           if (!result.allowed) {
             if (result.reason === 'daily_limit') {
               putBackInDeck(queryClient, profile);
+              void queryClient.invalidateQueries({ queryKey: queryKeys.likeQuota });
               return { status: 'quota_reached' };
             }
             return { status: 'unavailable', reason: result.reason };
           }
+          if (direction === 'like')
+            void queryClient.invalidateQueries({ queryKey: queryKeys.likeQuota });
           if (result.matched) void queryClient.invalidateQueries({ queryKey: queryKeys.matches });
           return {
             status: 'recorded',

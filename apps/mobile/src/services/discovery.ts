@@ -53,7 +53,8 @@ export function candidateToProfile(candidate: DiscoveryCandidate): DemoProfile {
 export async function fetchDiscoverProfiles(city?: string): Promise<DemoProfile[]> {
   const { data, error } = await db().rpc('get_discover_candidates', {
     p_city_slug: city,
-    p_limit: 20,
+    // The most the server gives: the outings list shows everyone.
+    p_limit: 50,
   });
   if (error) throw error;
   if (!Array.isArray(data)) return [];
@@ -94,5 +95,27 @@ export async function recordSwipe(
     matched: result.matched === true,
     reason: result.reason,
     matchId: result.match_id ?? undefined,
+  };
+}
+
+export type LikeQuota = {
+  premium: boolean;
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+  resetsAt: string | null;
+};
+
+/** The server is the source of truth for the 25 likes / 24 h quota. */
+export async function fetchLikeQuota(): Promise<LikeQuota> {
+  const { data, error } = await db().rpc('get_like_quota');
+  if (error) throw error;
+  const quota = (data ?? {}) as Partial<LikeQuota>;
+  return {
+    premium: quota.premium === true,
+    limit: typeof quota.limit === 'number' ? quota.limit : null,
+    used: Number(quota.used ?? 0),
+    remaining: typeof quota.remaining === 'number' ? quota.remaining : null,
+    resetsAt: quota.resetsAt ?? null,
   };
 }

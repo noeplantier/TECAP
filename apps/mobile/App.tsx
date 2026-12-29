@@ -6,7 +6,6 @@ import { useEffect } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { UpdateNotice } from './src/components/pwa/PwaPrompts';
 import { TopInset } from './src/components/TopInset';
 import { startPwa } from './src/lib/pwa';
 import { queryClient } from './src/lib/query-client';
@@ -42,7 +41,6 @@ export default function App() {
                 <StatusBar style='light' />
                 <TopInset />
                 <AppNavigator />
-                <UpdateNotice />
               </SessionProvider>
             </SafeAreaProvider>
           </QueryClientProvider>

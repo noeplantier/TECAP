@@ -4,8 +4,8 @@ import { rankDiscoveryProfiles } from '../lib/discoveryRanking';
 import { tapFeedback } from '../lib/haptics';
 import { isBackendEnabled } from '../lib/runtime';
 import { describeError, type SwipeDirection } from '../services';
-import { useAppStore } from '../state/useAppStore';
-import { useDiscoverProfiles } from './queries';
+import { FREE_LIKE_LIMIT, useAppStore } from '../state/useAppStore';
+import { useDiscoverProfiles, useLikeQuota } from './queries';
 import { useSwipe } from './swipe';
 
 /**
@@ -31,6 +31,18 @@ export function usePeople() {
   }, [activityType, blocked, city, liked, passed, remote.data]);
 
   return { people };
+}
+
+/** What is left of the free likes, in words; null while the server has not said. */
+export function useLikeAllowance(): string | null {
+  const subscription = useAppStore((state) => state.subscription);
+  const demoLeft = useAppStore((state) => state.likesRemaining());
+  const quota = useLikeQuota().data;
+  if (isBackendEnabled ? quota?.premium : subscription === 'premium') return 'Likes illimités';
+  const left = isBackendEnabled ? quota?.remaining : demoLeft;
+  if (typeof left !== 'number') return null;
+  const plural = left > 1 ? 's' : '';
+  return `${left} like${plural} gratuit${plural} restant${plural} sur ${FREE_LIKE_LIMIT}`;
 }
 
 export type Choice =

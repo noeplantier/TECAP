@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { demoProfiles } from '../src/lib/demo';
 import { EventsHubScreen } from '../src/screens/EventsHubScreen';
 import { useAppStore } from '../src/state/useAppStore';
 
@@ -79,5 +80,27 @@ describe('EventsHubScreen (demo)', () => {
     renderHub();
     expect(screen.getByText('Qui sort ce soir ?')).toBeTruthy();
     expect(screen.getByText('Les lieux du soir')).toBeTruthy();
+  });
+
+  const goingOut = demoProfiles.filter((profile) => profile.status);
+  const row = (profile: (typeof demoProfiles)[number]) => `${profile.name}, ${profile.age}`;
+
+  it('shows six people, then everyone on request', () => {
+    renderHub();
+    const last = goingOut[goingOut.length - 1]!;
+    expect(screen.queryByText(row(last))).toBeNull();
+    fireEvent.press(screen.getByText(`Voir tout le monde (${goingOut.length})`));
+    for (const profile of goingOut)
+      expect(screen.getAllByText(row(profile)).length).toBeGreaterThan(0);
+    fireEvent.press(screen.getByText('Réduire la liste'));
+    expect(screen.queryByText(row(last))).toBeNull();
+  });
+
+  it('never lists someone the person has blocked', () => {
+    const first = goingOut[0]!;
+    useAppStore.getState().blockProfile(first.id);
+    renderHub();
+    expect(screen.queryByText(row(first))).toBeNull();
+    expect(screen.getByText(`Voir tout le monde (${goingOut.length - 1})`)).toBeTruthy();
   });
 });

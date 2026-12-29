@@ -7,6 +7,7 @@ import { PrimaryButton, SecondaryButton, Tappable } from '../components/ui';
 import { EmptyState, LoadingState } from '../components/StateViews';
 import {
   useDeckProfile,
+  useLikeAllowance,
   useMatchProfile,
   usePeople,
   useProfileActions,
@@ -52,6 +53,7 @@ export function ProfileDetailScreen({
   const details = usePublicProfileDetails(isBackendEnabled ? profileId : undefined);
   const { people } = usePeople();
   const { choose, busy } = useProfileActions(navigation);
+  const allowance = useLikeAllowance();
   const insets = useContext(SafeAreaInsetsContext);
   const scroll = useRef<ScrollView>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -199,6 +201,11 @@ export function ProfileDetailScreen({
         {quota ? (
           <SecondaryButton label='Voir Premium' onPress={() => goToShop(navigation)} />
         ) : null}
+        {!matchId && allowance ? (
+          <Text style={styles.allowance} testID='like-allowance'>
+            {allowance}
+          </Text>
+        ) : null}
         {matchId ? (
           <PrimaryButton
             label='Envoyer un message'
@@ -283,4 +290,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 10 },
   action: { flex: 1 },
   notice: { color: colors.goldLight, fontSize: 13, textAlign: 'center' },
+  allowance: { color: colors.muted, fontSize: 12, textAlign: 'center' },
 });

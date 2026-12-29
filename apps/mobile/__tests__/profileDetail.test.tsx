@@ -5,6 +5,7 @@ import { queryKeys } from '../src/hooks/queryKeys';
 import { ProfileDetailScreen } from '../src/screens/ProfileDetailScreen';
 
 const mockBlock = jest.fn();
+const mockQuota = jest.fn();
 
 jest.mock('../src/lib/runtime', () => ({
   isBackendEnabled: true,
@@ -15,6 +16,7 @@ jest.mock('../src/lib/runtime', () => ({
 jest.mock('../src/services', () => ({
   ...jest.requireActual('../src/services'),
   blockProfile: (...a: unknown[]) => mockBlock(...a),
+  fetchLikeQuota: () => mockQuota(),
 }));
 
 const navigation = { navigate: jest.fn(), goBack: jest.fn() };
@@ -46,7 +48,10 @@ function renderDetail(cached: boolean, profileId = 'real-1') {
     </QueryClientProvider>,
   );
 }
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockQuota.mockResolvedValue({ premium: false, limit: 25, remaining: 3 });
+});
 afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
 });
@@ -70,6 +75,17 @@ describe('ProfileDetailScreen (backend)', () => {
     expect(mockBlock).not.toHaveBeenCalled();
     expect(screen.getByText('Signaler')).toBeTruthy();
     expect(screen.getByText('Bloquer Camille')).toBeTruthy();
+  });
+
+  it('says how many free likes the server has left', async () => {
+    renderDetail(true);
+    expect(await screen.findByText('3 likes gratuits restants sur 25')).toBeTruthy();
+  });
+
+  it('says a Premium member has no limit', async () => {
+    mockQuota.mockResolvedValue({ premium: true, limit: null, remaining: null });
+    renderDetail(true);
+    expect(await screen.findByText('Likes illimités')).toBeTruthy();
   });
 
   it('hides the local-only invitation shortcut in backend mode', () => {

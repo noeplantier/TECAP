@@ -51,11 +51,6 @@ export const premiumFeatures = [
     body: 'Découvre tes likes et retrouve-les dans tes suggestions.',
   },
   {
-    icon: '⌖',
-    title: 'Filtres avancés',
-    body: 'Ville, âge, centres d’intérêt, lieux et ambiance.',
-  },
-  {
     icon: '♢',
     title: 'Passe en premier',
     body: 'Ton profil remonte dans les suggestions pertinentes.',
@@ -71,7 +66,7 @@ export const boostFeatures = [
   {
     icon: '↯',
     title: 'Ton profil en avant',
-    body: 'Plus visible dans les swipes, les sorties et les lieux partagés.',
+    body: 'Plus visible dans les sorties et les lieux partagés.',
   },
   {
     icon: '▮',
@@ -81,7 +76,7 @@ export const boostFeatures = [
   {
     icon: '♧',
     title: 'Apparition multi-espaces',
-    body: 'Les rencontres, la carte du soir et les établissements.',
+    body: 'Les sorties, la carte du soir et les établissements.',
   },
   {
     icon: '◎',

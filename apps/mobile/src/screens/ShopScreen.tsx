@@ -187,7 +187,7 @@ function PremiumComparison() {
           <Text style={styles.comparisonColumnTitle}>Gratuit</Text>
           <Text style={styles.comparisonValue}>25</Text>
           <Text style={styles.comparisonUnit}>LIKES / 24 H</Text>
-          <Text style={styles.comparisonMuted}>Swipe et match</Text>
+          <Text style={styles.comparisonMuted}>Like et match</Text>
           <Text style={styles.comparisonMuted}>Événements publics</Text>
         </View>
         <View style={[styles.comparisonColumn, styles.comparisonPremium]}>
@@ -195,7 +195,6 @@ function PremiumComparison() {
           <Text style={styles.comparisonValue}>∞</Text>
           <Text style={styles.comparisonUnit}>LIKES ILLIMITÉS</Text>
           <Text style={styles.comparisonFeature}>Voir qui sort ce soir</Text>
-          <Text style={styles.comparisonFeature}>Filtres avancés</Text>
           <Text style={styles.comparisonFeature}>Boosts inclus</Text>
         </View>
       </View>

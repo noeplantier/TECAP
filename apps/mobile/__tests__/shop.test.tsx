@@ -44,6 +44,14 @@ describe('ShopScreen', () => {
     expect(state.invitationCredits).toBe(0);
   });
 
+  it('promises no filters and no swiping, which the app does not have', () => {
+    renderShop();
+    expect(screen.queryByText(/Filtres avancés/)).toBeNull();
+    expect(screen.queryByText(/[Ss]wipe/)).toBeNull();
+    fireEvent.press(screen.getAllByText('↯ Boost')[0]!);
+    expect(screen.queryByText(/swipes|Les rencontres/)).toBeNull();
+  });
+
   it('says in demo mode that no purchase is possible', () => {
     renderShop();
     expect(screen.getByText(/aucun achat possible/)).toBeTruthy();

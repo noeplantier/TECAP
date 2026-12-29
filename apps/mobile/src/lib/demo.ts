@@ -55,11 +55,6 @@ export const premiumFeatures = [
     title: 'Passe en premier',
     body: 'Ton profil remonte dans les suggestions pertinentes.',
   },
-  {
-    icon: '◌',
-    title: 'Mode incognito',
-    body: 'Découvre en privé et choisis quand ton profil devient visible.',
-  },
 ];
 
 export const boostFeatures = [

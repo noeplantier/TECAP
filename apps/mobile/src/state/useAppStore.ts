@@ -172,6 +172,7 @@ type AppState = {
   blockProfile: (profileId: string) => void;
   unblockProfile: (profileId: string) => void;
   isBlocked: (profileId: string) => boolean;
+  likesRemaining: () => number;
   addMessage: (matchId: string, sender: LocalMessage['sender'], text: string) => void;
   markMatchRead: (matchId: string) => void;
   sendCatchRequest: (input: Omit<CatchRequest, 'id' | 'status' | 'createdAt'>) => void;
@@ -293,6 +294,11 @@ export const useAppStore = create<AppState>()(
           blockedProfileIds: state.blockedProfileIds.filter((id) => id !== profileId),
         })),
       isBlocked: (profileId) => get().blockedProfileIds.includes(profileId),
+      likesRemaining: () => {
+        const state = get();
+        if (state.subscription === 'premium') return Infinity;
+        return Math.max(0, FREE_LIKE_LIMIT - activeTimestamps(state.likeTimestamps).length);
+      },
       addMessage: (matchId, sender, text) =>
         set((state) => ({
           messages: [

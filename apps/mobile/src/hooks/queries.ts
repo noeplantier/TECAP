@@ -10,6 +10,7 @@ import {
   fetchMyPasses,
   fetchMyVisitedPlaces,
   fetchPublicProfileDetails,
+  fetchLikeQuota,
   fetchHotspots,
   fetchLaunchAreas,
   fetchConversationSummaries,
@@ -47,6 +48,9 @@ export const useSelfSummary = () =>
 
 export const useDiscoverProfiles = () =>
   useBackendQuery(queryKeys.discover, () => fetchDiscoverProfiles());
+
+export const useLikeQuota = () =>
+  useBackendQuery(queryKeys.likeQuota, fetchLikeQuota, { staleTime: 15_000 });
 
 /** The conversation list: last message, unread count, newest activity first. */
 export const useConversations = () =>

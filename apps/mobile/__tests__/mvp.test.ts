@@ -69,6 +69,7 @@ describe('TECAP local MVP', () => {
     for (let index = 0; index < FREE_LIKE_LIMIT; index += 1) {
       expect(useAppStore.getState().likeProfile(`profile-${index}`, false).allowed).toBe(true);
     }
+    expect(useAppStore.getState().likesRemaining()).toBe(0);
     expect(useAppStore.getState().likeProfile('profile-26', false).allowed).toBe(false);
   });
 
